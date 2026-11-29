@@ -529,7 +529,7 @@ export class NoteEditorComponent implements OnInit, OnDestroy, OnChanges {
 
   /** Escape while editing an existing note: the same as Cancel. */
   @HostListener('window:keydown.escape', ['$event'])
-  leaveWithEscape(event: KeyboardEvent): void {
+  leaveWithEscape(event: Event): void {
     if (this.isEditMode && shouldLeaveFormOnEscape(event, this.deleteDialog)) {
       this.cancelUpdate();
     }

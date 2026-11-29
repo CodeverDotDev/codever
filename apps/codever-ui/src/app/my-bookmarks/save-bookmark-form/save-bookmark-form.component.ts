@@ -757,7 +757,7 @@ export class SaveBookmarkFormComponent implements OnInit, OnDestroy {
 
   /** Escape while editing an existing bookmark: the same as Cancel. */
   @HostListener('window:keydown.escape', ['$event'])
-  leaveWithEscape(event: KeyboardEvent): void {
+  leaveWithEscape(event: Event): void {
     if (
       this.isUpdate &&
       shouldLeaveFormOnEscape(event, this.publicBookmarkPresentDialog)

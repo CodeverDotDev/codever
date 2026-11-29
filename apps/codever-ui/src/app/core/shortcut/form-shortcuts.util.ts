@@ -22,13 +22,16 @@ export function submitFormOnShortcut(
 /**
  * Whether Escape should leave an edit form: not when another element (an
  * autocomplete panel, menu or dialog) already handled the key, and not while
- * a dialog is open.
+ * a dialog is open. Takes `Event` because Angular types `$event` of a
+ * `window:keydown.<key>` host listener as `Event`.
  */
 export function shouldLeaveFormOnEscape(
-  event: KeyboardEvent,
+  event: Event,
   dialog: MatDialog
 ): boolean {
   return (
-    !event.defaultPrevented && !event.repeat && dialog.openDialogs.length === 0
+    !event.defaultPrevented &&
+    !(event as KeyboardEvent).repeat &&
+    dialog.openDialogs.length === 0
   );
 }
