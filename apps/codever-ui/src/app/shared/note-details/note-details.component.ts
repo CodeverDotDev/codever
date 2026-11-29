@@ -17,7 +17,15 @@ import { SharedNote } from '../../core/model/share-link';
 import { combineLatest, Observable, of, Subscription } from 'rxjs';
 import { UserInfoStore } from '../../core/user/user-info.store';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
-import { shareReplay, startWith, switchMap, take, tap } from 'rxjs/operators';
+import {
+  distinctUntilChanged,
+  map,
+  shareReplay,
+  startWith,
+  switchMap,
+  take,
+  tap,
+} from 'rxjs/operators';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { ScrollStrategy, ScrollStrategyOptions } from '@angular/cdk/overlay';
@@ -120,6 +128,7 @@ export class NoteDetailsComponent
   private currentNote: NoteDetailsResource | null = null;
   private currentUserId: string | null = null;
   private userIdSubscription: Subscription;
+  private routeIdSubscription: Subscription;
   private readonly editShortcutContext: EditShortcutContext = {
     canEdit: () => this.canEditNote(),
     edit: () => this.editNote(this.currentNote as Note),
@@ -148,43 +157,20 @@ export class NoteDetailsComponent
     this.userData$ = isLoggedIn ? this.userDataStore.getUserData$() : of(null);
 
     if (!this.inSearchResults && !this.note$) {
-      this.noteId = this.route.snapshot.paramMap.get('id');
-      if (!this.partOfList && !this.isSharedView) {
-        this.undoLastSave = takeUndoLastSave<Note>(this.noteId);
-      }
-
-      // Always fetch the latest version from the API so edits made elsewhere
-      // (e.g. on another device) are reflected. A note passed through router
-      // state (e.g. from the pinned / quick-access panel or search results)
-      // can be stale, so it is only used as an instant placeholder while the
-      // fresh copy loads.
-      const stateNote: Note = window.history.state.note;
-
-      let note$ = this.userId$.pipe(
-        switchMap((userId) =>
-          this.personalNotesService.getPersonalNoteById(userId, this.noteId)
+      // The router reuses this component when only the :id changes (e.g. a
+      // pinned or history link to another note), so follow the route
+      // parameter instead of reading it once from the snapshot.
+      this.routeIdSubscription = this.route.paramMap
+        .pipe(
+          map((params) => params.get('id')),
+          distinctUntilChanged()
         )
-      );
-
-      if (isLoggedIn) {
-        note$ = note$.pipe(shareReplay(1));
-        // Visiting a note's details page promotes it to the user's history,
-        // mirroring how visiting a bookmark records it. Wait for the user
-        // data to be loaded first — on a hard refresh the note can arrive
-        // before the user data, and promoting then would read history off an
-        // undefined userData object and throw.
-        combineLatest([note$, this.userData$])
-          .pipe(take(1))
-          .subscribe(([note]) => this.promoteNoteInHistory(note));
-      }
-
-      // Seed with the (possibly stale) router-state note for instant render,
-      // then replace it with the freshly fetched copy.
-      this.note$ = stateNote ? note$.pipe(startWith(stateNote)) : note$;
+        .subscribe((noteId) => this.loadNote(noteId, isLoggedIn));
+    } else if (this.isDetailsPage()) {
+      this.note$ = this.note$.pipe(tap((note) => (this.currentNote = note)));
     }
 
     if (this.isDetailsPage()) {
-      this.note$ = this.note$.pipe(tap((note) => (this.currentNote = note)));
       this.userIdSubscription = this.userId$.subscribe(
         (userId) => (this.currentUserId = userId)
       );
@@ -192,7 +178,60 @@ export class NoteDetailsComponent
     }
   }
 
+  /** Loads the note with the given id from the API; runs again on every id change. */
+  private loadNote(noteId: string, isLoggedIn: boolean): void {
+    const isNoteChange = this.noteId !== undefined;
+    this.noteId = noteId;
+    this.currentNote = null;
+    this.undoLastSave =
+      !this.partOfList && !this.isSharedView
+        ? takeUndoLastSave<Note>(noteId)
+        : null;
+
+    // Always fetch the latest version from the API so edits made elsewhere
+    // (e.g. on another device) are reflected. A note passed through router
+    // state (e.g. from the pinned / quick-access panel or search results)
+    // can be stale, so it is only used as an instant placeholder while the
+    // fresh copy loads, and only when it is the requested note.
+    const stateNote: Note = window.history.state?.note;
+    const placeholder = stateNote?._id === noteId ? stateNote : null;
+
+    let note$ = this.userId$.pipe(
+      switchMap((userId) =>
+        this.personalNotesService.getPersonalNoteById(userId, noteId)
+      )
+    );
+
+    if (isLoggedIn) {
+      note$ = note$.pipe(shareReplay(1));
+      // Visiting a note's details page promotes it to the user's history,
+      // mirroring how visiting a bookmark records it. Wait for the user
+      // data to be loaded first — on a hard refresh the note can arrive
+      // before the user data, and promoting then would read history off an
+      // undefined userData object and throw.
+      combineLatest([note$, this.userData$])
+        .pipe(take(1))
+        .subscribe(([note]) => this.promoteNoteInHistory(note));
+    }
+
+    // Seed with the router-state note for instant render, then replace it
+    // with the freshly fetched copy.
+    this.note$ = placeholder ? note$.pipe(startWith(placeholder)) : note$;
+    if (this.isDetailsPage()) {
+      this.note$ = this.note$.pipe(tap((note) => (this.currentNote = note)));
+    }
+
+    if (isNoteChange) {
+      this.tocHeadings = [];
+      this.markdownCopied = false;
+      this.changeDetectorRef.markForCheck();
+      window.scrollTo(0, 0);
+      setTimeout(() => this.extractHeadings(), 150);
+    }
+  }
+
   ngOnDestroy(): void {
+    this.routeIdSubscription?.unsubscribe();
     this.userIdSubscription?.unsubscribe();
     this.editShortcutService.unregister(this.editShortcutContext);
   }

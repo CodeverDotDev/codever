@@ -1,8 +1,14 @@
 import { MatDialog } from '@angular/material/dialog';
 import { ScrollStrategyOptions } from '@angular/cdk/overlay';
-import { ActivatedRoute, provideRouter, Router } from '@angular/router';
+import {
+  ActivatedRoute,
+  convertToParamMap,
+  ParamMap,
+  provideRouter,
+  Router,
+} from '@angular/router';
 import { TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { DeleteNotificationService } from '../../core/notifications/delete-notification.service';
@@ -99,7 +105,7 @@ describe('NoteDetailsComponent favorites', () => {
         },
         {
           provide: ActivatedRoute,
-          useValue: { snapshot: { paramMap: { get: () => null } } },
+          useValue: { paramMap: of(convertToParamMap({})) },
         },
       ],
     });
@@ -471,7 +477,7 @@ describe('NoteDetailsComponent favorites', () => {
         updateUserDataHistory$: vi.fn().mockReturnValue(of(userData)),
       });
       TestBed.overrideProvider(ActivatedRoute, {
-        useValue: { snapshot: { paramMap: { get: () => 'note-1' } } },
+        useValue: { paramMap: of(convertToParamMap({ id: 'note-1' })) },
       });
       TestBed.overrideProvider(PersonalBookmarksService, { useValue: {} });
       window.history.replaceState({ undoLastSave: beforeSave }, '');
@@ -496,6 +502,61 @@ describe('NoteDetailsComponent favorites', () => {
       fixture.detectChanges();
 
       expect(undoAction(fixture)).toBeNull();
+    });
+  });
+
+  describe('switching to another note on the same route', () => {
+    let second: Note;
+    let paramMap$: BehaviorSubject<ParamMap>;
+
+    beforeEach(() => {
+      second = { ...note, _id: 'note-2', title: 'Second', content: 'Second content' };
+      paramMap$ = new BehaviorSubject(convertToParamMap({ id: 'note-1' }));
+      Object.assign(personalNotesService, {
+        getPersonalNoteById: vi.fn((_userId: string, id: string) =>
+          of(id === 'note-2' ? second : note)
+        ),
+      });
+      Object.assign(userDataStore, {
+        getUserData$: vi.fn().mockReturnValue(of(userData)),
+        updateUserDataHistory$: vi.fn().mockReturnValue(of(userData)),
+      });
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { paramMap: paramMap$ },
+      });
+      TestBed.overrideProvider(PersonalBookmarksService, { useValue: {} });
+    });
+    afterEach(() => window.history.replaceState({}, ''));
+
+    it('loads and shows the new note when only the id changes', () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Note content');
+
+      paramMap$.next(convertToParamMap({ id: 'note-2' }));
+      fixture.detectChanges();
+
+      expect(
+        (personalNotesService as unknown as { getPersonalNoteById: ReturnType<typeof vi.fn> })
+          .getPersonalNoteById
+      ).toHaveBeenLastCalledWith('owner', 'note-2');
+      expect(fixture.nativeElement.textContent).toContain('Second content');
+      expect(fixture.nativeElement.textContent).not.toContain('Note content');
+    });
+
+    it('does not show a router-state note that belongs to the previous id', () => {
+      window.history.replaceState({ note }, '');
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      fixture.detectChanges();
+      expect(fixture.nativeElement.textContent).toContain('Note content');
+      Object.assign(personalNotesService, {
+        getPersonalNoteById: vi.fn().mockReturnValue(of()),
+      });
+
+      paramMap$.next(convertToParamMap({ id: 'note-2' }));
+      fixture.detectChanges();
+
+      expect(fixture.nativeElement.textContent).not.toContain('Note content');
     });
   });
 

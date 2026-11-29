@@ -7,7 +7,7 @@ import {
   provideRouter,
 } from '@angular/router';
 import { UNDO_LAST_SAVE_STATE_KEY } from '../../shared/undo-last-save/undo-last-save';
-import { EMPTY, of } from 'rxjs';
+import { BehaviorSubject, EMPTY, of } from 'rxjs';
 import { Bookmark } from '../../core/model/bookmark';
 import { BookmarkListElementComponent } from '../../shared/bookmark-list-element/bookmark-list-element.component';
 
@@ -88,10 +88,8 @@ describe('BookmarkDetailsComponent undo last save', () => {
         {
           provide: ActivatedRoute,
           useValue: {
-            snapshot: {
-              paramMap: convertToParamMap({ id: 'b1' }),
-              queryParamMap: convertToParamMap({}),
-            },
+            paramMap: of(convertToParamMap({ id: 'b1' })),
+            snapshot: { queryParamMap: convertToParamMap({}) },
           },
         },
         {
@@ -151,5 +149,73 @@ describe('BookmarkDetailsComponent undo last save', () => {
     fixture.detectChanges();
 
     expect(undoStub(fixture)).toBeNull();
+  });
+});
+
+describe('BookmarkDetailsComponent switching to another bookmark', () => {
+  const second = { ...owned, _id: 'b2', description: 'second description' } as Bookmark;
+  let paramMap$: BehaviorSubject<ReturnType<typeof convertToParamMap>>;
+  let getPersonalBookmarkById: ReturnType<typeof vi.fn>;
+
+  beforeEach(() => {
+    paramMap$ = new BehaviorSubject(convertToParamMap({ id: 'b1' }));
+    getPersonalBookmarkById = vi.fn((_userId: string, id: string) =>
+      of(id === 'b2' ? second : owned)
+    );
+    TestBed.configureTestingModule({
+      imports: [BookmarkDetailsComponent],
+      providers: [
+        provideRouter([]),
+        {
+          provide: ActivatedRoute,
+          useValue: {
+            paramMap: paramMap$,
+            snapshot: { queryParamMap: convertToParamMap({}) },
+          },
+        },
+        {
+          provide: UserInfoStore,
+          useValue: { getUserInfoOidc$: () => of({ sub: 'owner' }) },
+        },
+        { provide: UserDataStore, useValue: { getUserData$: () => of(null) } },
+        { provide: PersonalBookmarksService, useValue: { getPersonalBookmarkById } },
+        { provide: AuthenticationService, useValue: { isLoggedIn: () => true } },
+        {
+          provide: MainLinkShortcutService,
+          useValue: { register: vi.fn(), unregister: vi.fn() },
+        },
+      ],
+    });
+    TestBed.overrideComponent(BookmarkDetailsComponent, {
+      remove: { imports: [BookmarkListElementComponent] },
+      add: { imports: [BookmarkListElementStubComponent] },
+    });
+  });
+  afterEach(() => window.history.replaceState({}, ''));
+
+  it('loads and shows the new bookmark when only the id changes', () => {
+    const fixture = TestBed.createComponent(BookmarkDetailsComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('current description');
+
+    paramMap$.next(convertToParamMap({ id: 'b2' }));
+    fixture.detectChanges();
+
+    expect(getPersonalBookmarkById).toHaveBeenLastCalledWith('owner', 'b2');
+    expect(fixture.nativeElement.textContent).toContain('second description');
+    expect(fixture.nativeElement.textContent).not.toContain('current description');
+  });
+
+  it('does not show a router-state bookmark that belongs to the previous id', () => {
+    window.history.replaceState({ bookmark: owned }, '');
+    getPersonalBookmarkById.mockImplementation(() => EMPTY);
+    const fixture = TestBed.createComponent(BookmarkDetailsComponent);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('current description');
+
+    paramMap$.next(convertToParamMap({ id: 'b2' }));
+    fixture.detectChanges();
+
+    expect(fixture.nativeElement.textContent).not.toContain('current description');
   });
 });
