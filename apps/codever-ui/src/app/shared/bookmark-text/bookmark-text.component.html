@@ -12,7 +12,9 @@
         [innerHtml]="bookmark.descriptionHtml | highlightHtml : queryText"
       ></div>
     }
-    <app-entry-copyable-info [fields]="bookmark.copyableFields" />
+    <app-entry-copyable-info [fields]="bookmark.copyableFields"
+      [reorderable]="reorderableFields"
+      (reordered)="copyableFieldsReordered.emit($event)" />
   </div>
   @if (viewHeight > 120) {
     <button type="button" (click)="showMoreText = !showMoreText"

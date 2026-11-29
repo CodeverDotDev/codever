@@ -39,6 +39,9 @@ import { DeleteNotificationService } from '../../core/notifications/delete-notif
 import { PersonalCollectionsService } from '../../core/personal-collections.service';
 import { AddToCollectionDialogComponent } from '../add-to-collection-dialog/add-to-collection-dialog.component';
 import { NgClass, AsyncPipe, SlicePipe, DatePipe } from '@angular/common';
+import { ErrorService } from '../../core/error/error.service';
+import { CopyableField } from '../../core/model/copyable-field';
+import { HttpErrorResponse } from '@angular/common/http';
 import { BookmarkTextComponent } from '../bookmark-text/bookmark-text.component';
 import { HighLightPipe } from '../../common/pipes/highlight.pipe';
 import { UndoLastSaveComponent } from '../undo-last-save/undo-last-save.component';
@@ -87,6 +90,10 @@ export class BookmarkListElementComponent
   @Output()
   lastSaveUndone = new EventEmitter<Bookmark>();
 
+  /** Emits the bookmark after a new copyable-field order was saved. */
+  @Output()
+  copyableFieldsReordered = new EventEmitter<Bookmark>();
+
   public innerWidth: any;
 
   userId: string;
@@ -109,6 +116,7 @@ export class BookmarkListElementComponent
   private copyFeedbackTimer: ReturnType<typeof setTimeout>;
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly editShortcutService = inject(EditShortcutService);
+  private readonly errorService = inject(ErrorService);
 
   /** User id from `userData$`, for the details page's `e` shortcut. */
   private userDataUserId: string | undefined;
@@ -419,6 +427,44 @@ export class BookmarkListElementComponent
   cloneBookmark(bookmark: Bookmark): void {
     const link = [`./my-bookmarks/${bookmark._id}/clone`];
     this.router.navigate(link, { state: { bookmark: bookmark } });
+  }
+
+  /** Only the signed-in owner, and only on the bookmark's details page. */
+  canReorderCopyableFields(): boolean {
+    return (
+      this.isDetailsPage &&
+      !!this.userId &&
+      this.bookmark?.userId === this.userId
+    );
+  }
+
+  /**
+   * Shows the new field order at once and saves only the order; on failure
+   * the previous order comes back. The parent page ends its "Undo last save"
+   * offer on `copyableFieldsReordered`.
+   */
+  onCopyableFieldsReordered(copyableFields: CopyableField[]): void {
+    const bookmark = this.bookmark;
+    const previous = bookmark.copyableFields;
+    bookmark.copyableFields = copyableFields;
+    this.changeDetectorRef.markForCheck();
+    this.personalBookmarksService
+      .updateCopyableFieldsOrder(bookmark.userId, bookmark._id, copyableFields)
+      .subscribe({
+        next: () => this.copyableFieldsReordered.emit(bookmark),
+        error: (error: HttpErrorResponse) => {
+          bookmark.copyableFields = previous;
+          this.changeDetectorRef.markForCheck();
+          this.errorService.handleError({
+            title: 'Unable to save field order',
+            messages: [
+              error?.status === 409
+                ? 'The fields of this bookmark were changed elsewhere. Reload the page and try again.'
+                : 'Please try again.',
+            ],
+          });
+        },
+      });
   }
 
   ngOnDestroy(): void {

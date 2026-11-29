@@ -28,6 +28,9 @@ import { describe, expect, it, vi, type Mocked } from 'vitest';
 import { DeleteResourceDialogComponent } from '../dialog/delete-bookmark-dialog/delete-resource-dialog.component';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { EditShortcutService } from '../../core/shortcut/edit-shortcut.service';
+import { ErrorService } from '../../core/error/error.service';
+import { By } from '@angular/platform-browser';
+import { EntryCopyableInfoComponent } from '../copyable-fields/entry-copyable-info.component';
 
 describe('BookmarkListElementComponent', () => {
   let fixture: ComponentFixture<BookmarkListElementComponent>;
@@ -358,6 +361,75 @@ describe('BookmarkListElementComponent', () => {
       fixture.destroy();
       expect(pressE()).toBe(false);
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('copyable fields reorder', () => {
+    const host = { label: 'Host', value: 'db.example.com' };
+    const port = { label: 'Port', value: '5432' };
+    let updateOrder: ReturnType<typeof vi.fn>;
+
+    const render = (isDetailsPage: boolean, ownerId = 'owner') => {
+      fixture.destroy();
+      bookmark = { ...bookmark, userId: ownerId, copyableFields: [host, port] };
+      updateOrder = vi.fn().mockReturnValue(of(bookmark));
+      Object.assign(personalBookmarksService, {
+        updateCopyableFieldsOrder: updateOrder,
+      });
+      fixture = TestBed.createComponent(BookmarkListElementComponent);
+      fixture.componentRef.setInput('bookmark', bookmark);
+      fixture.componentRef.setInput('userData$', of(userData));
+      fixture.componentRef.setInput('isDetailsPage', isDetailsPage);
+      fixture.detectChanges();
+    };
+    const handles = () =>
+      fixture.nativeElement.querySelectorAll('.copyable-drag-handle');
+    const labels = () =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll('.copyable-row dt') as NodeListOf<HTMLElement>
+      ).map((dt) => dt.textContent.trim());
+    const reorder = (fields) => {
+      fixture.debugElement
+        .query(By.directive(EntryCopyableInfoComponent))
+        .componentInstance.reordered.emit(fields);
+      fixture.detectChanges();
+    };
+
+    it('lets the owner reorder on the details page and reports the saved order', () => {
+      render(true);
+      const reordered = vi.fn();
+      fixture.componentInstance.copyableFieldsReordered.subscribe(reordered);
+      expect(handles().length).toBe(2);
+
+      reorder([port, host]);
+
+      expect(updateOrder).toHaveBeenCalledWith('owner', 'bookmark-1', [port, host]);
+      expect(labels()).toEqual(['Port', 'Host']);
+      expect(reordered).toHaveBeenCalledWith(bookmark);
+    });
+
+    it('restores the previous order and reports a conflict', () => {
+      render(true);
+      updateOrder.mockReturnValue(throwError(() => ({ status: 409 })));
+      const handleError = vi.spyOn(TestBed.inject(ErrorService), 'handleError');
+      const reordered = vi.fn();
+      fixture.componentInstance.copyableFieldsReordered.subscribe(reordered);
+
+      reorder([port, host]);
+
+      expect(labels()).toEqual(['Host', 'Port']);
+      expect(reordered).not.toHaveBeenCalled();
+      expect(handleError).toHaveBeenCalledWith({
+        title: 'Unable to save field order',
+        messages: [expect.stringContaining('changed elsewhere')],
+      });
+    });
+
+    it('shows no handles in a list or on another user\'s bookmark', () => {
+      render(false);
+      expect(handles().length).toBe(0);
+      render(true, 'someone-else');
+      expect(handles().length).toBe(0);
     });
   });
 

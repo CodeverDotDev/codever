@@ -1,10 +1,19 @@
 import {
+  ChangeDetectorRef,
   Component,
+  ElementRef,
   Input,
   OnChanges,
   SimpleChanges,
   ChangeDetectionStrategy,
+  inject,
 } from '@angular/core';
+import {
+  CdkDrag,
+  CdkDragDrop,
+  CdkDragHandle,
+  CdkDropList,
+} from '@angular/cdk/drag-drop';
 import { AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
 import {
@@ -17,7 +26,13 @@ import {
 
 @Component({
   selector: 'app-copyable-fields-editor',
-  imports: [ReactiveFormsModule, MatTooltip],
+  imports: [
+    ReactiveFormsModule,
+    MatTooltip,
+    CdkDropList,
+    CdkDrag,
+    CdkDragHandle,
+  ],
   templateUrl: './copyable-fields-editor.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
   styleUrls: ['./copyable-fields-editor.component.scss'],
@@ -30,6 +45,8 @@ export class CopyableFieldsEditorComponent implements OnChanges {
   readonly description =
     'Add optional label/value pairs for information you want to copy quickly.';
   isExpanded = false;
+  private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
+  private readonly changeDetectorRef = inject(ChangeDetectorRef);
 
   ngOnChanges(_changes: SimpleChanges): void {
     if (this.fields?.length) this.isExpanded = true;
@@ -65,12 +82,37 @@ export class CopyableFieldsEditorComponent implements OnChanges {
     this.fields.markAsDirty();
   }
 
-  move(index: number, direction: number): void {
+  /**
+   * A drag takes the row out of the page and puts it back, so the handle
+   * loses focus to the page body. Focus returns to the moved row's handle so
+   * form shortcuts such as Ctrl/Cmd+Enter keep working after a drop.
+   */
+  drop(event: CdkDragDrop<unknown>): void {
+    this.moveTo(event.previousIndex, event.currentIndex);
+    this.focusHandle(event.currentIndex);
+  }
+
+  /** Alt+ArrowUp/Down on a row's drag handle; keeps focus on that handle. */
+  moveWithKeyboard(event: Event, index: number, direction: number): void {
+    event.preventDefault();
     const target = index + direction;
-    if (target < 0 || target >= this.fields.length) return;
-    const row = this.fields.at(index);
-    this.fields.removeAt(index);
-    this.fields.insert(target, row);
+    if (!this.moveTo(index, target)) return;
+    this.focusHandle(target);
+  }
+
+  private focusHandle(index: number): void {
+    this.changeDetectorRef.detectChanges();
+    this.host.nativeElement
+      .querySelector<HTMLElement>(`[data-handle-index="${index}"]`)
+      ?.focus();
+  }
+
+  moveTo(from: number, to: number): boolean {
+    if (from === to || to < 0 || to >= this.fields.length) return false;
+    const row = this.fields.at(from);
+    this.fields.removeAt(from);
+    this.fields.insert(to, row);
     this.fields.markAsDirty();
+    return true;
   }
 }

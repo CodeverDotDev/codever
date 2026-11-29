@@ -12,7 +12,9 @@
     } @else {
       <p [innerHtml]="note.content | md2html"></p>
     }
-    <app-entry-copyable-info [fields]="note.copyableFields" [origin]="note.origin" />
+    <app-entry-copyable-info [fields]="note.copyableFields" [origin]="note.origin"
+      [reorderable]="reorderableFields"
+      (reordered)="copyableFieldsReordered.emit($event)" />
   </div>
   @if (partOfList && viewHeight > maxNoteHeightInList && !isFullScreen) {
     <button type="button" (click)="showMoreText = !showMoreText"

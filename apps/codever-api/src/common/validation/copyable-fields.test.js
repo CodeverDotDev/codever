@@ -69,3 +69,35 @@ describe('copyable fields', () => {
   });
 });
 
+
+describe('isSameCopyableFieldsInAnyOrder', () => {
+  const { isSameCopyableFieldsInAnyOrder } = require('./copyable-fields');
+  const a = { label: 'Host', value: 'db.example.com' };
+  const b = { label: 'Port', value: '5432' };
+  const c = { label: 'User', value: 'admin' };
+
+  test('accepts the same fields in the same or a different order', () => {
+    expect(isSameCopyableFieldsInAnyOrder([a, b, c], [a, b, c])).toBe(true);
+    expect(isSameCopyableFieldsInAnyOrder([a, b, c], [c, a, b])).toBe(true);
+    expect(isSameCopyableFieldsInAnyOrder([], [])).toBe(true);
+    expect(isSameCopyableFieldsInAnyOrder(undefined, [])).toBe(true);
+  });
+
+  test('rejects changed, added or removed fields', () => {
+    expect(isSameCopyableFieldsInAnyOrder([a, b], [a, { ...b, value: '5433' }])).toBe(false);
+    expect(isSameCopyableFieldsInAnyOrder([a, b], [a, { ...b, label: 'port' }])).toBe(false);
+    expect(isSameCopyableFieldsInAnyOrder([a, b], [a, b, c])).toBe(false);
+    expect(isSameCopyableFieldsInAnyOrder([a, b, c], [a, b])).toBe(false);
+  });
+
+  test('counts duplicates', () => {
+    expect(isSameCopyableFieldsInAnyOrder([a, a, b], [a, b, a])).toBe(true);
+    expect(isSameCopyableFieldsInAnyOrder([a, a, b], [a, b, b])).toBe(false);
+  });
+
+  test('does not confuse label/value boundaries', () => {
+    const left = [{ label: 'ab', value: 'c' }];
+    const right = [{ label: 'a', value: 'bc' }];
+    expect(isSameCopyableFieldsInAnyOrder(left, right)).toBe(false);
+  });
+});

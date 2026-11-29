@@ -58,3 +58,24 @@ code {
 .copy-status {
   font-size: .85rem;
 }
+
+.copyable-drag-handle {
+  cursor: grab;
+  color: var(--bs-secondary-color);
+  line-height: 1;
+  vertical-align: baseline;
+}
+
+.copyable-row.cdk-drag-preview {
+  background: var(--bs-body-bg);
+  box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .15);
+  padding: .5rem;
+}
+
+.copyable-row.cdk-drag-placeholder {
+  opacity: .3;
+}
+
+.cdk-drop-list-dragging .copyable-row:not(.cdk-drag-placeholder) {
+  transition: transform 250ms cubic-bezier(0, 0, .2, 1);
+}

@@ -226,6 +226,27 @@ personalBookmarksRouter.get(
 );
 
 /**
+ * Saves a new order of the copyable fields only. The body must contain the
+ * stored fields in their new order; anything else is rejected with 409.
+ */
+personalBookmarksRouter.put(
+  '/:bookmarkId/copyable-fields/order',
+  keycloak.protect(),
+  async (request, response) => {
+    UserIdValidator.validateUserId(request);
+
+    const { userId, bookmarkId } = request.params;
+    const updated = await PersonalBookmarksService.updateCopyableFieldsOrder(
+      userId,
+      bookmarkId,
+      request.body?.copyableFields
+    );
+
+    return response.status(HttpStatus.OK).send(updated);
+  }
+);
+
+/**
  * full UPDATE via PUT - that is the whole document is required and will be updated
  * the descriptionHtml parameter is only set in backend, if only does not come front-end (might be an API call)
  */

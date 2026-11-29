@@ -5,6 +5,7 @@ import { shareReplay, tap } from 'rxjs/operators';
 
 import { Observable } from 'rxjs';
 
+import { CopyableField } from './model/copyable-field';
 import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { UsedTag } from './model/used-tag';
@@ -114,6 +115,28 @@ export class PersonalBookmarksService {
         { params: params }
       )
       .pipe(shareReplay(1));
+  }
+
+  /**
+   * Saves only a new order of the bookmark's copyable fields. The API answers 409
+   * when the fields are not exactly the stored ones in another order.
+   */
+  updateCopyableFieldsOrder(
+    userId: string,
+    bookmarkId: string,
+    copyableFields: CopyableField[]
+  ): Observable<Bookmark> {
+    return this.httpClient
+      .put<Bookmark>(
+        `${this.personalBookmarksApiBaseUrl}/${userId}/bookmarks/${bookmarkId}/copyable-fields/order`,
+        JSON.stringify({ copyableFields }),
+        { headers: this.headers }
+      )
+      .pipe(
+        tap(() =>
+          this.httpClientLocalStorageService.invalidateEntryCaches('bookmark')
+        )
+      );
   }
 
   updateBookmark(bookmark: Bookmark): Observable<any> {

@@ -2,6 +2,7 @@ const Bookmark = require('../../../model/bookmark');
 const User = require('../../../model/user');
 
 const NotFoundError = require('../../../error/not-found.error');
+const { saveCopyableFieldsOrder } = require('../../../common/copyable-fields-order.service');
 
 const BookmarkInputValidator = require('../../../common/validation/bookmark-input.validator');
 const {
@@ -307,7 +308,14 @@ let updateDisplayNameInBookmarks = async (userId, displayName) => {
   return true;
 };
 
+/**
+ * Saves a new order of the bookmark's copyable fields; nothing else changes.
+ */
+let updateCopyableFieldsOrder = async (userId, bookmarkId, copyableFields) =>
+  saveCopyableFieldsOrder(Bookmark, 'Bookmark', userId, bookmarkId, copyableFields);
+
 module.exports = {
+  updateCopyableFieldsOrder,
   createBookmark: createBookmark,
   getSuggestedTagsForUser: getSuggestedTagsForUser,
   getBookmarkById: getBookmarkById,

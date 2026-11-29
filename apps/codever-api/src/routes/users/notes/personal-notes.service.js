@@ -1,6 +1,7 @@
 const Note = require('../../../model/note');
 
 const NotFoundError = require('../../../error/not-found.error');
+const { saveCopyableFieldsOrder } = require('../../../common/copyable-fields-order.service');
 
 const NoteInputValidator = require('./note-input.validator');
 const { normalizeTags } = require('../../../common/validation/tag-policy');
@@ -184,7 +185,14 @@ let getUserNoteTags = async (userId) => {
   return userTags;
 };
 
+/**
+ * Saves a new order of the note's copyable fields; nothing else changes.
+ */
+let updateCopyableFieldsOrder = async (userId, noteId, copyableFields) =>
+  saveCopyableFieldsOrder(Note, 'Note', userId, noteId, copyableFields);
+
 module.exports = {
+  updateCopyableFieldsOrder,
   createNote: createNote,
   getSuggestedNoteTags: getSuggestedNoteTags,
   getUserNoteTags: getUserNoteTags,

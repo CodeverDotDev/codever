@@ -16,6 +16,9 @@ import { NoteDetailsComponent } from './note-details.component';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mocked } from 'vitest';
 import { PersonalBookmarksService } from '../../core/personal-bookmarks.service';
 import { EditShortcutService } from '../../core/shortcut/edit-shortcut.service';
+import { ErrorService } from '../../core/error/error.service';
+import { By } from '@angular/platform-browser';
+import { EntryCopyableInfoComponent } from '../copyable-fields/entry-copyable-info.component';
 
 describe('NoteDetailsComponent favorites', () => {
   let authService: Mocked<Pick<AuthenticationService, 'isLoggedIn'>>;
@@ -553,6 +556,83 @@ describe('NoteDetailsComponent favorites', () => {
 
       expect(pressE()).toBe(false);
       expect(navigate).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('copyable fields reorder', () => {
+    const host = { label: 'Host', value: 'db.example.com' };
+    const port = { label: 'Port', value: '5432' };
+    let updateOrder: ReturnType<typeof vi.fn>;
+
+    beforeEach(() => {
+      note = { ...note, copyableFields: [host, port] };
+      updateOrder = vi.fn().mockReturnValue(of(note));
+      Object.assign(personalNotesService, {
+        updateCopyableFieldsOrder: updateOrder,
+      });
+    });
+
+    const render = (inputs: Record<string, unknown> = {}) => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      fixture.componentRef.setInput('note$', of(note));
+      Object.entries(inputs).forEach(([name, value]) =>
+        fixture.componentRef.setInput(name, value)
+      );
+      fixture.detectChanges();
+      return fixture;
+    };
+    const fieldsDisplay = (fixture): EntryCopyableInfoComponent =>
+      fixture.debugElement.query(By.directive(EntryCopyableInfoComponent))
+        .componentInstance;
+    const handles = (fixture) =>
+      fixture.nativeElement.querySelectorAll('.copyable-drag-handle');
+    const labels = (fixture) =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll('.copyable-row dt') as NodeListOf<HTMLElement>
+      ).map((dt) => dt.textContent.trim());
+
+    it('lets the owner reorder on the details page and saves only the order', () => {
+      const fixture = render();
+      fixture.componentInstance.undoLastSave = note;
+      expect(handles(fixture).length).toBe(2);
+
+      fieldsDisplay(fixture).reordered.emit([port, host]);
+      fixture.detectChanges();
+
+      expect(updateOrder).toHaveBeenCalledWith('owner', 'note-1', [port, host]);
+      expect(labels(fixture)).toEqual(['Port', 'Host']);
+      expect(fixture.componentInstance.undoLastSave).toBeNull();
+    });
+
+    it('restores the previous order and reports a conflict', () => {
+      updateOrder.mockReturnValue(throwError(() => ({ status: 409 })));
+      TestBed.overrideProvider(PersonalBookmarksService, { useValue: {} });
+      const handleError = vi.spyOn(TestBed.inject(ErrorService), 'handleError');
+      const fixture = render();
+      fixture.componentInstance.undoLastSave = note;
+
+      fieldsDisplay(fixture).reordered.emit([port, host]);
+      fixture.detectChanges();
+
+      expect(labels(fixture)).toEqual(['Host', 'Port']);
+      expect(fixture.componentInstance.undoLastSave).toBe(note);
+      expect(handleError).toHaveBeenCalledWith({
+        title: 'Unable to save field order',
+        messages: [expect.stringContaining('changed elsewhere')],
+      });
+    });
+
+    it('shows no handles to other users', () => {
+      userInfoStore.getUserId$.mockReturnValue(of('someone-else'));
+      expect(handles(render()).length).toBe(0);
+    });
+
+    it.each([
+      ['a list', { partOfList: true }],
+      ['search results', { inSearchResults: true }],
+      ['a shared-link view', { isSharedView: true }],
+    ])('shows no handles in %s', (_label, inputs) => {
+      expect(handles(render(inputs)).length).toBe(0);
     });
   });
 

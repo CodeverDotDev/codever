@@ -31,4 +31,25 @@ function normalizeCopyableFields(fields) {
   });
 }
 
-module.exports = { MAX_FIELDS, MAX_LABEL_LENGTH, MAX_VALUE_LENGTH, normalizeCopyableFields };
+/**
+ * True when both lists contain the same label/value pairs, in any order,
+ * duplicates included. Used to accept a reorder only when it changes nothing
+ * but the order.
+ */
+function isSameCopyableFieldsInAnyOrder(first = [], second = []) {
+  if (first.length !== second.length) return false;
+  const key = (field) => `${field.label}\u0000${field.value}`;
+  const counts = new Map();
+  for (const field of first) counts.set(key(field), (counts.get(key(field)) || 0) + 1);
+  for (const field of second) {
+    const count = counts.get(key(field));
+    if (!count) return false;
+    counts.set(key(field), count - 1);
+  }
+  return true;
+}
+
+module.exports = {
+  MAX_FIELDS, MAX_LABEL_LENGTH, MAX_VALUE_LENGTH, normalizeCopyableFields,
+  isSameCopyableFieldsInAnyOrder,
+};

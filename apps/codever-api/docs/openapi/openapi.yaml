@@ -38,6 +38,8 @@ tags:
     description: Access to public bookmarks
   - name: personal-bookmarks
     description: Operations performed on personal bookmarks
+  - name: personal-notes
+    description: Operations performed on personal notes
   - name: user-data
     description: Operations performed on user data
   - name: helper
@@ -802,6 +804,135 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         404:
           $ref: '#/components/responses/NotFoundError'
+        500:
+          $ref: '#/components/responses/InternalServerError'
+
+  /personal/users/{userId}/bookmarks/{bookmarkId}/copyable-fields/order:
+    put:
+      description: |
+        Saves a new order of the bookmark's copyable fields and changes nothing
+        else. The body must contain exactly the stored fields (same labels and
+        values, duplicates included) in their new order; otherwise 409 is
+        returned and the stored fields stay unchanged.
+      operationId: update-bookmark-copyable-fields-order
+      tags:
+        - personal-bookmarks
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+        - $ref: '#/components/parameters/bookmarkIdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - copyableFields
+              properties:
+                copyableFields:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: object
+                    required:
+                      - label
+                      - value
+                    properties:
+                      label:
+                        type: string
+                        maxLength: 100
+                      value:
+                        type: string
+                        maxLength: 1000
+      responses:
+        200:
+          description: OK, the updated bookmark with the fields in the new order
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bookmark'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: The submitted fields are not exactly the stored fields in
+            another order, e.g. because the bookmark was changed meanwhile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
+        500:
+          $ref: '#/components/responses/InternalServerError'
+
+  /personal/users/{userId}/notes/{noteId}/copyable-fields/order:
+    put:
+      description: |
+        Saves a new order of the note's copyable fields and changes nothing
+        else. The body must contain exactly the stored fields (same labels and
+        values, duplicates included) in their new order; otherwise 409 is
+        returned and the stored fields stay unchanged.
+      operationId: update-note-copyable-fields-order
+      tags:
+        - personal-notes
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+        - name: noteId
+          in: path
+          description: id of the note
+          required: true
+          schema:
+            type: string
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - copyableFields
+              properties:
+                copyableFields:
+                  type: array
+                  maxItems: 10
+                  items:
+                    type: object
+                    required:
+                      - label
+                      - value
+                    properties:
+                      label:
+                        type: string
+                        maxLength: 100
+                      value:
+                        type: string
+                        maxLength: 1000
+      responses:
+        200:
+          description: OK, the updated note with the fields in the new order
+          content:
+            application/json:
+              schema:
+                type: object
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: The submitted fields are not exactly the stored fields in
+            another order, e.g. because the note was changed meanwhile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
         500:
           $ref: '#/components/responses/InternalServerError'
 

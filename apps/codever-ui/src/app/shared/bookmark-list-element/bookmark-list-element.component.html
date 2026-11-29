@@ -148,6 +148,8 @@
               [bookmark]="bookmark"
               [userIsLoggedIn]="userIsLoggedIn"
               [queryText]="queryText"
+              [reorderableFields]="canReorderCopyableFields()"
+              (copyableFieldsReordered)="onCopyableFieldsReordered($event)"
                />
           </div>
         }

@@ -9,7 +9,10 @@ import {
   Input,
   ViewChild,
   ChangeDetectionStrategy,
+  EventEmitter,
+  Output,
 } from '@angular/core';
+import { CopyableField } from '../../../core/model/copyable-field';
 import { Note } from '../../../core/model/note';
 import { PersonalNotesService } from '../../../core/personal-notes.service';
 import { MarkedImageWidthDirective } from '../../directive/marked-image-width.directive';
@@ -54,6 +57,14 @@ export class NoteContentComponent implements AfterViewInit, AfterViewChecked {
   // toggled inline and the change is persisted; otherwise they are read-only.
   @Input()
   editable = false;
+
+  // When true (owner on the note's details page), the copyable fields can be
+  // reordered; the new order is reported through `copyableFieldsReordered`.
+  @Input()
+  reorderableFields = false;
+
+  @Output()
+  copyableFieldsReordered = new EventEmitter<CopyableField[]>();
 
   // Expose `editable` as a host class so global CSS can hide the reset button
   // (and any other owner-only affordances) on read-only/public notes.

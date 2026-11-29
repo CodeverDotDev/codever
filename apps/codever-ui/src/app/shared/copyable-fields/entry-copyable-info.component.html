@@ -2,10 +2,25 @@
   @if (section.fields.length) {
     <fieldset class="my-3 copyable-fields-section">
       <legend class="fs-6">{{ section.title }}</legend>
-      <dl class="mb-0">
+      <dl class="mb-0" cdkDropList cdkDropListLockAxis="y"
+        [cdkDropListDisabled]="!section.reorderable"
+        (cdkDropListDropped)="drop($event)">
         @for (field of section.fields; track $index; let i = $index) {
-          <div class="copyable-row">
-            <dt>{{ field.label }}</dt>
+          <div class="copyable-row" cdkDrag [cdkDragDisabled]="!section.reorderable">
+            <dt>
+              @if (section.reorderable) {
+                <button type="button" cdkDragHandle
+                  class="btn btn-sm btn-link p-0 me-1 copyable-drag-handle"
+                  [attr.data-handle-index]="i"
+                  (keydown.alt.arrowup)="moveWithKeyboard($event, i, -1)"
+                  (keydown.alt.arrowdown)="moveWithKeyboard($event, i, 1)"
+                  title="Drag to reorder, or Alt+Up/Down"
+                  [attr.aria-label]="'Reorder ' + field.label + ': drag, or press Alt+Up or Alt+Down'">
+                  <i class="fas fa-grip-vertical" aria-hidden="true"></i>
+                </button>
+              }
+              {{ field.label }}
+            </dt>
             <dd class="mb-0">
               <span class="copyable-value">
                 @if (isHttpUrl(field.value)) {

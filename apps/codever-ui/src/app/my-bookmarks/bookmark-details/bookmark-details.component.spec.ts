@@ -55,7 +55,8 @@ describe('BookmarkDetailsComponent', () => {
   template: `<div class="bookmark-stub">{{ bookmark?.description }}</div>
     @if (undoLastSave) {
       <button class="undo-stub" (click)="lastSaveUndone.emit(undoLastSave)"></button>
-    }`,
+    }
+    <button class="reorder-stub" (click)="copyableFieldsReordered.emit(bookmark)"></button>`,
 })
 class BookmarkListElementStubComponent {
   @Input() bookmark?: Bookmark;
@@ -64,6 +65,7 @@ class BookmarkListElementStubComponent {
   @Input() showMoreText = false;
   @Input() undoLastSave: Bookmark | null = null;
   @Output() lastSaveUndone = new EventEmitter<Bookmark>();
+  @Output() copyableFieldsReordered = new EventEmitter<Bookmark>();
 }
 
 const owned: Bookmark = {
@@ -128,6 +130,18 @@ describe('BookmarkDetailsComponent undo last save', () => {
     fixture.detectChanges();
 
     expect(fixture.nativeElement.textContent).toContain('description before save');
+    expect(undoStub(fixture)).toBeNull();
+  });
+
+  it('ends the undo offer once a new field order is saved', () => {
+    window.history.replaceState({ [UNDO_LAST_SAVE_STATE_KEY]: beforeSave }, '');
+    const fixture = TestBed.createComponent(BookmarkDetailsComponent);
+    fixture.detectChanges();
+    expect(undoStub(fixture)).not.toBeNull();
+
+    (fixture.nativeElement.querySelector('.reorder-stub') as HTMLButtonElement).click();
+    fixture.detectChanges();
+
     expect(undoStub(fixture)).toBeNull();
   });
 

@@ -18,3 +18,20 @@ textarea {
   font-size: .85em;
 }
 
+
+.copyable-field-drag-handle {
+  cursor: grab;
+}
+
+.copyable-field-row.cdk-drag-preview {
+  background: var(--bs-body-bg);
+  box-shadow: 0 .25rem .75rem rgba(0, 0, 0, .15);
+}
+
+.copyable-field-row.cdk-drag-placeholder {
+  opacity: .3;
+}
+
+.copyable-fields-drop-list.cdk-drop-list-dragging .copyable-field-row:not(.cdk-drag-placeholder) {
+  transition: transform 250ms cubic-bezier(0, 0, .2, 1);
+}

@@ -12,8 +12,21 @@
   @if (isExpanded) {
     <div id="copyable-fields-editor-content">
       <p class="text-body-secondary">{{ description }}</p>
+      <div cdkDropList cdkDropListLockAxis="y" class="copyable-fields-drop-list"
+        (cdkDropListDropped)="drop($event)">
       @for (row of fields.controls; track row; let i = $index) {
-        <div [formGroup]="row" class="row g-2 mb-2">
+        <div [formGroup]="row" class="row g-2 mb-2 copyable-field-row" cdkDrag>
+          <div class="col-auto d-flex align-items-end">
+            <button type="button" cdkDragHandle
+              class="btn btn-sm btn-outline-secondary copyable-field-drag-handle"
+              [attr.data-handle-index]="i"
+              (keydown.alt.arrowup)="moveWithKeyboard($event, i, -1)"
+              (keydown.alt.arrowdown)="moveWithKeyboard($event, i, 1)"
+              [title]="'Drag to reorder, or Alt+Up/Down'"
+              [attr.aria-label]="'Reorder field ' + (i + 1) + ': drag, or press Alt+Up or Alt+Down'">
+              <i class="fas fa-grip-vertical" aria-hidden="true"></i>
+            </button>
+          </div>
           <label class="col-sm-3">Label <span aria-hidden="true">*</span>
             <textarea rows="1" wrap="off" class="form-control" formControlName="label"
               required [attr.aria-invalid]="row.controls.label.invalid && row.controls.label.touched"
@@ -25,7 +38,7 @@
               </small>
             }
           </label>
-          <label class="col-sm-6">Value <span aria-hidden="true">*</span>
+          <label class="col">Value <span aria-hidden="true">*</span>
             <textarea rows="1" wrap="off" class="form-control" formControlName="value"
               required [attr.aria-invalid]="row.controls.value.invalid && row.controls.value.touched"
               [attr.aria-describedby]="row.controls.value.touched ? 'field-value-error-' + i : null"
@@ -36,16 +49,13 @@
               </small>
             }
           </label>
-          <div class="col-sm-3 d-flex align-items-end gap-1">
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="move(i, -1)"
-              [disabled]="i === 0" [attr.aria-label]="'Move field ' + (i + 1) + ' up'">Up</button>
-            <button type="button" class="btn btn-sm btn-outline-secondary" (click)="move(i, 1)"
-              [disabled]="i === fields.length - 1" [attr.aria-label]="'Move field ' + (i + 1) + ' down'">Down</button>
+          <div class="col-auto d-flex align-items-end">
             <button type="button" class="btn btn-sm btn-outline-danger" (click)="remove(i)"
               [attr.aria-label]="'Remove field ' + (i + 1)">Remove</button>
           </div>
         </div>
       }
+      </div>
       <button type="button" class="btn btn-sm btn-outline-secondary" (click)="add()"
         [disabled]="fields.length >= maxFields">Add field</button>
       <small class="ms-2">{{ fields.length }} / {{ maxFields }}</small>

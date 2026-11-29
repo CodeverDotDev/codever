@@ -7,8 +7,11 @@ import {
   Input,
   ViewChild,
   ChangeDetectionStrategy,
+  EventEmitter,
+  Output,
 } from '@angular/core';
 import { Bookmark } from '../../core/model/bookmark';
+import { CopyableField } from '../../core/model/copyable-field';
 import { AddToHistoryService } from '../../core/user/add-to-history.service';
 import { OpenInNewTabDirective } from '../directive/open-in-new-tab.directive';
 import { NgClass } from '@angular/common';
@@ -32,6 +35,14 @@ export class BookmarkTextComponent implements AfterViewInit, AfterViewChecked {
 
   @Input()
   userIsLoggedIn = false;
+
+  // When true (owner on the bookmark's details page), the copyable fields can
+  // be reordered; the new order is reported through `copyableFieldsReordered`.
+  @Input()
+  reorderableFields = false;
+
+  @Output()
+  copyableFieldsReordered = new EventEmitter<CopyableField[]>();
 
   @Input()
   queryText: string;

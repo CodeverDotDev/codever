@@ -2,7 +2,7 @@ import { EventEmitter, Injectable } from '@angular/core';
 
 import { Error } from './error.model';
 
-@Injectable()
+@Injectable({ providedIn: 'root' })
 export class ErrorService {
   errorOccurred = new EventEmitter<Error>();
 

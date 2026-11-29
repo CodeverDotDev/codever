@@ -188,6 +188,27 @@ personalNotesRouter.get(
 );
 
 /**
+ * Saves a new order of the copyable fields only. The body must contain the
+ * stored fields in their new order; anything else is rejected with 409.
+ */
+personalNotesRouter.put(
+  '/:noteId/copyable-fields/order',
+  keycloak.protect(),
+  async (request, response) => {
+    UserIdValidator.validateUserId(request);
+
+    const { userId, noteId } = request.params;
+    const updated = await PersonalNotesService.updateCopyableFieldsOrder(
+      userId,
+      noteId,
+      request.body?.copyableFields
+    );
+
+    return response.status(HttpStatus.OK).send(updated);
+  }
+);
+
+/**
  * full UPDATE via PUT - that is the whole document is required and will be updated
  */
 personalNotesRouter.put(

@@ -6,6 +6,7 @@
       [showMoreText]="popup ? false : true"
       [undoLastSave]="undoLastSave"
       (lastSaveUndone)="onLastSaveUndone($event)"
+      (copyableFieldsReordered)="undoLastSave = null"
     />
     <div class="container">
       <div class="row">

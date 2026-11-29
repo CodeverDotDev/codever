@@ -28,6 +28,7 @@ import { localStorageKeys } from '../../core/model/localstorage.cache-keys';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { PersonalBookmarksService } from '../../core/personal-bookmarks.service';
 import { MatTooltip } from '@angular/material/tooltip';
+import { CdkDragDrop } from '@angular/cdk/drag-drop';
 import {
   afterEach,
   beforeEach,
@@ -100,9 +101,10 @@ describe('Copyable fields editor', () => {
     expect(fixture.nativeElement.textContent).toContain(
       'Add optional label/value pairs'
     );
-    fixture.nativeElement
-      .querySelector('[aria-label="Move field 2 up"]')
-      .click();
+    fixture.componentInstance.drop({
+      previousIndex: 1,
+      currentIndex: 0,
+    } as CdkDragDrop<unknown>);
     expect(copyableFieldsValue(fields)[0].value).toBe('npm build');
     fixture.componentInstance.remove(1);
     fixture.componentInstance.add();
@@ -123,6 +125,106 @@ describe('Copyable fields editor', () => {
         .disabled
     ).toBe(true);
     fixture.destroy();
+  });
+
+  describe('reordering', () => {
+    const three = [
+      { label: 'A', value: '1' },
+      { label: 'B', value: '2' },
+      { label: 'C', value: '3' },
+    ];
+    const setup = () => {
+      const fixture = TestBed.createComponent(CopyableFieldsEditorComponent);
+      const fields = copyableFieldsForm(three);
+      fixture.componentRef.setInput('fields', fields);
+      fixture.componentInstance.ngOnChanges({});
+      fixture.detectChanges();
+      return { fixture, fields };
+    };
+    const labels = (fields: ReturnType<typeof copyableFieldsForm>) =>
+      copyableFieldsValue(fields).map((field) => field.label);
+    const handle = (fixture, index: number): HTMLButtonElement =>
+      fixture.nativeElement.querySelector(`[data-handle-index="${index}"]`);
+    const pressAlt = (element: HTMLElement, key: string) =>
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', { key, altKey: true, bubbles: true })
+      );
+
+    it('has a drag handle per row and no Up/Down buttons', () => {
+      const { fixture } = setup();
+      const handles = fixture.nativeElement.querySelectorAll(
+        '.copyable-field-drag-handle'
+      );
+      expect(handles.length).toBe(3);
+      expect(handles[0].getAttribute('aria-label')).toContain(
+        'Reorder field 1'
+      );
+      const texts = Array.from(
+        fixture.nativeElement.querySelectorAll('button') as NodeListOf<HTMLButtonElement>
+      ).map((button) => button.textContent.trim());
+      expect(texts).not.toContain('Up');
+      expect(texts).not.toContain('Down');
+      expect(
+        fixture.nativeElement.querySelector('[aria-label^="Move field"]')
+      ).toBeNull();
+    });
+
+    it('reorders the rows on drop and marks the form dirty', () => {
+      const { fixture, fields } = setup();
+      expect(fields.dirty).toBe(false);
+      fixture.componentInstance.drop({
+        previousIndex: 0,
+        currentIndex: 2,
+      } as CdkDragDrop<unknown>);
+      expect(labels(fields)).toEqual(['B', 'C', 'A']);
+      expect(fields.dirty).toBe(true);
+    });
+
+    it('puts focus back on the moved row after a drop, inside the form', () => {
+      const { fixture } = setup();
+      document.body.appendChild(fixture.nativeElement);
+      (document.activeElement as HTMLElement | null)?.blur();
+      fixture.componentInstance.drop({
+        previousIndex: 0,
+        currentIndex: 2,
+      } as CdkDragDrop<unknown>);
+      expect(document.activeElement).toBe(handle(fixture, 2));
+      expect(handle(fixture, 2).getAttribute('aria-label')).toContain(
+        'Reorder field 3'
+      );
+      fixture.nativeElement.remove();
+    });
+
+    it('ignores a drop at the same position', () => {
+      const { fixture, fields } = setup();
+      fixture.componentInstance.drop({
+        previousIndex: 1,
+        currentIndex: 1,
+      } as CdkDragDrop<unknown>);
+      expect(labels(fields)).toEqual(['A', 'B', 'C']);
+      expect(fields.dirty).toBe(false);
+    });
+
+    it('moves a row with Alt+ArrowUp/Down on its handle and keeps focus on it', () => {
+      const { fixture, fields } = setup();
+      document.body.appendChild(fixture.nativeElement);
+      pressAlt(handle(fixture, 0), 'ArrowDown');
+      expect(labels(fields)).toEqual(['B', 'A', 'C']);
+      expect(fields.dirty).toBe(true);
+      expect(document.activeElement).toBe(handle(fixture, 1));
+      pressAlt(handle(fixture, 2), 'ArrowUp');
+      expect(labels(fields)).toEqual(['B', 'C', 'A']);
+      expect(document.activeElement).toBe(handle(fixture, 1));
+      fixture.nativeElement.remove();
+    });
+
+    it('does not move the first row up or the last row down', () => {
+      const { fixture, fields } = setup();
+      pressAlt(handle(fixture, 0), 'ArrowUp');
+      pressAlt(handle(fixture, 2), 'ArrowDown');
+      expect(labels(fields)).toEqual(['A', 'B', 'C']);
+      expect(fields.dirty).toBe(false);
+    });
   });
 
   it('starts collapsed without fields and expands from the accessible toggle', () => {
@@ -387,6 +489,98 @@ describe('Entry copyable display', () => {
     ).toBe(1);
     fixture.destroy();
   });
+  describe('reordering on the details page', () => {
+    const three = [
+      { label: 'A', value: '1' },
+      { label: 'B', value: '2' },
+      { label: 'C', value: '3' },
+    ];
+    const setup = (reorderable: boolean, fields = three) => {
+      const fixture = TestBed.createComponent(EntryCopyableInfoComponent);
+      fixture.componentRef.setInput('fields', fields);
+      fixture.componentRef.setInput('reorderable', reorderable);
+      fixture.componentRef.setInput('origin', { file: 'a.ts', project: 'p' });
+      fixture.detectChanges();
+      const emitted: { label: string }[][] = [];
+      fixture.componentInstance.reordered.subscribe((value) =>
+        emitted.push(value)
+      );
+      return { fixture, emitted };
+    };
+    const handles = (fixture): HTMLButtonElement[] =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll('.copyable-drag-handle')
+      );
+    const pressAlt = (element: HTMLElement, key: string) =>
+      element.dispatchEvent(
+        new KeyboardEvent('keydown', { key, altKey: true, bubbles: true })
+      );
+
+    it('shows handles only on the additional fields when reorderable', () => {
+      const { fixture } = setup(true);
+      expect(handles(fixture).length).toBe(3);
+      const sections = fixture.nativeElement.querySelectorAll('fieldset');
+      expect(sections[0].querySelector('.copyable-drag-handle')).toBeNull();
+      expect(handles(fixture)[0].getAttribute('aria-label')).toContain(
+        'Reorder A'
+      );
+    });
+
+    it('shows no handles when not reorderable or with fewer than two fields', () => {
+      expect(handles(setup(false).fixture).length).toBe(0);
+      expect(handles(setup(true, [three[0]]).fixture).length).toBe(0);
+    });
+
+    it('emits the new order on drop without changing its input', () => {
+      const { fixture, emitted } = setup(true);
+      fixture.componentInstance.drop({
+        previousIndex: 2,
+        currentIndex: 0,
+      } as CdkDragDrop<unknown>);
+      expect(emitted).toEqual([[three[2], three[0], three[1]]]);
+      expect(fixture.componentInstance.fields).toBe(three);
+    });
+
+    it('emits nothing for a drop in place or when not reorderable', () => {
+      const same = setup(true);
+      same.fixture.componentInstance.drop({
+        previousIndex: 1,
+        currentIndex: 1,
+      } as CdkDragDrop<unknown>);
+      expect(same.emitted).toEqual([]);
+      const readOnly = setup(false);
+      readOnly.fixture.componentInstance.drop({
+        previousIndex: 0,
+        currentIndex: 1,
+      } as CdkDragDrop<unknown>);
+      expect(readOnly.emitted).toEqual([]);
+    });
+
+    it('moves with Alt+ArrowUp/Down on a handle, not past the ends', () => {
+      const { fixture, emitted } = setup(true);
+      pressAlt(handles(fixture)[0], 'ArrowUp');
+      pressAlt(handles(fixture)[2], 'ArrowDown');
+      expect(emitted).toEqual([]);
+      pressAlt(handles(fixture)[0], 'ArrowDown');
+      expect(emitted).toEqual([[three[1], three[0], three[2]]]);
+    });
+
+    it('keeps focus on the moved handle after the new order is shown', async () => {
+      const { fixture } = setup(true);
+      document.body.appendChild(fixture.nativeElement);
+      fixture.componentInstance.reordered.subscribe((value) => {
+        fixture.componentRef.setInput('fields', value);
+      });
+      pressAlt(handles(fixture)[0], 'ArrowDown');
+      fixture.detectChanges();
+      await fixture.whenStable();
+      expect(document.activeElement).toBe(handles(fixture)[1]);
+      expect(handles(fixture)[1].getAttribute('aria-label')).toContain(
+        'Reorder A'
+      );
+      fixture.nativeElement.remove();
+    });
+  });
 });
 
 describe('Copyable-field save cache behavior', () => {
@@ -413,7 +607,7 @@ describe('Copyable-field save cache behavior', () => {
     storage.cleanCachedKeys(Object.values(localStorageKeys));
   });
   for (const type of ['note', 'bookmark'] as const) {
-    for (const operation of ['create', 'update'] as const) {
+    for (const operation of ['create', 'update', 'reorder'] as const) {
       it(`invalidates caches on ${type} ${operation}, not on failed requests`, () => {
         const service: any = TestBed.inject(
           type === 'note'
@@ -431,12 +625,21 @@ describe('Copyable-field save cache behavior', () => {
                 'owner',
                 entry
               )
-            : service[type === 'note' ? 'updateNote' : 'updateBookmark'](entry);
+            : operation === 'reorder'
+              ? service.updateCopyableFieldsOrder('owner', 'id', [pair])
+              : service[type === 'note' ? 'updateNote' : 'updateBookmark'](
+                  entry
+                );
         send().subscribe({ error: (error) => expect(error.status).toBe(400) });
         const failed = http.expectOne(
           (req) => req.method === (operation === 'create' ? 'POST' : 'PUT')
         );
         expect(JSON.parse(failed.request.body).copyableFields).toEqual([pair]);
+        if (operation === 'reorder') {
+          expect(failed.request.url).toMatch(
+            new RegExp(`/owner/${type}s/id/copyable-fields/order$`)
+          );
+        }
         failed.flush({}, { status: 400, statusText: 'Bad Request' });
         expect(storage.load(localStorageKeys.userHistoryBookmarks)).toBe(true);
         send().subscribe();

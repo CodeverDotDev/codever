@@ -26,6 +26,7 @@ const Note = require('../../model/note');
 const ValidationError = require('../../error/validation.error');
 const UserIdError = require('./userid-validation.error');
 const NotFoundError = require('../../error/not-found.error');
+const CopyableFieldsConflictError = require('../../error/copyable-fields-conflict.error');
 const { migrateCopyableFields } = require('../../../resources/db-migration/mongodb/1791158400000_copyable-fields-text-indexes');
 const { adjustBookmarkNoteTextIndexWeights } = require('../../../resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights');
 
@@ -38,7 +39,7 @@ app.use('/api/public/notes', require('../public/public-notes.router'));
 app.use((error, req, res, next) => {
   if (res.headersSent) return next(error);
   const status = error instanceof ValidationError ? 400 : error instanceof UserIdError ? 401 :
-    error instanceof NotFoundError ? 404 : 500;
+    error instanceof NotFoundError ? 404 : error instanceof CopyableFieldsConflictError ? 409 : 500;
   res.status(status).json({ message: error.message, validationErrors: error.validationErrors });
 });
 
@@ -163,6 +164,56 @@ describe.each([
     const index = (await Model.collection.indexes()).find(item => item.name === indexName);
     expect(index.weights[titleKey]).toBe(21);
     expect(index.weights.tags).toBe(8);
+  });
+
+  describe('PUT copyable-fields/order', () => {
+    const three = [
+      { label: 'Host', value: 'db.example.com' },
+      { label: 'Port', value: '5432' },
+      { label: 'Host', value: 'replica.example.com' },
+    ];
+    const order = (id, body, owner = 'owner', auth = owner) => request(app)
+      .put(`${url(owner)}/${id}/copyable-fields/order`)
+      .set('Authorization', `Bearer ${auth}`).send(body);
+    const createWithThree = async () => idOf(await post(base({ copyableFields: three })));
+
+    test('saves the new order and changes nothing else', async () => {
+      const id = await createWithThree();
+      const before = (await get(id)).body;
+      const reordered = [three[2], three[0], three[1]];
+      const response = await order(id, { copyableFields: reordered });
+      expect(response.status).toBe(200);
+      expect(response.body.copyableFields).toEqual(reordered);
+      const after = (await get(id)).body;
+      expect(after.copyableFields).toEqual(reordered);
+      for (const key of [titleKey, contentKey, 'tags', 'public', 'location']) {
+        expect(after[key]).toEqual(before[key]);
+      }
+    });
+
+    test('rejects changed, added or removed fields with 409 and keeps the stored ones', async () => {
+      const id = await createWithThree();
+      const changed = [three[1], three[0], { ...three[2], value: 'other.example.com' }];
+      for (const copyableFields of [changed, [...three, { label: 'User', value: 'x' }], three.slice(0, 2)]) {
+        expect((await order(id, { copyableFields })).status).toBe(409);
+      }
+      expect((await get(id)).body.copyableFields).toEqual(three);
+    });
+
+    test('rejects a malformed body with 400', async () => {
+      const id = await createWithThree();
+      expect((await order(id, {})).status).toBe(400);
+      expect((await order(id, { copyableFields: 'Host' })).status).toBe(400);
+      expect((await order(id, { copyableFields: [three[1], { label: 'Host' }, three[0]] })).status).toBe(400);
+      expect((await get(id)).body.copyableFields).toEqual(three);
+    });
+
+    test('rejects another user\'s path with 401 and a missing entry with 404', async () => {
+      const id = await createWithThree();
+      expect((await order(id, { copyableFields: three }, 'owner', 'intruder')).status).toBe(401);
+      expect((await order(id, { copyableFields: three }, 'other')).status).toBe(404);
+      expect((await order(new mongoose.Types.ObjectId().toString(), { copyableFields: three })).status).toBe(404);
+    });
   });
 });
 

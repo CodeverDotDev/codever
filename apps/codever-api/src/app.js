@@ -24,6 +24,7 @@ const NotFoundError = require('./error/not-found.error');
 const ShareLinkConflictError = require('./error/share-link-conflict.error');
 const PublicBookmarkExistingError = require('./error/public-bookmark-existent.error');
 const AdminRestoreConflictError = require('./error/admin-restore-conflict.error');
+const CopyableFieldsConflictError = require('./error/copyable-fields-conflict.error');
 const UseridValidationError = require('./routes/users/userid-validation.error');
 
 const fs = require('fs-extra');
@@ -168,6 +169,16 @@ app.use(function handlePublicBookmarkExistingError(error, req, res, next) {
 
 app.use(function handleAdminRestoreConflictError(error, req, res, next) {
   if (error instanceof AdminRestoreConflictError) {
+    return res.status(HttpStatus.CONFLICT).json({
+      httpStatus: HttpStatus.CONFLICT,
+      message: error.message,
+    });
+  }
+  next(error);
+});
+
+app.use(function handleCopyableFieldsConflictError(error, req, res, next) {
+  if (error instanceof CopyableFieldsConflictError) {
     return res.status(HttpStatus.CONFLICT).json({
       httpStatus: HttpStatus.CONFLICT,
       message: error.message,

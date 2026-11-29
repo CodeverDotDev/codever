@@ -32,6 +32,9 @@ import { UserDataPinnedStore } from '../../core/user/userdata.pinned.store';
 import { UserData } from '../../core/model/user-data';
 import { DeleteNotificationService } from '../../core/notifications/delete-notification.service';
 import { NgClass, AsyncPipe, DatePipe } from '@angular/common';
+import { ErrorService } from '../../core/error/error.service';
+import { CopyableField } from '../../core/model/copyable-field';
+import { HttpErrorResponse } from '@angular/common/http';
 import { NoteContentComponent } from './note-card-body/note-content.component';
 import { HighLightPipe } from '../../common/pipes/highlight.pipe';
 import { UndoLastSaveComponent } from '../undo-last-save/undo-last-save.component';
@@ -111,6 +114,7 @@ export class NoteDetailsComponent
 
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
   private readonly editShortcutService = inject(EditShortcutService);
+  private readonly errorService = inject(ErrorService);
 
   /** Latest displayed note and user id, for the details page's `e` shortcut. */
   private currentNote: NoteDetailsResource | null = null;
@@ -206,6 +210,40 @@ export class NoteDetailsComponent
       !!this.currentNote &&
       this.currentNote.userId === this.currentUserId
     );
+  }
+
+  /**
+   * Shows the new field order at once and saves only the order; on failure
+   * the previous order comes back. A saved reorder ends the "Undo last save"
+   * offer, so undo cannot silently revert it.
+   */
+  onCopyableFieldsReordered(
+    note: NoteDetailsResource,
+    copyableFields: CopyableField[]
+  ): void {
+    const previous = note.copyableFields;
+    note.copyableFields = copyableFields;
+    this.changeDetectorRef.markForCheck();
+    this.personalNotesService
+      .updateCopyableFieldsOrder(note.userId, note._id, copyableFields)
+      .subscribe({
+        next: () => {
+          this.undoLastSave = null;
+          this.changeDetectorRef.markForCheck();
+        },
+        error: (error: HttpErrorResponse) => {
+          note.copyableFields = previous;
+          this.changeDetectorRef.markForCheck();
+          this.errorService.handleError({
+            title: 'Unable to save field order',
+            messages: [
+              error?.status === 409
+                ? 'The fields of this note were changed elsewhere. Reload the page and try again.'
+                : 'Please try again.',
+            ],
+          });
+        },
+      });
   }
 
   onLastSaveUndone(note: Note): void {

@@ -148,7 +148,9 @@
             <app-note-content [note]="note" [queryText]="queryText" [partOfList]="partOfList"
                               [showMoreText]="showMoreText" [isFullScreen]="isFullScreen"
                               [contentFontSize]="contentFontSize"
-                              [editable]="!isSharedView && (userId$ | async) === note.userId" />
+                              [editable]="!isSharedView && (userId$ | async) === note.userId"
+                              [reorderableFields]="isDetailsPage() && (userId$ | async) === note.userId"
+                              (copyableFieldsReordered)="onCopyableFieldsReordered(note, $event)" />
           </div>
         </div>
         @if ({ userId: userId$ | async }; as observables) {

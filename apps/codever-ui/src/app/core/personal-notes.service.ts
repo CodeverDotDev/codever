@@ -4,6 +4,7 @@ import { shareReplay, tap } from 'rxjs/operators';
 
 import { Observable } from 'rxjs';
 
+import { CopyableField } from './model/copyable-field';
 import { environment } from '../../environments/environment';
 import { HttpClient, HttpHeaders, HttpParams } from '@angular/common/http';
 import { UsedTag } from './model/used-tag';
@@ -49,6 +50,28 @@ export class PersonalNotesService {
         `${this.personalNotesApiBaseUrl}/${userId}/notes/suggested-tags`
       )
       .pipe(shareReplay(1));
+  }
+
+  /**
+   * Saves only a new order of the note's copyable fields. The API answers 409
+   * when the fields are not exactly the stored ones in another order.
+   */
+  updateCopyableFieldsOrder(
+    userId: string,
+    noteId: string,
+    copyableFields: CopyableField[]
+  ): Observable<Note> {
+    return this.httpClient
+      .put<Note>(
+        `${this.personalNotesApiBaseUrl}/${userId}/notes/${noteId}/copyable-fields/order`,
+        JSON.stringify({ copyableFields }),
+        { headers: this.headers }
+      )
+      .pipe(
+        tap(() =>
+          this.httpClientLocalStorageService.invalidateEntryCaches('note')
+        )
+      );
   }
 
   updateNote(note: Note): Observable<any> {
