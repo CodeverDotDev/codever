@@ -85,9 +85,9 @@ Alternatives considered:
 - **Details page:** `entry-copyable-info` gets an optional `reorderable`
   input and a `reordered` output emitting the new `CopyableField[]`. Only
   the "Additional fields" section gets handles, and only when `reorderable`
-  is true and there are at least two fields. The handle is visible on row
-  hover/focus to keep the read view clean; copy buttons and links are
-  outside the handle and keep working.
+  is true and there are at least two fields. The handle is always visible
+  (in a muted color), so owners see that the order can be changed; copy
+  buttons and links are outside the handle and keep working.
 - **Who sets `reorderable`:** `note-content` and `bookmark-text` pass it
   through from new inputs; `note-details` sets it on details pages (not
   `partOfList`, `inSearchResults`, `isSharedView`) for the owner;
@@ -97,8 +97,11 @@ Alternatives considered:
   `bookmark-list-element`) applies the new order optimistically, calls the
   new `updateCopyableFieldsOrder` in `PersonalNotesService` /
   `PersonalBookmarksService`, and on error restores the previous array and
-  shows a snackbar ("Field order was not saved; reload to see the latest
-  version." for 409). The service invalidates the entry caches
+  shows the app's error dialog through `ErrorService` ("Unable to save field
+  order"), as the Home tab reorder does; for 409 the message asks to reload.
+  The app has no snackbar. `ErrorService` becomes `providedIn: 'root'` so the
+  shared details components can inject it (`CoreModule` still registers the
+  same root instance). The service invalidates the entry caches
   (`invalidateEntryCaches('note' | 'bookmark')`) like `updateNote` /
   `updateBookmark`, so lists and reloads show the new order.
 - **Undo last save:** on success `note-details` sets `undoLastSave = null`;
