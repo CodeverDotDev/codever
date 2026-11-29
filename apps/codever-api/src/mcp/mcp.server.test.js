@@ -244,7 +244,8 @@ describe('mcp.server opt-in creation', () => {
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
     for (const text of ['preview', 'full draft content', 'tags', 'visibility', 'reference', 'origin',
       'confirmation', 'revisions', 'at most 8', 'ceiling is 13', 'returned authenticated note link',
-      'not server-enforced', 'do not retry blindly']) {
+      'not server-enforced', 'do not retry blindly', 'copyable fields', 'copyableFields',
+      'Do not put credentials or other secrets']) {
       expect(tool.description).toContain(text);
     }
     const args = { title: 'Title', content: '```js\nconst x = 1;\n```' };
@@ -312,6 +313,10 @@ describe('mcp.server opt-in creation', () => {
     expect(tool.inputSchema.required).toEqual(['id']);
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
     expect(tool.description).toContain('replace the entire list');
+    for (const text of ['copyableFields also replace the complete list', 'get_entry first', '[] removes all',
+      'Preview changed copyable fields', 'Do not put credentials or other secrets']) {
+      expect(tool.description).toContain(text);
+    }
 
     const args = { id: 'n1', title: 'Updated' };
     const result = await client.callTool({ name: 'update_note', arguments: args });

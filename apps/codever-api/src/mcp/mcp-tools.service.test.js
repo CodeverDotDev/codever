@@ -134,6 +134,19 @@ describe('MCP Markdown creation service', () => {
     expect((await mcpTools.createNote(USER_ID, draft, scopes)).url).toBe('https://www.codever.dev/my-notes/saved-id/details');
   });
 
+  test('passes copyable fields to the save and returns the stored list', async () => {
+    const copyableFields = [{ label: 'Related note', value: 'https://example.test/n/1' }, { label: 'Host', value: 'db-1' }];
+    const result = await mcpTools.createNote(USER_ID, { ...draft, copyableFields }, scopes);
+    expect(personalNotesService.createNote.mock.calls[0][1].copyableFields).toEqual(copyableFields);
+    expect(result.copyableFields).toEqual(copyableFields);
+  });
+
+  test('omits copyable fields from payload and result when none are supplied', async () => {
+    const result = await mcpTools.createNote(USER_ID, { ...draft }, scopes);
+    expect(personalNotesService.createNote.mock.calls[0][1]).not.toHaveProperty('copyableFields');
+    expect(result).not.toHaveProperty('copyableFields');
+  });
+
   test('missing mcp config fails before saving', async () => {
     common.config.mockReturnValue({});
     await expect(mcpTools.createNote(USER_ID, draft, scopes)).rejects.toThrow('No note was saved');
@@ -194,6 +207,7 @@ describe('mcp-tools.service', () => {
           tags: ['devops'],
           description: 'How to set up ingress',
           public: true,
+          copyableFields: [{ label: 'Cluster', value: 'prod-1' }],
         },
       ]);
       notesSearchService.findPersonalNotes.mockResolvedValue([
@@ -203,6 +217,7 @@ describe('mcp-tools.service', () => {
           tags: ['devops'],
           content: 'nginx ingress controller',
           contentType: 'markdown',
+          copyableFields: [{ label: 'Port', value: '443' }],
         },
       ]);
 
@@ -239,6 +254,7 @@ describe('mcp-tools.service', () => {
         title: 'Ingress notes',
         contentType: 'markdown',
       });
+      result.results.forEach((entry) => expect(entry).not.toHaveProperty('copyableFields'));
     });
 
     test('restricts to requested types', async () => {
@@ -300,6 +316,26 @@ describe('mcp-tools.service', () => {
 
       expect(entry.type).toBe('note');
       expect(entry.content).toBe('full note content');
+      expect(entry).not.toHaveProperty('copyableFields');
+    });
+
+    test.each([
+      ['note', () => personalNotesService.getNoteById],
+      ['bookmark', () => personalBookmarksService.getBookmarkById],
+    ])('returns stored copyable fields of a %s as plain pairs in order', async (type, getService) => {
+      const stored = [{ label: 'B', value: '2', _id: 'internal' }, { label: 'A', value: '1' }];
+      getService().mockResolvedValue({
+        toObject: () => ({ _id: 'e1', title: 'T', name: 'T', tags: [], copyableFields: stored }),
+      });
+
+      const entry = await mcpTools.getEntry(USER_ID, { id: 'e1', type });
+
+      expect(entry.copyableFields).toEqual([{ label: 'B', value: '2' }, { label: 'A', value: '1' }]);
+    });
+
+    test('omits an empty copyable-field list', async () => {
+      personalNotesService.getNoteById.mockResolvedValue({ _id: 'n1', title: 'T', tags: [], copyableFields: [] });
+      expect(await mcpTools.getEntry(USER_ID, { id: 'n1', type: 'note' })).not.toHaveProperty('copyableFields');
     });
 
     test('throws when id or type missing', async () => {
@@ -389,6 +425,25 @@ describe('mcp-tools.service', () => {
         expect(personalNotesService.updateNotePartially).not.toHaveBeenCalled();
       }
     );
+
+    test('forwards a copyable-field list and returns the stored fields', async () => {
+      const copyableFields = [{ label: 'Related note', value: 'https://example.test/n/2' }];
+      personalNotesService.updateNotePartially.mockResolvedValue({ ...updated, copyableFields });
+
+      const result = await mcpTools.updateNote(USER_ID, { id: 'n1', copyableFields }, scopes);
+
+      expect(personalNotesService.updateNotePartially).toHaveBeenCalledWith(USER_ID, 'n1', { copyableFields });
+      expect(result.copyableFields).toEqual(copyableFields);
+    });
+
+    test('forwards an empty list so all copyable fields are removed', async () => {
+      personalNotesService.updateNotePartially.mockResolvedValue({ ...updated, copyableFields: [] });
+
+      const result = await mcpTools.updateNote(USER_ID, { id: 'n1', copyableFields: [] }, scopes);
+
+      expect(personalNotesService.updateNotePartially).toHaveBeenCalledWith(USER_ID, 'n1', { copyableFields: [] });
+      expect(result).not.toHaveProperty('copyableFields');
+    });
 
     test('propagates not-found without exposing note data', async () => {
       personalNotesService.updateNotePartially.mockRejectedValue(new NotFoundError('not found'));

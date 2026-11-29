@@ -181,9 +181,11 @@ async function getEntry(userId, args = {}) {
 
   if (type === 'bookmark') {
     const bookmark = await personalBookmarksService.getBookmarkById(userId, id);
+    const plain = bookmark.toObject ? bookmark.toObject() : bookmark;
     return {
-      ...normalizeBookmark(bookmark.toObject ? bookmark.toObject() : bookmark),
+      ...normalizeBookmark(plain),
       description: bookmark.description,
+      ...optionalCopyableFields(plain),
     };
   }
 
@@ -194,6 +196,7 @@ async function getEntry(userId, args = {}) {
       ...normalizeNote(plain),
       content: plain.content,
       ...optionalNoteMetadata(plain),
+      ...optionalCopyableFields(plain),
     };
   }
 
@@ -247,6 +250,18 @@ function optionalNoteMetadata(note) {
   return metadata;
 }
 
+/**
+ * Copyable fields as plain { label, value } pairs in stored order, or nothing
+ * when the entry has none. Not used for search results, which stay concise.
+ */
+function optionalCopyableFields(entry) {
+  const fields = entry && entry.copyableFields;
+  if (!Array.isArray(fields) || fields.length === 0) return {};
+  return {
+    copyableFields: fields.map(({ label, value }) => ({ label, value })),
+  };
+}
+
 async function createNote(userId, args, scopes = []) {
   if (!mcpAuth.canCreateNotes(userId, scopes)) {
     throw new McpNoteCreationError('Note creation requires mcpServer and mcpCreateNotes access and both mcp:read and mcp:write scopes. No note was saved.');
@@ -264,6 +279,7 @@ async function createNote(userId, args, scopes = []) {
     contentType: 'markdown',
     userId,
     ...optionalNoteMetadata(input),
+    ...(input.copyableFields !== undefined && { copyableFields: input.copyableFields }),
   };
   const saved = await personalNotesService.createNote(userId, payload);
   const id = idToString(saved._id);
@@ -277,6 +293,7 @@ async function createNote(userId, args, scopes = []) {
     createdAt: saved.createdAt,
     updatedAt: saved.updatedAt,
     ...optionalNoteMetadata(saved),
+    ...optionalCopyableFields(saved),
     url: buildUrl(id),
   };
 }
@@ -301,6 +318,7 @@ async function updateNote(userId, args, scopes = []) {
     createdAt: plain.createdAt,
     updatedAt: plain.updatedAt,
     ...optionalNoteMetadata(plain),
+    ...optionalCopyableFields(plain),
     url: buildUrl(idToString(plain._id)),
   };
 }

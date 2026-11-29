@@ -49,7 +49,16 @@ function isSameCopyableFieldsInAnyOrder(first = [], second = []) {
   return true;
 }
 
+/**
+ * True for the messages normalizeCopyableFields produces. They come from fixed
+ * templates (field position and limits only, never the submitted text), so
+ * callers such as the MCP tools may show them to the client.
+ */
+function isCopyableFieldsValidationMessage(message) {
+  return typeof message === 'string' && message.startsWith('Copyable field');
+}
+
 module.exports = {
   MAX_FIELDS, MAX_LABEL_LENGTH, MAX_VALUE_LENGTH, normalizeCopyableFields,
-  isSameCopyableFieldsInAnyOrder,
+  isSameCopyableFieldsInAnyOrder, isCopyableFieldsValidationMessage,
 };

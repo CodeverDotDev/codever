@@ -301,6 +301,77 @@ describe('MCP server — authenticated note creation (integration)', () => {
     await Note.deleteOne({ _id: foreignNote._id });
   });
 
+  it('creates, reads, replaces and clears copyable fields, and rejects invalid ones', async () => {
+    const callTool = (id, name, args) => postJsonRpc(writeToken, {
+      jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args },
+    });
+    const readFields = async (noteId) =>
+      JSON.parse(callResultText((await callTool(90, 'get_entry', { id: noteId, type: 'note' })).body)).copyableFields;
+    const related = { label: 'Related note', value: 'http://localhost:4200/my-notes/abc/details' };
+    const host = { label: 'Host', value: 'db-1' };
+
+    const createResponse = await callTool(1, 'create_note', {
+      title: 'Copyable fields target', content: 'content', copyableFields: [{ ...related, label: ' Related note ' }],
+    });
+    expect(createResponse.body.result.isError).not.toBe(true);
+    const created = JSON.parse(callResultText(createResponse.body));
+    createdNoteIds.push(created.id);
+    expect(created.copyableFields).toEqual([related]);
+    expect(await readFields(created.id)).toEqual([related]);
+
+    const addResponse = await callTool(2, 'update_note', { id: created.id, copyableFields: [related, host] });
+    expect(addResponse.body.result.isError).not.toBe(true);
+    expect(JSON.parse(callResultText(addResponse.body))).toMatchObject({
+      title: 'Copyable fields target', copyableFields: [related, host],
+    });
+
+    const titleOnly = await callTool(3, 'update_note', { id: created.id, title: 'Renamed' });
+    expect(titleOnly.body.result.isError).not.toBe(true);
+    expect(await readFields(created.id)).toEqual([related, host]);
+
+    const multiLine = await callTool(4, 'update_note', {
+      id: created.id, copyableFields: [host, { label: 'Token', value: 'top\nsecret' }],
+    });
+    expect(multiLine.body.result.isError).toBe(true);
+    expect(callResultText(multiLine.body)).toContain('Copyable field 2: value');
+    expect(callResultText(multiLine.body)).not.toContain('secret');
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ label: `L${i}`, value: 'v' }));
+    const tooMany = await callTool(5, 'create_note', { title: 'Too many', content: 'c', copyableFields: eleven });
+    expect(tooMany.body.result.isError).toBe(true);
+    expect(callResultText(tooMany.body)).toContain('at most 10 fields');
+    const malformed = await callTool(6, 'update_note', { id: created.id, copyableFields: [{ label: 'Host' }] });
+    expect(malformed.body.error !== undefined || malformed.body.result.isError === true).toBe(true);
+    expect(await readFields(created.id)).toEqual([related, host]);
+
+    const searchResponse = await callTool(7, 'search_entries', { text: 'Renamed', types: ['note'] });
+    const hit = JSON.parse(callResultText(searchResponse.body)).results.find((entry) => entry.id === created.id);
+    if (hit) expect(hit).not.toHaveProperty('copyableFields');
+
+    const clearResponse = await callTool(8, 'update_note', { id: created.id, copyableFields: [] });
+    expect(clearResponse.body.result.isError).not.toBe(true);
+    expect(await readFields(created.id)).toBeUndefined();
+  });
+
+  it('does not change or disclose copyable fields of another user\'s note', async () => {
+    const Note = require('../model/note');
+    const foreignNote = await Note.create({
+      userId: '07f9ed01-a7d5-4788-9f26-f2b3e5875630', type: 'note', contentType: 'markdown',
+      title: 'Foreign fields', content: 'Do not touch', copyableFields: [{ label: 'Secret', value: 'keep-me' }],
+    });
+
+    const response = await postJsonRpc(writeToken, {
+      jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'update_note', arguments: { id: String(foreignNote._id), copyableFields: [] } },
+    });
+    expect(response.body.result.isError).toBe(true);
+    expect(callResultText(response.body)).toContain('exists and belongs');
+    expect(callResultText(response.body)).not.toContain('keep-me');
+
+    const stored = await Note.findById(foreignNote._id).lean();
+    expect(stored.copyableFields).toEqual([{ label: 'Secret', value: 'keep-me' }]);
+    await Note.deleteOne({ _id: foreignNote._id });
+  });
+
   it('accepts thirteen tags and rejects fourteen tags via create_note', async () => {
     const thirteen = Array.from({ length: 13 }, (_, i) => `tag-${i}`);
     const okResponse = await postJsonRpc(writeToken, {

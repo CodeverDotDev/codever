@@ -1,4 +1,4 @@
-const { normalizeCopyableFields } = require('./copyable-fields');
+const { normalizeCopyableFields, isCopyableFieldsValidationMessage } = require('./copyable-fields');
 const ValidationError = require('../../error/validation.error');
 const Note = require('../../model/note');
 const Bookmark = require('../../model/bookmark');
@@ -99,5 +99,29 @@ describe('isSameCopyableFieldsInAnyOrder', () => {
     const left = [{ label: 'ab', value: 'c' }];
     const right = [{ label: 'a', value: 'bc' }];
     expect(isSameCopyableFieldsInAnyOrder(left, right)).toBe(false);
+  });
+});
+
+describe('isCopyableFieldsValidationMessage', () => {
+  const messageFor = (fields) => {
+    try {
+      normalizeCopyableFields(fields);
+    } catch (error) {
+      return error.validationErrors[0];
+    }
+    throw new Error('expected a validation error');
+  };
+
+  test('recognises positional and list-level messages without echoing the value', () => {
+    const positional = messageFor([{ label: 'Ok', value: 'fine' }, { label: 'Host', value: 'secret\nvalue' }]);
+    expect(positional).toMatch(/^Copyable field 2: value /);
+    expect(positional).not.toContain('secret');
+    expect(isCopyableFieldsValidationMessage(positional)).toBe(true);
+    expect(isCopyableFieldsValidationMessage(messageFor('not-a-list'))).toBe(true);
+  });
+
+  test('rejects other messages and non-strings', () => {
+    expect(isCopyableFieldsValidationMessage('Missing required attribute - title')).toBe(false);
+    expect(isCopyableFieldsValidationMessage(undefined)).toBe(false);
   });
 });

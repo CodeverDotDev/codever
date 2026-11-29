@@ -1,4 +1,7 @@
-const { updateNoteSchema } = require('./mcp-note-creation');
+const {
+  createNoteSchema, updateNoteSchema, creationErrorMessage, updateErrorMessage,
+} = require('./mcp-note-creation');
+const { normalizeCopyableFields } = require('../common/validation/copyable-fields');
 const { NoteValidationRules } = require('../routes/users/notes/note-input.validator');
 
 const MAX_CONTENT = NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_CONTENT;
@@ -15,6 +18,10 @@ describe('updateNoteSchema', () => {
     { id: 'n1', content: 'x'.repeat(MAX_CONTENT + 1) },
     { id: 'n1', tags: 'tag' },
     { id: 'n1', tags: ['tag', 1] },
+    { id: 'n1', copyableFields: 'Host: db-1' },
+    { id: 'n1', copyableFields: [{ label: 'Host' }] },
+    { id: 'n1', copyableFields: [{ label: 'Host', value: 'db-1', extra: true }] },
+    { id: 'n1', copyableFields: [{ label: 'Host', value: 1 }] },
   ])('rejects invalid patch %#', (input) => {
     expect(() => updateNoteSchema.parse(input)).toThrow();
   });
@@ -31,3 +38,59 @@ describe('updateNoteSchema', () => {
   });
 });
 
+describe('copyableFields in the MCP note schemas', () => {
+  const fields = [{ label: 'Related note', value: 'https://example.test/n/1' }, { label: 'Host', value: 'db-1' }];
+
+  test('create accepts a list of label/value pairs in order', () => {
+    expect(createNoteSchema.parse({ title: 'T', content: 'C', copyableFields: fields }).copyableFields)
+      .toEqual(fields);
+  });
+
+  test.each([
+    'Host: db-1',
+    [{ label: 'Host' }],
+    [{ label: 'Host', value: 'db-1', extra: true }],
+  ])('create rejects malformed copyableFields %#', (copyableFields) => {
+    expect(() => createNoteSchema.parse({ title: 'T', content: 'C', copyableFields })).toThrow();
+  });
+
+  test('update accepts copyableFields as the only editable field, including an empty list', () => {
+    expect(updateNoteSchema.parse({ id: 'n1', copyableFields: [] })).toEqual({ id: 'n1', copyableFields: [] });
+    expect(updateNoteSchema.parse({ id: 'n1', copyableFields: fields }).copyableFields).toEqual(fields);
+  });
+});
+
+describe('copyable-field error messages', () => {
+  const validationErrorFor = (fields) => {
+    try {
+      normalizeCopyableFields(fields);
+    } catch (error) {
+      return error;
+    }
+    throw new Error('expected a validation error');
+  };
+
+  test.each([
+    ['create', creationErrorMessage, 'The note is not valid.'],
+    ['update', updateErrorMessage, 'The note update is not valid.'],
+  ])('%s passes through the positional rule without the submitted value', (_, toMessage, prefix) => {
+    const message = toMessage(validationErrorFor([{ label: 'Host', value: 'top\nsecret' }]));
+    expect(message).toContain(prefix);
+    expect(message).toContain('Copyable field 1: value must be nonempty single-line text');
+    expect(message).not.toContain('secret');
+  });
+
+  test('reports the ten-field ceiling', () => {
+    const eleven = Array.from({ length: 11 }, (_, i) => ({ label: `L${i}`, value: 'v' }));
+    expect(creationErrorMessage(validationErrorFor(eleven))).toContain('at most 10 fields');
+  });
+
+  test.each([
+    ['create', () => createNoteSchema.parse({ title: 'T', content: 'C', copyableFields: 'x' }), creationErrorMessage],
+    ['update', () => updateNoteSchema.parse({ id: 'n1', copyableFields: 'x' }), updateErrorMessage],
+  ])('%s schema errors mention copyableFields', (_, parse, toMessage) => {
+    let error;
+    try { parse(); } catch (e) { error = e; }
+    expect(toMessage(error)).toContain('copyableFields');
+  });
+});

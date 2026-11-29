@@ -5,6 +5,7 @@ const { saveCopyableFieldsOrder } = require('../../../common/copyable-fields-ord
 
 const NoteInputValidator = require('./note-input.validator');
 const { normalizeTags } = require('../../../common/validation/tag-policy');
+const { normalizeCopyableFields } = require('../../../common/validation/copyable-fields');
 const {
   validateNoShareLinkFields,
 } = require('../../../common/validation/share-link-input.validator');
@@ -107,6 +108,10 @@ let updateNotePartially = async (userId, noteId, patch) => {
   }
   if (Object.prototype.hasOwnProperty.call(patch, 'tags')) {
     update.tags = normalizeTags(patch.tags);
+  }
+  // A supplied list replaces the stored one completely; [] removes all fields.
+  if (Object.prototype.hasOwnProperty.call(patch, 'copyableFields')) {
+    update.copyableFields = normalizeCopyableFields(patch.copyableFields);
   }
 
   const updatedNote = await Note.findOneAndUpdate(

@@ -129,6 +129,42 @@ describe('partial note updates', () => {
     expect(Note.findOneAndUpdate).not.toHaveBeenCalled();
   });
 
+  test('replaces the complete copyable-field list with normalized fields', async () => {
+    await service.updateNotePartially(USER_ID, NOTE_ID, {
+      copyableFields: [{ label: ' Host ', value: 'db-1' }, { label: 'Host', value: ' db-2 ' }],
+    });
+
+    expect(Note.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: NOTE_ID, userId: USER_ID },
+      { copyableFields: [{ label: 'Host', value: 'db-1' }, { label: 'Host', value: 'db-2' }] },
+      { new: true }
+    );
+  });
+
+  test('an empty copyable-field list clears all fields', async () => {
+    await service.updateNotePartially(USER_ID, NOTE_ID, { copyableFields: [] });
+
+    expect(Note.findOneAndUpdate).toHaveBeenCalledWith(
+      { _id: NOTE_ID, userId: USER_ID }, { copyableFields: [] }, { new: true }
+    );
+  });
+
+  test('omitting copyable fields leaves the stored fields untouched', async () => {
+    await service.updateNotePartially(USER_ID, NOTE_ID, { title: 'Updated' });
+
+    const update = Note.findOneAndUpdate.mock.calls[0][1];
+    expect(update).not.toHaveProperty('copyableFields');
+  });
+
+  test.each([
+    ['a multi-line value', [{ label: 'Host', value: 'a\nb' }]],
+    ['eleven fields', Array.from({ length: 11 }, (_, i) => ({ label: `L${i}`, value: 'v' }))],
+  ])('rejects %s before attempting the write', async (_, copyableFields) => {
+    await expect(service.updateNotePartially(USER_ID, NOTE_ID, { copyableFields }))
+      .rejects.toBeInstanceOf(ValidationError);
+    expect(Note.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+
   test.each(['shareableId', 'shareLinkId', 'shareToken', 'token'])(
     'rejects caller-supplied %s',
     async (field) => {
