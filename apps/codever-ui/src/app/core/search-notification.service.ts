@@ -12,11 +12,19 @@ export class SearchNotificationService {
   searchTriggeredFromNavbar$: Observable<SearchData> =
     this.searchTriggeredFromNavbar.asObservable();
 
+  private searchBarPrefill = new Subject<string>();
+  searchBarPrefill$: Observable<string> = this.searchBarPrefill.asObservable();
+
   triggerSearch(searchData: SearchData) {
     this.searchTriggeredSource.next(searchData);
   }
 
   updateSearchBar(searchData: SearchData) {
     this.searchTriggeredFromNavbar.next(searchData);
+  }
+
+  /** Puts text into the header search box without running a search. */
+  prefillSearchBar(searchText: string) {
+    this.searchBarPrefill.next(searchText);
   }
 }

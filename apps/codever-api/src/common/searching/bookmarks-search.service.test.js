@@ -1,8 +1,12 @@
 jest.mock('../../model/bookmark', () => ({
   find: jest.fn(),
 }));
+jest.mock('./search-scope.helper', () => ({
+  getScopedIds: jest.fn(),
+}));
 
 const Bookmark = require('../../model/bookmark');
+const SearchScopeHelper = require('./search-scope.helper');
 const BookmarksSearchService = require('./bookmarks-search.service');
 
 function mockBookmarkQuery() {
@@ -56,6 +60,110 @@ describe('bookmark search', () => {
     });
     expect(query.sort).toHaveBeenCalledWith({
       score: { $meta: 'textScore' },
+    });
+  });
+
+  describe('scope tokens', () => {
+    it('limits personal results to the scoped ids', async () => {
+      mockBookmarkQuery();
+      SearchScopeHelper.getScopedIds.mockResolvedValue(['id-1', 'id-2']);
+
+      await BookmarksSearchService.findPersonalBookmarks(
+        'user-1',
+        'react in:pinned',
+        1,
+        10,
+        'all'
+      );
+
+      expect(SearchScopeHelper.getScopedIds).toHaveBeenCalledWith('user-1', [
+        'pinned',
+      ]);
+      expect(Bookmark.find).toHaveBeenCalledWith(
+        {
+          userId: 'user-1',
+          $text: { $search: '"react"' },
+          _id: { $in: ['id-1', 'id-2'] },
+        },
+        { score: { $meta: 'textScore' } }
+      );
+    });
+
+    it('returns no results without querying for an empty scope', async () => {
+      SearchScopeHelper.getScopedIds.mockResolvedValue([]);
+
+      const results = await BookmarksSearchService.findPersonalBookmarks(
+        'user-1',
+        'in:read-later',
+        1,
+        10,
+        'all'
+      );
+
+      expect(results).toEqual([]);
+      expect(Bookmark.find).not.toHaveBeenCalled();
+    });
+
+    it('uses scoped ids passed by the caller', async () => {
+      mockBookmarkQuery();
+
+      await BookmarksSearchService.findPersonalBookmarks(
+        'user-1',
+        'in:history',
+        1,
+        10,
+        'all',
+        { scopedIds: ['id-3'] }
+      );
+
+      expect(SearchScopeHelper.getScopedIds).not.toHaveBeenCalled();
+      expect(Bookmark.find).toHaveBeenCalledWith(
+        { userId: 'user-1', _id: { $in: ['id-3'] } },
+        {}
+      );
+    });
+
+    it('ignores scope tokens in public search', async () => {
+      mockBookmarkQuery();
+
+      await BookmarksSearchService.findPublicBookmarks(
+        'react in:pinned',
+        1,
+        10,
+        'all',
+        'textScore'
+      );
+
+      expect(SearchScopeHelper.getScopedIds).not.toHaveBeenCalled();
+      expect(Bookmark.find).toHaveBeenCalledWith(
+        { public: true, $text: { $search: '"react"' } },
+        { score: { $meta: 'textScore' } }
+      );
+    });
+
+    it('returns only matching ids for the list-order path', async () => {
+      const query = {
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([{ _id: 'id-2' }]),
+      };
+      Bookmark.find.mockReturnValue(query);
+
+      const ids = await BookmarksSearchService.findPersonalBookmarkIds(
+        'user-1',
+        'in:pinned [java]',
+        'all',
+        { scopedIds: ['id-1', 'id-2'] }
+      );
+
+      expect(ids).toEqual(['id-2']);
+      expect(Bookmark.find).toHaveBeenCalledWith(
+        {
+          userId: 'user-1',
+          tags: { $all: ['java'] },
+          _id: { $in: ['id-1', 'id-2'] },
+        },
+        { _id: 1 }
+      );
     });
   });
 });

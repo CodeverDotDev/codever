@@ -64,6 +64,85 @@ describe('extractFulltextAndSpecialSearchTerms', () => {
       searchUtils.extractFulltextAndSpecialSearchTerms(searchedTerms)
     ).toEqual(expectedResult);
   });
+
+  it('extracts a single scope token', () => {
+    expect(
+      searchUtils.extractFulltextAndSpecialSearchTerms(['react', 'in:pinned'])
+    ).toEqual({
+      fulltextSearchTerms: ['react'],
+      specialSearchTerms: { scopes: ['pinned'] },
+    });
+  });
+
+  it('extracts several scope tokens deduplicated in typed order', () => {
+    const { specialSearchTerms, fulltextSearchTerms } =
+      searchUtils.extractFulltextAndSpecialSearchTerms([
+        'in:read-later',
+        'docker',
+        'in:history',
+        'in:read-later',
+      ]);
+    expect(specialSearchTerms.scopes).toEqual(['read-later', 'history']);
+    expect(fulltextSearchTerms).toEqual(['docker']);
+  });
+
+  it.each(['in:favorites', 'in:', 'in:Pinned'])(
+    'throws a ValidationError for the unknown scope %s',
+    (term) => {
+      expect(() =>
+        searchUtils.extractFulltextAndSpecialSearchTerms([term])
+      ).toThrow(ValidationError);
+      expect(() =>
+        searchUtils.extractFulltextAndSpecialSearchTerms([term])
+      ).toThrow(/in:pinned, in:history, in:read-later/);
+    }
+  );
+
+  it('never sends scope tokens to the full-text search', () => {
+    const { filter, scopes } = searchUtils.generateSearchFilterAndSortBy(
+      DocType.BOOKMARK,
+      false,
+      'user1',
+      'react in:pinned in:history',
+      'all'
+    );
+    expect(filter.$text).toEqual({ $search: '"react"' });
+    expect(scopes).toEqual(['pinned', 'history']);
+  });
+
+  it('returns no filter for a token-only query besides the user', () => {
+    const { filter, sortBy } = searchUtils.generateSearchFilterAndSortBy(
+      DocType.NOTE,
+      false,
+      'user1',
+      'in:history',
+      'all'
+    );
+    expect(filter).toEqual({ userId: 'user1' });
+    expect(sortBy).toEqual({ createdAt: -1 });
+  });
+});
+
+describe('scope tokens in public search', () => {
+  it('gives the same public filter for "react in:pinned" as for "react"', () => {
+    const scoped = searchUtils.generateSearchFilterAndSortBy(
+      DocType.BOOKMARK,
+      true,
+      null,
+      'react in:pinned',
+      'all'
+    );
+    const plain = searchUtils.generateSearchFilterAndSortBy(
+      DocType.BOOKMARK,
+      true,
+      null,
+      'react',
+      'all'
+    );
+    expect(scoped.filter).toEqual(plain.filter);
+    expect(scoped.sortBy).toEqual(plain.sortBy);
+    expect(scoped.scopes).toEqual([]);
+  });
 });
 
 describe('setFulltextSearchTermsFilter', () => {

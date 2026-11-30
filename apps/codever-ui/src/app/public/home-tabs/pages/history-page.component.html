@@ -19,6 +19,16 @@
     to access this functionality.
   </div>
 } @else {
+  <div class="scoped-search-action mt-2">
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      data-test="scoped-search-button"
+      (click)="startScopedSearch()"
+    >
+      <i class="fas fa-search me-1"></i>{{ scopeSearchLabel }}
+    </button>
+  </div>
   @if ((history$ | async)?.length === 0 && currentPage === 1) {
     <div class="tabs-headline-message mt-2 alert alert-info">
       <p>

@@ -1,0 +1,144 @@
+## ADDED Requirements
+
+### Requirement: Mobile search opens a full-width panel
+
+On screens narrower than 992px, the navbar SHALL show a search icon button
+instead of the search input. Tapping it, or pressing Ctrl/Cmd+K, SHALL open
+a search panel that spans the full width below the navbar and focuses the
+input. The panel SHALL contain a close button, the input, a clear button
+(when there is text), a save button, the scope chip row, and recent
+searches for the selected domain. Submitting a search SHALL close the
+panel and show the results. Closing the panel SHALL keep the typed text.
+On the search results page, the navbar SHALL show a compact box with the
+current query in place of the icon, and tapping it SHALL open the panel.
+
+#### Scenario: Open search on a phone
+
+- **WHEN** a user on a 375px-wide screen taps the search icon
+- **THEN** a full-width search panel opens with the cursor in the input
+  and the chip row visible
+
+#### Scenario: Submit closes the panel
+
+- **WHEN** the user types `docker` in the panel and presses Enter
+- **THEN** the panel closes and the search results for `docker` are shown
+
+#### Scenario: Query visible on results page
+
+- **WHEN** a user on a phone views results for `react in:pinned`
+- **THEN** the navbar shows a compact box reading `react in:pinned`, and
+  tapping it opens the panel with that text
+
+#### Scenario: Navbar fits on a small phone
+
+- **WHEN** any page is shown on a 360px-wide screen
+- **THEN** the logo, search icon, and menu button fit on one line without
+  horizontal scrolling
+
+### Requirement: Desktop search shows chips on focus
+
+On screens 992px and wider, the header search SHALL show a search button,
+the input, a clear button (when there is text), and a save button. The
+domain dropdown and the "add to search query" dropdown SHALL no longer be
+shown. Focusing the input SHALL open a panel under it with the scope chip
+row above the recent searches for the selected domain. The panel SHALL stay
+open while the user clicks chips, and SHALL close on Escape, on submit, or
+when focus leaves the search.
+
+#### Scenario: Focus shows chips
+
+- **WHEN** a signed-in user on a desktop screen clicks into the header
+  search
+- **THEN** a panel opens under the input showing the chip row and their
+  recent personal searches
+
+#### Scenario: Chips keep the panel open
+
+- **WHEN** the user clicks the Pinned chip in the panel
+- **THEN** the panel stays open and the cursor stays in the input
+
+#### Scenario: Panel with no recent searches
+
+- **WHEN** a user with no recent searches focuses the input
+- **THEN** the panel still opens and shows the chip row
+
+### Requirement: Scope chip row mirrors the search text
+
+The chip row SHALL show, in order: Personal and Public (one of them
+selected), Pinned, History, and Read later (each on or off), and a
+"+ Tag" action.
+
+- Selecting Personal or Public SHALL set the search domain.
+- Turning a scope chip on SHALL append the matching `in:` token to the
+  text and select Personal. Turning it off SHALL remove that token.
+- Selecting Public SHALL remove all scope tokens from the text.
+- Typing or deleting an `in:` token in the input SHALL turn the matching
+  chip on or off.
+- "+ Tag" SHALL open the existing tag filter dialog and append the chosen
+  tags to the text.
+
+No chip SHALL run a search.
+
+#### Scenario: Turn on a scope
+
+- **WHEN** the text is `react` with Public selected and the user taps
+  History
+- **THEN** the text becomes `react in:history`, Personal is selected, and
+  History is on
+
+#### Scenario: Turn off a scope
+
+- **WHEN** the text is `react in:history in:pinned` and the user taps
+  History
+- **THEN** the text becomes `react in:pinned` and History is off
+
+#### Scenario: Typing a token updates chips
+
+- **WHEN** the user types `in:read-later` in the input
+- **THEN** the Read later chip turns on and Personal is selected
+
+#### Scenario: Switch to public
+
+- **WHEN** the text is `vue in:pinned` and the user taps Public
+- **THEN** the text becomes `vue` and no scope chip is on
+
+#### Scenario: Add a tag
+
+- **WHEN** the user taps "+ Tag" and picks `angular`
+- **THEN** `[angular]` is appended to the text and no search runs
+
+### Requirement: Domain is visible without opening the panel
+
+The search input placeholder SHALL read "Search personal (Ctrl/Cmd+K)" when
+Personal is selected and "Search public (Ctrl/Cmd+K)" when Public is
+selected. The existing personal background tint of the input SHALL be
+kept.
+
+#### Scenario: Signed-in default
+
+- **WHEN** a signed-in user loads any page with an empty search box
+- **THEN** the placeholder reads "Search personal (Ctrl/Cmd+K)"
+
+### Requirement: Anonymous users are prompted to log in
+
+For anonymous visitors, the chip row SHALL show Public selected. Tapping
+Personal or any scope chip SHALL show the login-required dialog and SHALL
+NOT change the text or domain.
+
+#### Scenario: Anonymous taps Pinned
+
+- **WHEN** an anonymous visitor taps the Pinned chip
+- **THEN** the login-required dialog is shown and the text is unchanged
+
+### Requirement: Scoped search buttons open the mobile panel
+
+When a tab page "Search history", "Search pinned", or "Search read later"
+button is used on a screen narrower than 992px, the web UI SHALL open the
+search panel with the token prefilled, the matching chip on, and the
+cursor at the end of the text.
+
+#### Scenario: Search pinned on a phone
+
+- **WHEN** a signed-in user on a phone taps "Search pinned" on `/pinned`
+- **THEN** the search panel opens with `in:pinned ` in the input, the
+  Pinned chip on, and the keyboard ready for typing

@@ -1,7 +1,10 @@
 const ValidationError = require('../../../error/validation.error');
 const { OrderBy } = require('../constant/orderby.constant');
 const { SearchInclude } = require('../constant/searchInclude.constant');
-const { SpecialSearchTerm } = require('../constant/specialSearchTerm.constant');
+const {
+  SpecialSearchTerm,
+  SearchScope,
+} = require('../constant/specialSearchTerm.constant');
 const { DocType } = require('../../constants');
 
 let parseQueryString = function (queryString) {
@@ -66,6 +69,24 @@ let extractFulltextAndSpecialSearchTerms = function (searchedTerms) {
 
     if (searchTerm === SpecialSearchTerm.privateOnly) {
       specialSearchFilters.privateOnly = true;
+      continue;
+    }
+
+    if (searchTerm.startsWith(SpecialSearchTerm.scope)) {
+      const scope = searchTerm.substring(SpecialSearchTerm.scope.length);
+      const supportedScopes = Object.values(SearchScope);
+      if (!supportedScopes.includes(scope)) {
+        throw new ValidationError(
+          `Unknown search scope "${searchTerm}". Supported values: ${supportedScopes
+            .map((value) => SpecialSearchTerm.scope + value)
+            .join(', ')}`,
+          [`Supported search scopes: ${supportedScopes.join(', ')}`]
+        );
+      }
+      specialSearchFilters.scopes = specialSearchFilters.scopes || [];
+      if (!specialSearchFilters.scopes.includes(scope)) {
+        specialSearchFilters.scopes.push(scope);
+      }
       continue;
     }
 
@@ -237,6 +258,8 @@ const generateSearchFilterAndSortBy = (
   return {
     filter: filter,
     sortBy: sortBy,
+    fulltextSearchTerms: fulltextSearchTerms,
+    scopes: isPublic ? [] : specialSearchTerms.scopes || [],
   };
 };
 

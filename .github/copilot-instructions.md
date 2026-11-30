@@ -67,3 +67,9 @@ docker-compose up    # MongoDB + Keycloak (default dev user: mock/mock)
   `docs`, `perf`, …)
 - Test files: `*.test.js` (unit) and `*.integration-test.js` (integration)
 - Config: `apps/codever-api/env.json` keyed by `NODE_ENV` (not committed)
+
+## OpenSpec CLI
+
+- Always run the project-local OpenSpec CLI via `npm run -s openspec -- <args>` (e.g. `npm run -s openspec -- status --change "x" --json`). The `-s` flag keeps the npm banner out of JSON output.
+- Never call a globally installed `openspec` binary and never run `npm install -g @fission-ai/openspec`.
+- When a skill or instruction shows `openspec <args>`, translate it to `npm run -s openspec -- <args>`.

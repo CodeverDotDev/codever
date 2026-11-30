@@ -45,6 +45,17 @@ import iziToast, { IziToastSettings } from 'izitoast';
 import { LatestSearchClickNotificationService } from '../../core/latest-search-click.notification.service';
 import { NgStyle, AsyncPipe } from '@angular/common';
 
+export const SCOPE_TOKENS = ['in:pinned', 'in:history', 'in:read-later'];
+
+const SCOPE_TOKEN_PATTERN = /(^|\s)in:(pinned|history|read-later)(?=\s|$)/i;
+
+interface WordAtCursor {
+  source: string;
+  text: string;
+  start: number;
+  end: number;
+}
+
 @Component({
   selector: 'app-searchbar',
   templateUrl: './searchbar.component.html',
@@ -102,6 +113,10 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
 
   currentPage: number;
   callerPaginationSearchResults = 'search-results';
+
+  scopeSuggestions: string[] = [];
+  private wordForScopeSuggestions: WordAtCursor | null = null;
+  private skipNextEnterSearch = false;
 
   private ngUnsubscribe = new Subject<void>();
 
@@ -192,6 +207,14 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
         this.searchDomain = searchData.searchDomain;
         this.searchControl.setValue(searchData.searchText);
       });
+
+    this.searchNotificationService.searchBarPrefill$
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe((searchText) => this.prefillSearchBox(searchText));
+
+    this.searchControl.valueChanges
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe((value: string | null) => this.updateScopeSuggestions(value));
 
     this.latestSearchClickNotificationService.latestSearchesClickSource$
       .pipe(takeUntil(this.ngUnsubscribe))
@@ -308,7 +331,89 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
 
   onAutocompleteSelectionChanged(event: MatAutocompleteSelectedEvent) {
     const selectedValue = event.option.value;
+    if (SCOPE_TOKENS.includes(selectedValue) && this.wordForScopeSuggestions) {
+      this.insertScopeToken(selectedValue, this.wordForScopeSuggestions);
+      return;
+    }
     this.triggerBookmarkSearch(selectedValue);
+  }
+
+  private updateScopeSuggestions(value: string | null) {
+    const word = this.getWordAtCursor(value ?? '');
+    const lowerCaseWord = word.text.toLowerCase();
+    const isScopePrefix =
+      lowerCaseWord === 'in' || lowerCaseWord.startsWith('in:');
+    const suggestions = isScopePrefix
+      ? SCOPE_TOKENS.filter(
+          (token) => token.startsWith(lowerCaseWord) && token !== lowerCaseWord
+        )
+      : [];
+
+    this.scopeSuggestions = suggestions;
+    // Selecting an option overwrites the control value with the token, so
+    // keep the word that produced the suggestions for the replacement.
+    if (suggestions.length > 0) {
+      this.wordForScopeSuggestions = word;
+    }
+  }
+
+  private getWordAtCursor(value: string): WordAtCursor {
+    const input: HTMLInputElement | undefined =
+      this.searchBoxField?.nativeElement;
+    const cursor =
+      input && input.value === value && input.selectionStart !== null
+        ? input.selectionStart
+        : value.length;
+    const start = value.lastIndexOf(' ', cursor - 1) + 1;
+    const nextSpace = value.indexOf(' ', cursor);
+    const end = nextSpace === -1 ? value.length : nextSpace;
+
+    return { source: value, text: value.slice(start, end), start, end };
+  }
+
+  private insertScopeToken(token: string, word: WordAtCursor) {
+    const before = word.source.slice(0, word.start);
+    const after = word.source.slice(word.end);
+    const rest = after.startsWith(' ') ? after : ` ${after}`;
+    const cursor = before.length + token.length + 1;
+
+    this.wordForScopeSuggestions = null;
+    this.skipNextEnterSearch = true;
+    this.setSearchBoxText(`${before}${token}${rest}`);
+    this.focusSearchBoxAt(cursor);
+  }
+
+  private prefillSearchBox(searchText: string) {
+    this.switchToPersonalSearchDomain();
+    this.setSearchBoxText(searchText);
+    this.focusSearchBoxAt(searchText.length);
+  }
+
+  // The autocomplete trigger writes model values to the input
+  // asynchronously, which would move the cursor to the end afterwards.
+  private setSearchBoxText(text: string) {
+    const input: HTMLInputElement | undefined =
+      this.searchBoxField?.nativeElement;
+    if (input) {
+      input.value = text;
+    }
+    this.searchControl.setValue(text, { emitModelToViewChange: !input });
+  }
+
+  private focusSearchBoxAt(cursor: number) {
+    const input: HTMLInputElement | undefined =
+      this.searchBoxField?.nativeElement;
+    if (input) {
+      input.focus();
+      input.setSelectionRange(cursor, cursor);
+    }
+  }
+
+  private switchToPersonalSearchDomain() {
+    if (this.searchDomain !== SearchDomain.ALL_MINE) {
+      this.searchDomain = SearchDomain.ALL_MINE;
+      this.setFilteredSearches$(SearchDomain.ALL_MINE);
+    }
   }
 
   focusOnSearchControl() {
@@ -319,6 +424,31 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
     this.isFocusOnSearchControl = false;
   }
 
+  // An Enter that selects an autocomplete option is handled on keydown by
+  // the trigger; only an Enter that doesn't may clear a stale skip flag.
+  onSearchBoxEnterKeydown(event: KeyboardEvent) {
+    const selectsOption =
+      event.defaultPrevented ||
+      (this.autocompleteTrigger?.panelOpen &&
+        !!this.autocompleteTrigger.activeOption);
+    if (!selectsOption) {
+      this.skipNextEnterSearch = false;
+    }
+  }
+
+  // Selecting a scope token with Enter keeps the focus in the search box so
+  // more criteria can be added; the next Enter runs the search.
+  onSearchBoxEnterKeyup(event: KeyboardEvent) {
+    if (this.skipNextEnterSearch) {
+      this.skipNextEnterSearch = false;
+      return;
+    }
+    const input = event.target as HTMLInputElement;
+    input.blur();
+    this.autocompleteTrigger?.closePanel();
+    this.searchBookmarksFromSearchBox(input.value);
+  }
+
   searchBookmarksFromSearchBox(searchText: string) {
     this.currentPage = 1;
     this.triggerBookmarkSearch(searchText);
@@ -326,6 +456,15 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
 
   triggerBookmarkSearch(searchText: string) {
     const searchTextNotEmpty = searchText.trim() !== '';
+    if (searchTextNotEmpty && SCOPE_TOKEN_PATTERN.test(searchText)) {
+      if (!this.userIsLoggedIn) {
+        this.showLoginRequiredDialog(
+          'You need to be logged in to search in your personal lists'
+        );
+        return;
+      }
+      this.switchToPersonalSearchDomain();
+    }
     if (searchTextNotEmpty) {
       this.router
         .navigate(['./search'], {

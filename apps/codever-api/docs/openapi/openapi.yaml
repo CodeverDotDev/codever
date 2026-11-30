@@ -1053,6 +1053,67 @@ paths:
         403:
           $ref: '#/components/responses/ForbiddenError'
 
+  /personal/users/{userId}/search-results:
+    get:
+      summary: Search the user's own bookmarks and notes
+      description: |
+        Full-text search over the user's bookmarks and notes, with tags
+        (`[tag]`) and the special filters of the `q` parameter.
+
+        The scope tokens `in:pinned`, `in:history`, and `in:read-later`
+        limit results to the entries in that list of the user. They can
+        be combined with words, tags, and the other special filters.
+        Several different scope tokens return only the entries that are
+        in **all** of those lists. `in:read-later` returns bookmarks only,
+        and pinned collections are never returned.
+
+        Results are ranked by text score when `q` has full-text terms.
+        When `q` has scope tokens but no full-text terms, results follow
+        the order of the first token's list: most recently visited first
+        for `in:history`, the saved order for `in:pinned` and
+        `in:read-later`. `page` and `limit` apply to that ordered list.
+      operationId: get-personal-search-results
+      tags:
+        - user-data
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+        - $ref: "#/components/parameters/searchTextQueryParam"
+        - $ref: "#/components/parameters/pageQueryParam"
+        - $ref: "#/components/parameters/limitQueryParam"
+        - name: include
+          in: query
+          description: |
+            `all` returns entries that match every full-text term, `any`
+            returns entries that match at least one of them.
+          required: false
+          schema:
+            type: string
+            enum: [all, any]
+            default: all
+      responses:
+        200:
+          description: Matching bookmarks and notes
+          content:
+            application/json:
+              schema:
+                type: array
+                items:
+                  oneOf:
+                    - $ref: '#/components/schemas/Bookmark'
+                    - $ref: '#/components/schemas/PinnedNote'
+        400:
+          description: |
+            Unknown scope token, e.g. `in:favorites`. The message lists the
+            supported values `in:pinned`, `in:history`, and `in:read-later`.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ValidationErrorModel'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+
   /personal/users/{userId}/home-tabs:
     patch:
       summary: Save the user's landing tab order
@@ -2375,6 +2436,7 @@ components:
           * `site:site_URL` - e.g. `site:codepedia.org` bookmarks only from website [www.codepedia.org](https://www.codepedia.org)
           * `userId:UUID-user` - to be used only when querying **public bookmarks** submitted by the user with  `userId`
           * `private:only` - makes sense **only** when used for querying **personal bookmarks**
+          * `in:pinned`, `in:history`, `in:read-later` - **personal search only**; limit results to that list of the user (ignored in public search)
       schema:
         type: string
       examples:       # Multiple examples
@@ -2390,6 +2452,12 @@ components:
         complex-private-only:
           value: 'exception handling [java] site:wiki.my-corporation.com private:only'
           summary: Same as above but only within **private** bookmarks
+        scoped-history:
+          value: 'docker in:history'
+          summary: Personal search for "docker" only within the user's history
+        scoped-pinned-tag:
+          value: 'in:pinned [java]'
+          summary: Pinned entries tagged "java", in pinned order
     pageQueryParam:
       name: page
       in: query

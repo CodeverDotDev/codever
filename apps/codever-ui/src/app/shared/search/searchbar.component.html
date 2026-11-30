@@ -99,16 +99,25 @@
     (focusout)="unFocusOnSearchControl()"
     [class.my-bookmarks-selection]="searchDomain === 'all-mine'"
     (keyup)="watchForTags(publicSearchBox.value)"
-    (keyup.enter)="
-      $event.target.blur();
-      autocompleteTrigger.closePanel();
-      searchBookmarksFromSearchBox(publicSearchBox.value)
-    "
+    (keydown.enter)="onSearchBoxEnterKeydown($event)"
+    (keyup.enter)="onSearchBoxEnterKeyup($event)"
     />
   <mat-autocomplete #auto="matAutocomplete"
     [class]="searchDomain + '-autocomplete-panel'"
     panelClass="search-history-autocomplete-panel"
     (optionSelected)="onAutocompleteSelectionChanged($event)">
+    @for (token of scopeSuggestions; track token) {
+      <mat-option [value]="token" class="scope-suggestion">
+        <div class="search-history-row">
+          <div>
+            <i class="fas fa-filter me-2 search-history-clock"></i>
+          </div>
+          <div style="flex-grow: 1">
+            <span class="search-history-text">{{ token }}</span>
+          </div>
+        </div>
+      </mat-option>
+    }
     @for (search of filteredSearches | async; track search) {
       <mat-option
         [value]="search.text"

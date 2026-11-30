@@ -8,8 +8,9 @@
     "install-frontend": "cd apps/codever-ui && npm install",
     "backend": "cd apps/codever-api && npm run debug",
     "install-backend": "cd apps/codever-api && npm install",
-    "start": "npm-run-all --parallel apps/codever-ui apps/codever-api",
-    "install": "npm-run-all install-frontend install-backend"
+    "start": "npm-run-all --parallel frontend backend",
+    "install": "npm-run-all install-frontend install-backend",
+    "openspec": "cross-env OPENSPEC_TELEMETRY=0 openspec"
   },
   "repository": {
     "type": "git",
@@ -32,6 +33,8 @@
   },
   "homepage": "https://github.com/CodeverDotDev/codever#readme",
   "devDependencies": {
+    "@fission-ai/openspec": "^2.2.0",
+    "cross-env": "^10.1.0",
     "npm-run-all": "^4.1.5",
     "prettier": "2.8.7"
   },
