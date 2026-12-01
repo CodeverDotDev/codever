@@ -113,4 +113,12 @@ describe.each(pageCases)('$name page scoped search button', (pageCase) => {
   it('hides the button from anonymous visitors', () => {
     expect(findButton(render(false))).toBeNull();
   });
+
+  it('hides the in-page filter box of the list', () => {
+    const list = render(true).querySelector(
+      'app-async-bookmark-list, app-async-search-result-list'
+    ) as (HTMLElement & { showFilterBox?: boolean }) | null;
+
+    expect(list?.showFilterBox).toBe(false);
+  });
 });

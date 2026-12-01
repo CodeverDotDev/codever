@@ -1,8 +1,10 @@
 import { Observable, Subject } from 'rxjs';
 
-import { map, startWith, takeUntil } from 'rxjs/operators';
+import { filter, takeUntil } from 'rxjs/operators';
 import {
   AfterViewInit,
+  ChangeDetectionStrategy,
+  ChangeDetectorRef,
   Component,
   ElementRef,
   EventEmitter,
@@ -12,49 +14,50 @@ import {
   OnInit,
   Output,
   ViewChild,
-  ChangeDetectionStrategy,
 } from '@angular/core';
 import {
-  UntypedFormControl,
   FormsModule,
   ReactiveFormsModule,
+  UntypedFormControl,
 } from '@angular/forms';
-import { ActivatedRoute, Router } from '@angular/router';
-import { PublicBookmarksStore } from '../../public/bookmarks/store/public-bookmarks-store.service';
+import { NgTemplateOutlet } from '@angular/common';
+import { NavigationEnd, Router } from '@angular/router';
+import { BreakpointObserver } from '@angular/cdk/layout';
+import { CdkConnectedOverlay, CdkOverlayOrigin } from '@angular/cdk/overlay';
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { Search, UserData } from '../../core/model/user-data';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { UserDataStore } from '../../core/user/userdata.store';
-import { PublicBookmarksService } from '../../public/bookmarks/public-bookmarks.service';
-import { KeycloakServiceWrapper } from '../../core/keycloak-service-wrapper.service';
-import { UserInfoStore } from '../../core/user/user-info.store';
-import { PaginationNotificationService } from '../../core/pagination-notification.service';
 import { LoginRequiredDialogComponent } from '../dialog/login-required-dialog/login-required-dialog.component';
 import { SearchNotificationService } from '../../core/search-notification.service';
 import { SearchDomain } from '../../core/model/search-domain.enum';
-import {
-  MatAutocompleteSelectedEvent,
-  MatAutocompleteTrigger,
-  MatAutocomplete,
-  MatOption,
-} from '@angular/material/autocomplete';
-import { searchDomains } from '../../core/model/search-domains-map';
 import { AddTagFilterToSearchDialogComponent } from './add-tag-filter-dialog/add-tag-filter-to-search-dialog.component';
 import { DialogMeasurementsHelper } from '../../core/helper/dialog-measurements.helper';
 import iziToast, { IziToastSettings } from 'izitoast';
 import { LatestSearchClickNotificationService } from '../../core/latest-search-click.notification.service';
-import { NgStyle, AsyncPipe } from '@angular/common';
+import {
+  SearchPanelComponent,
+  SearchRemoval,
+} from './search-panel/search-panel.component';
+import {
+  activeScopes,
+  insertScopeAt,
+  Scope,
+  scopeSuggestionId,
+  ScopeSuggestions,
+  scopeSuggestionsAt,
+  toggleScope,
+} from './search-scope-chips';
 
-export const SCOPE_TOKENS = ['in:pinned', 'in:history', 'in:read-later'];
+const NO_SCOPE_SUGGESTIONS: ScopeSuggestions = {
+  scopes: [],
+  typed: false,
+  start: 0,
+  end: 0,
+};
+const CURSOR_KEYS = ['ArrowLeft', 'ArrowRight', 'Home', 'End'];
 
-const SCOPE_TOKEN_PATTERN = /(^|\s)in:(pinned|history|read-later)(?=\s|$)/i;
-
-interface WordAtCursor {
-  source: string;
-  text: string;
-  start: number;
-  end: number;
-}
+export const MOBILE_SEARCH_QUERY = '(max-width: 991.98px)';
 
 @Component({
   selector: 'app-searchbar',
@@ -63,12 +66,11 @@ interface WordAtCursor {
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
     FormsModule,
-    MatAutocompleteTrigger,
     ReactiveFormsModule,
-    MatAutocomplete,
-    MatOption,
-    NgStyle,
-    AsyncPipe,
+    CdkConnectedOverlay,
+    CdkOverlayOrigin,
+    SearchPanelComponent,
+    NgTemplateOutlet,
   ],
 })
 export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
@@ -82,8 +84,8 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
   searchTextCleared = new EventEmitter<boolean>();
 
   @ViewChild('publicSearchBox') searchBoxField: ElementRef;
-  @ViewChild(MatAutocompleteTrigger)
-  autocompleteTrigger: MatAutocompleteTrigger;
+  @ViewChild('searchOrigin', { read: ElementRef }) searchOrigin: ElementRef;
+  @ViewChild(SearchPanelComponent) panel: SearchPanelComponent;
 
   _userData: UserData;
 
@@ -95,42 +97,38 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
   userId: string;
 
   autocompleteSearches: Search[] = [];
-  filteredSearches: Observable<Search[]>;
-
-  options: Search[] = [{ text: 'one' }, { text: 'two' }, { text: 'three' }];
-  filteredOptions: Observable<Search[]>;
+  recentSearches: Search[] = [];
 
   isFocusOnSearchControl = false;
 
-  hoveringOverSearchHistory: string | null = null;
-
   hover = false;
 
-  public innerWidth: any;
-
   searchDomain = SearchDomain.ALL_PUBLIC.valueOf();
-  searchDomains = searchDomains;
 
   currentPage: number;
   callerPaginationSearchResults = 'search-results';
 
-  scopeSuggestions: string[] = [];
-  private wordForScopeSuggestions: WordAtCursor | null = null;
-  private skipNextEnterSearch = false;
+  isMobile = false;
+  panelOpen = false;
+  sheetOpen = false;
+  sheetTop = 0;
+  overlayWidth: number | undefined;
+  onSearchPage = false;
+
+  readonly panelListId = 'search-panel-list';
+
+  private suppressFocusOpen = false;
 
   private ngUnsubscribe = new Subject<void>();
 
   constructor(
     private router: Router,
-    private route: ActivatedRoute,
+    private elementRef: ElementRef<HTMLElement>,
+    private changeDetectorRef: ChangeDetectorRef,
+    private breakpointObserver: BreakpointObserver,
     private searchNotificationService: SearchNotificationService,
-    private bookmarkStore: PublicBookmarksStore,
-    private publicBookmarksService: PublicBookmarksService,
-    private paginationNotificationService: PaginationNotificationService,
     private keycloakService: AuthenticationService,
-    private keycloakServiceWrapper: KeycloakServiceWrapper,
     private userDataStore: UserDataStore,
-    private userInfoStore: UserInfoStore,
     private latestSearchClickNotificationService: LatestSearchClickNotificationService,
     private dialogMeasurementsHelper: DialogMeasurementsHelper,
     private addTagsToSearchDialog: MatDialog,
@@ -147,30 +145,30 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
     if (userData$) {
       userData$.pipe(takeUntil(this.ngUnsubscribe)).subscribe((userData) => {
         this.userId = userData.userId;
-        const emptyUserData =
-          Object.keys(userData).length === 0 && userData.constructor === Object; // = {}
-        if (emptyUserData) {
-          this._userData = userData; // = {}
-        } else {
-          this._userData = userData;
-          this.autocompleteSearches = this._userData.searches;
-          this.setFilteredSearches$(this.searchDomain);
-        }
+        this._userData = userData;
+        this.autocompleteSearches = userData.searches ?? [];
+        this.updateRecentSearches();
       });
     }
   }
 
-  private setFilteredSearches$(searchDomain: string) {
-    this.filteredSearches = this.searchControl.valueChanges.pipe(
-      startWith(null),
-      map((searchText: string | null) => {
-        return searchText
-          ? this._filter(searchText)
-          : this.autocompleteSearches.filter(
-              (item) => item.searchDomain === searchDomain
-            );
-      })
-    );
+  get panelVisible(): boolean {
+    return this.isMobile ? this.sheetOpen : this.panelOpen;
+  }
+
+  get placeholder(): string {
+    const domain =
+      this.searchDomain === SearchDomain.ALL_MINE ? 'personal' : 'public';
+    return `Search ${domain} (Ctrl/Cmd+K)`;
+  }
+
+  private updateRecentSearches() {
+    const searchText: string | null = this.searchControl.value;
+    this.recentSearches = searchText
+      ? this._filter(searchText)
+      : this.autocompleteSearches.filter(
+          (item) => item.searchDomain === this.searchDomain
+        );
   }
 
   private _filter(value: string): Search[] {
@@ -184,54 +182,143 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   private includesFilterValues(search: Search, filterValue: string) {
-    const isEvery = filterValue
+    return filterValue
       .split(' ')
       .every((element) => search.text.toLowerCase().includes(element));
-
-    // return search.text.toLowerCase().includes(filterValue);
-    return isEvery;
   }
 
   ngOnInit(): void {
-    this.innerWidth = window.innerWidth;
-
     const isLoggedIn = this.keycloakService.isLoggedIn();
     if (isLoggedIn) {
       this.userIsLoggedIn = true;
       this.searchDomain = SearchDomain.ALL_MINE;
+      this.updateRecentSearches();
     }
+
+    this.breakpointObserver
+      .observe(MOBILE_SEARCH_QUERY)
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe((state) => {
+        this.isMobile = state.matches;
+        if (this.isMobile) {
+          this.panelOpen = false;
+        } else {
+          this.sheetOpen = false;
+        }
+      });
+
+    this.onSearchPage = this.isSearchUrl(this.router.url);
+    this.router.events
+      .pipe(
+        filter((event) => event instanceof NavigationEnd),
+        takeUntil(this.ngUnsubscribe)
+      )
+      .subscribe((event: NavigationEnd) => {
+        this.onSearchPage = this.isSearchUrl(event.urlAfterRedirects);
+      });
 
     this.searchNotificationService.searchTriggeredFromNavbar$
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe((searchData) => {
         this.searchDomain = searchData.searchDomain;
         this.searchControl.setValue(searchData.searchText);
+        this.updateRecentSearches();
       });
 
     this.searchNotificationService.searchBarPrefill$
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe((searchText) => this.prefillSearchBox(searchText));
 
-    this.searchControl.valueChanges
-      .pipe(takeUntil(this.ngUnsubscribe))
-      .subscribe((value: string | null) => this.updateScopeSuggestions(value));
-
     this.latestSearchClickNotificationService.latestSearchesClickSource$
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe((text) => {
         if (text === 'click on latest searches') {
-          this.searchBoxField.nativeElement.focus();
-          this.searchBoxField.nativeElement.select();
+          this.focusAndSelectSearchBox();
         }
       });
 
-    this.watchSearchBoxValueChanges();
+    this.searchControl.valueChanges
+      .pipe(takeUntil(this.ngUnsubscribe))
+      .subscribe((value: string | null) => {
+        this.searchBoxText = value;
+        this.updateRecentSearches();
+        this.panel?.resetActiveOption();
+        this.updateScopeSuggestions();
+        if (this.scopeSuggestions.scopes.length > 0 && this.isFocusOnSearchControl) {
+          this.openPanel();
+        }
+      });
   }
 
-  private watchSearchBoxValueChanges() {
-    this.searchControl.valueChanges.subscribe((val) => {
-      this.searchBoxText = val;
-    });
+  scopeSuggestions: ScopeSuggestions = NO_SCOPE_SUGGESTIONS;
+
+  /** The option Enter/Tab picks: a highlighted or preselected suggestion. */
+  private get selectedScopeSuggestion(): Scope | null {
+    if (!this.panelVisible) {
+      return null;
+    }
+    if (this.panel?.hasActiveOption) {
+      return this.panel.activeScope;
+    }
+    return this.scopeSuggestions.typed
+      ? this.scopeSuggestions.scopes[0] ?? null
+      : null;
+  }
+
+  get activeOptionId(): string | null {
+    if (!this.panelVisible) {
+      return null;
+    }
+    if (this.panel?.hasActiveOption) {
+      return this.panel.activeOptionId;
+    }
+    const preselected = this.selectedScopeSuggestion;
+    return preselected ? scopeSuggestionId(preselected) : null;
+  }
+
+  updateScopeSuggestions() {
+    const value: string = this.searchControl.value ?? '';
+    const input: HTMLInputElement | undefined =
+      this.searchBoxField?.nativeElement;
+    const cursor =
+      input && input.value === value && input.selectionStart !== null
+        ? input.selectionStart
+        : value.length;
+    const suggestions = scopeSuggestionsAt(value, cursor);
+    this.scopeSuggestions =
+      suggestions.scopes.length > 0 ? suggestions : NO_SCOPE_SUGGESTIONS;
+  }
+
+  onSearchBoxKeyup(event: KeyboardEvent) {
+    if (CURSOR_KEYS.includes(event.key)) {
+      this.updateScopeSuggestions();
+    }
+  }
+
+  onSearchBoxClick() {
+    this.updateScopeSuggestions();
+    this.openPanel();
+  }
+
+  onScopeSuggestionSelected(scope: Scope) {
+    if (!this.userIsLoggedIn) {
+      this.showLoginRequiredDialog(
+        'You need to be logged in to search in your personal lists'
+      );
+      return;
+    }
+    const { text, cursor } = insertScopeAt(
+      this.searchControl.value,
+      this.scopeSuggestions,
+      scope
+    );
+    this.setSearchBoxText(text);
+    this.focusSearchBoxAt(cursor);
+    this.updateScopeSuggestions();
+  }
+
+  private isSearchUrl(url: string): boolean {
+    return !!url && url.startsWith('/search');
   }
 
   onBookmarkDeleted(deleted: boolean) {
@@ -240,23 +327,40 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
-  onSearchDomainChange(selectedSearchDomain) {
-    this.searchDomain = selectedSearchDomain;
-    this.watchSearchBoxValueChanges();
-    this.setFilteredSearches$(selectedSearchDomain);
+  onDomainSelected(selectedSearchDomain: string) {
     if (
       selectedSearchDomain === SearchDomain.ALL_MINE &&
       !this.userIsLoggedIn
     ) {
-      this.searchDomain = SearchDomain.ALL_PUBLIC;
       this.showLoginRequiredDialog(
         'You need to be logged in to search in your personal assets'
       );
-    } else {
-      this.searchDomain = selectedSearchDomain;
-      this.searchBoxField.nativeElement.focus();
-      this.searchBoxField.nativeElement.select();
+      return;
     }
+    this.searchDomain = selectedSearchDomain;
+    this.updateRecentSearches();
+    this.focusSearchBoxAt((this.searchControl.value ?? '').length);
+  }
+
+  onScopeToggled(scope: Scope) {
+    if (!this.userIsLoggedIn) {
+      this.showLoginRequiredDialog(
+        'You need to be logged in to search in your personal lists'
+      );
+      return;
+    }
+    const text = toggleScope(this.searchControl.value ?? '', scope);
+    this.setSearchBoxText(text);
+    this.focusSearchBoxAt(text.length);
+  }
+
+  onRecentSearchSelected(search: Search) {
+    this.setSearchBoxText(search.text);
+    this.searchBookmarksFromSearchBox(search.text);
+  }
+
+  onRecentSearchRemoved(removal: SearchRemoval) {
+    this.removeSearch(removal.search, removal.event);
   }
 
   private showLoginRequiredDialog(message: string) {
@@ -268,10 +372,7 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
       message: message,
     };
 
-    const dialogRef = this.loginDialog.open(
-      LoginRequiredDialogComponent,
-      dialogConfig
-    );
+    this.loginDialog.open(LoginRequiredDialogComponent, dialogConfig);
   }
 
   /**
@@ -329,75 +430,18 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
     );
   }
 
-  onAutocompleteSelectionChanged(event: MatAutocompleteSelectedEvent) {
-    const selectedValue = event.option.value;
-    if (SCOPE_TOKENS.includes(selectedValue) && this.wordForScopeSuggestions) {
-      this.insertScopeToken(selectedValue, this.wordForScopeSuggestions);
-      return;
-    }
-    this.triggerBookmarkSearch(selectedValue);
-  }
-
-  private updateScopeSuggestions(value: string | null) {
-    const word = this.getWordAtCursor(value ?? '');
-    const lowerCaseWord = word.text.toLowerCase();
-    const isScopePrefix =
-      lowerCaseWord === 'in' || lowerCaseWord.startsWith('in:');
-    const suggestions = isScopePrefix
-      ? SCOPE_TOKENS.filter(
-          (token) => token.startsWith(lowerCaseWord) && token !== lowerCaseWord
-        )
-      : [];
-
-    this.scopeSuggestions = suggestions;
-    // Selecting an option overwrites the control value with the token, so
-    // keep the word that produced the suggestions for the replacement.
-    if (suggestions.length > 0) {
-      this.wordForScopeSuggestions = word;
-    }
-  }
-
-  private getWordAtCursor(value: string): WordAtCursor {
-    const input: HTMLInputElement | undefined =
-      this.searchBoxField?.nativeElement;
-    const cursor =
-      input && input.value === value && input.selectionStart !== null
-        ? input.selectionStart
-        : value.length;
-    const start = value.lastIndexOf(' ', cursor - 1) + 1;
-    const nextSpace = value.indexOf(' ', cursor);
-    const end = nextSpace === -1 ? value.length : nextSpace;
-
-    return { source: value, text: value.slice(start, end), start, end };
-  }
-
-  private insertScopeToken(token: string, word: WordAtCursor) {
-    const before = word.source.slice(0, word.start);
-    const after = word.source.slice(word.end);
-    const rest = after.startsWith(' ') ? after : ` ${after}`;
-    const cursor = before.length + token.length + 1;
-
-    this.wordForScopeSuggestions = null;
-    this.skipNextEnterSearch = true;
-    this.setSearchBoxText(`${before}${token}${rest}`);
-    this.focusSearchBoxAt(cursor);
-  }
-
   private prefillSearchBox(searchText: string) {
     this.switchToPersonalSearchDomain();
     this.setSearchBoxText(searchText);
-    this.focusSearchBoxAt(searchText.length);
+    if (this.isMobile) {
+      this.openSheet();
+    } else {
+      this.focusSearchBoxAt(searchText.length);
+    }
   }
 
-  // The autocomplete trigger writes model values to the input
-  // asynchronously, which would move the cursor to the end afterwards.
   private setSearchBoxText(text: string) {
-    const input: HTMLInputElement | undefined =
-      this.searchBoxField?.nativeElement;
-    if (input) {
-      input.value = text;
-    }
-    this.searchControl.setValue(text, { emitModelToViewChange: !input });
+    this.searchControl.setValue(text);
   }
 
   private focusSearchBoxAt(cursor: number) {
@@ -409,44 +453,116 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  private focusAndSelectSearchBox() {
+    if (this.isMobile) {
+      this.openSheet();
+    }
+    const input: HTMLInputElement | undefined =
+      this.searchBoxField?.nativeElement;
+    if (input) {
+      input.focus();
+      input.select();
+    }
+  }
+
   private switchToPersonalSearchDomain() {
     if (this.searchDomain !== SearchDomain.ALL_MINE) {
       this.searchDomain = SearchDomain.ALL_MINE;
-      this.setFilteredSearches$(SearchDomain.ALL_MINE);
+      this.updateRecentSearches();
     }
   }
 
-  focusOnSearchControl() {
-    this.isFocusOnSearchControl = true;
-  }
-
-  unFocusOnSearchControl() {
-    this.isFocusOnSearchControl = false;
-  }
-
-  // An Enter that selects an autocomplete option is handled on keydown by
-  // the trigger; only an Enter that doesn't may clear a stale skip flag.
-  onSearchBoxEnterKeydown(event: KeyboardEvent) {
-    const selectsOption =
-      event.defaultPrevented ||
-      (this.autocompleteTrigger?.panelOpen &&
-        !!this.autocompleteTrigger.activeOption);
-    if (!selectsOption) {
-      this.skipNextEnterSearch = false;
-    }
-  }
-
-  // Selecting a scope token with Enter keeps the focus in the search box so
-  // more criteria can be added; the next Enter runs the search.
-  onSearchBoxEnterKeyup(event: KeyboardEvent) {
-    if (this.skipNextEnterSearch) {
-      this.skipNextEnterSearch = false;
+  openPanel() {
+    if (this.isMobile || this.panelOpen) {
       return;
     }
-    const input = event.target as HTMLInputElement;
-    input.blur();
-    this.autocompleteTrigger?.closePanel();
-    this.searchBookmarksFromSearchBox(input.value);
+    const width =
+      this.searchOrigin?.nativeElement.getBoundingClientRect().width;
+    this.overlayWidth = width || undefined;
+    this.updateRecentSearches();
+    this.panelOpen = true;
+  }
+
+  closePanel() {
+    this.panelOpen = false;
+  }
+
+  openSheet() {
+    if (!this.isMobile) {
+      return;
+    }
+    const nav = this.elementRef.nativeElement.closest('nav');
+    this.sheetTop = nav ? nav.getBoundingClientRect().bottom : 0;
+    this.updateRecentSearches();
+    this.sheetOpen = true;
+    // The input is hidden until the sheet renders, so render before focusing.
+    this.changeDetectorRef.detectChanges();
+    this.focusSearchBoxAt((this.searchControl.value ?? '').length);
+  }
+
+  closeSheet() {
+    this.sheetOpen = false;
+  }
+
+  onSearchBoxFocus() {
+    this.isFocusOnSearchControl = true;
+    if (!this.suppressFocusOpen) {
+      this.openPanel();
+    }
+  }
+
+  // Panel clicks don't take the focus, so a blur means the focus left.
+  onSearchBoxBlur() {
+    this.isFocusOnSearchControl = false;
+    this.closePanel();
+  }
+
+  onSearchBoxKeydown(event: KeyboardEvent) {
+    switch (event.key) {
+      case 'ArrowDown':
+      case 'ArrowUp':
+        if (!this.panelVisible) {
+          this.openPanel();
+          this.changeDetectorRef.detectChanges();
+        }
+        this.panel?.onKeydown(event);
+        break;
+      case 'Tab': {
+        const scope = this.selectedScopeSuggestion;
+        if (scope) {
+          event.preventDefault();
+          this.onScopeSuggestionSelected(scope);
+        }
+        break;
+      }
+      case 'Enter': {
+        if (event.isComposing) {
+          return;
+        }
+        event.preventDefault();
+        const scope = this.selectedScopeSuggestion;
+        const activeSearch = this.panelVisible
+          ? this.panel?.activeSearch
+          : null;
+        if (scope) {
+          this.onScopeSuggestionSelected(scope);
+        } else if (activeSearch) {
+          this.onRecentSearchSelected(activeSearch);
+        } else {
+          this.searchBookmarksFromSearchBox(
+            (event.target as HTMLInputElement).value
+          );
+        }
+        break;
+      }
+      case 'Escape':
+        if (this.isMobile) {
+          this.closeSheet();
+        } else {
+          this.closePanel();
+        }
+        break;
+    }
   }
 
   searchBookmarksFromSearchBox(searchText: string) {
@@ -456,16 +572,16 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
 
   triggerBookmarkSearch(searchText: string) {
     const searchTextNotEmpty = searchText.trim() !== '';
-    if (searchTextNotEmpty && SCOPE_TOKEN_PATTERN.test(searchText)) {
+    if (searchTextNotEmpty && activeScopes(searchText).length > 0) {
       if (!this.userIsLoggedIn) {
         this.showLoginRequiredDialog(
           'You need to be logged in to search in your personal lists'
         );
         return;
       }
-      this.switchToPersonalSearchDomain();
     }
     if (searchTextNotEmpty) {
+      this.closeSearchUi();
       this.router
         .navigate(['./search'], {
           queryParams: {
@@ -484,6 +600,14 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
     }
   }
 
+  private closeSearchUi() {
+    this.closePanel();
+    this.closeSheet();
+    if (!this.isMobile) {
+      this.searchBoxField?.nativeElement.blur();
+    }
+  }
+
   clearSearchBoxText() {
     this.searchControl.patchValue('');
   }
@@ -492,14 +616,7 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
   @HostListener('window:keydown.meta.k', ['$event'])
   focusOnSearchBoxHotKey(event: Event) {
     event.preventDefault();
-    this.searchBoxField.nativeElement.focus();
-    this.searchBoxField.nativeElement.select();
-  }
-
-  watchForTags(value: string) {
-    if (value === 'qq') {
-      this.filteredSearches = this.filteredOptions;
-    }
+    this.focusAndSelectSearchBox();
   }
 
   addTagFilter() {
@@ -521,7 +638,7 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
           ? this.searchControl.value
           : '';
         this.searchControl.patchValue(`${existingQueryValue} ${tagsString}`);
-        this.searchBoxField.nativeElement.focus();
+        this.focusSearchBoxAt((this.searchControl.value ?? '').length);
       }
     });
   }
@@ -539,10 +656,8 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
       indexSavedSearch,
       1
     )[0];
+    this.updateRecentSearches();
     this.userDataStore.updateUserData$(this._userData).subscribe(() => {
-      console.log(
-        'Removed search ' + search.text + ' from domain ' + search.searchDomain
-      );
       const iziToastSettings: IziToastSettings = {
         title: `"${deletedSearch.text}" deleted from "${deletedSearch.searchDomain}" search history `,
         timeout: 3000,
@@ -553,7 +668,12 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    this.searchBoxField.nativeElement.focus();
-    this.autocompleteTrigger.closePanel();
+    if (this.isMobile) {
+      return;
+    }
+    // Keep the initial autofocus without popping the panel open on load.
+    this.suppressFocusOpen = true;
+    this.searchBoxField?.nativeElement.focus();
+    this.suppressFocusOpen = false;
   }
 }

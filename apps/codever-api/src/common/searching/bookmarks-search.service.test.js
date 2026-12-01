@@ -165,6 +165,52 @@ describe('bookmark search', () => {
         { _id: 1 }
       );
     });
+
+    it('filters public entries of everyone in the public domain', async () => {
+      mockBookmarkQuery();
+      SearchScopeHelper.getScopedIds.mockResolvedValue(['id-1']);
+
+      await BookmarksSearchService.findPersonalBookmarks(
+        'user-1',
+        'react in:pinned',
+        1,
+        10,
+        'all',
+        { isPublic: true }
+      );
+
+      expect(SearchScopeHelper.getScopedIds).toHaveBeenCalledWith('user-1', [
+        'pinned',
+      ]);
+      expect(Bookmark.find).toHaveBeenCalledWith(
+        {
+          public: true,
+          $text: { $search: '"react"' },
+          _id: { $in: ['id-1'] },
+        },
+        { score: { $meta: 'textScore' } }
+      );
+    });
+
+    it('returns public matching ids for the public list-order path', async () => {
+      const query = {
+        lean: jest.fn().mockReturnThis(),
+        exec: jest.fn().mockResolvedValue([]),
+      };
+      Bookmark.find.mockReturnValue(query);
+
+      await BookmarksSearchService.findPersonalBookmarkIds(
+        'user-1',
+        'in:favorites',
+        'all',
+        { isPublic: true, scopedIds: ['id-1'] }
+      );
+
+      expect(Bookmark.find).toHaveBeenCalledWith(
+        { public: true, _id: { $in: ['id-1'] } },
+        { _id: 1 }
+      );
+    });
   });
 });
 

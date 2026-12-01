@@ -139,6 +139,28 @@ describe('personal notes search', () => {
         { _id: 1 }
       );
     });
+
+    it('filters public notes of everyone in the public domain', async () => {
+      mockNoteQuery();
+
+      await NotesSearchService.findPersonalNotes(
+        'user-1',
+        'hooks in:pinned',
+        1,
+        10,
+        'all',
+        { isPublic: true, scopedIds: ['id-1'] }
+      );
+
+      expect(Note.find).toHaveBeenCalledWith(
+        {
+          public: true,
+          $text: { $search: '"hooks"' },
+          _id: { $in: ['id-1'] },
+        },
+        { score: { $meta: 'textScore' } }
+      );
+    });
   });
 });
 

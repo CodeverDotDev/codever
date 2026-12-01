@@ -17,7 +17,6 @@ $background-gray: rgb(240, 242, 245);
 
 .search-component {
   margin: 0.3rem 0rem;
-  min-width: 320px;
 
   input:focus {
     box-shadow: none;
@@ -26,26 +25,6 @@ $background-gray: rgb(240, 242, 245);
 
 .lighter-gray {
   color: gainsboro;
-}
-
-.rm-search-trashbin {
-  display: none;
-}
-
-.search-history-row {
-  display: flex;
-  width: 100%;
-  align-items: center;
-}
-
-// forced to the right edge of the mat-option (which is position: relative)
-.search-history-delete {
-  position: absolute;
-  right: 1rem;
-  top: 50%;
-  transform: translateY(-50%);
-  z-index: 1;
-  background-color: inherit;
 }
 
 // inspired from https://getbootstrap.com/docs/4.0/layout/overview/#responsive-breakpoints
@@ -68,14 +47,6 @@ $background-gray: rgb(240, 242, 245);
 
     input:focus {
       box-shadow: none;
-    }
-  }
-
-  .rm-search-trashbin {
-    display: inherit;
-    &:hover {
-      color: red;
-      font-weight: bolder;
     }
   }
 }
@@ -168,16 +139,42 @@ input.form-control {
   color: $background-gray;
 }
 
-.search-history-clock {
-  color: #6c757d;
-  font-size: 0.9rem;
+.mobile-search-trigger {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  max-width: 45vw;
+  color: gainsboro;
+
+  &.compact-query {
+    background-color: $background-gray;
+    color: #212529;
+  }
 }
 
-.search-history-text {
-  color: #52188c;
-  font-size: 1.05rem;
+.compact-query-text {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
 }
 
-mat-option {
-  justify-content: space-between;
+.search-shell.mobile-sheet {
+  display: none;
+  position: fixed;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  overflow-y: auto;
+  padding: 0.5rem;
+  background-color: white;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
+
+  &.open {
+    display: block;
+  }
+
+  .search-component {
+    margin: 0 0 0.5rem 0;
+    flex-wrap: nowrap;
+  }
 }

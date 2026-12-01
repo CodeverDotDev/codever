@@ -61,7 +61,7 @@ describe('PersonalSearchService.getPersonalSearchResults', () => {
       1,
       10,
       'all',
-      {}
+      { isPublic: false }
     );
     expect(results.map((result) => result._id)).toEqual(['n1', 'b1']);
   });
@@ -92,7 +92,7 @@ describe('PersonalSearchService.getPersonalSearchResults', () => {
       1,
       10,
       'all',
-      { scopedIds: ['b1', 'n1'] }
+      { isPublic: false, scopedIds: ['b1', 'n1'] }
     );
     expect(results.map((result) => result._id)).toEqual(['b1', 'n1']);
   });
@@ -165,7 +165,7 @@ describe('PersonalSearchService.getPersonalSearchResults', () => {
       'user-1',
       'in:pinned [java]',
       'all',
-      { scopedIds: ['b3', 'n1', 'b1'] }
+      { isPublic: false, scopedIds: ['b3', 'n1', 'b1'] }
     );
     expect(results.map((result) => result._id)).toEqual(['b3', 'b1']);
     expect(Note.find).not.toHaveBeenCalled();
@@ -213,12 +213,85 @@ describe('PersonalSearchService.getPersonalSearchResults', () => {
     await expect(
       PersonalSearchService.getPersonalSearchResults(
         'user-1',
-        'in:favorites',
+        'in:likes',
         1,
         10,
         'all'
       )
     ).rejects.toBeInstanceOf(ValidationError);
     expect(SearchScopeHelper.getScopedIds).not.toHaveBeenCalled();
+  });
+
+  it('rejects an unknown domain', async () => {
+    await expect(
+      PersonalSearchService.getPersonalSearchResults(
+        'user-1',
+        'react',
+        1,
+        10,
+        'all',
+        'everyone'
+      )
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(BookmarksSearchService.findPersonalBookmarks).not.toHaveBeenCalled();
+  });
+
+  it('searches public entries with the user lists in the public domain', async () => {
+    SearchScopeHelper.getScopedIds.mockResolvedValue(['b1', 'n1']);
+    BookmarksSearchService.findPersonalBookmarks.mockResolvedValue([
+      { _id: 'b1', score: 1 },
+    ]);
+    NotesSearchService.findPersonalNotes.mockResolvedValue([]);
+
+    await PersonalSearchService.getPersonalSearchResults(
+      'user-1',
+      'react in:pinned',
+      1,
+      10,
+      'all',
+      'public'
+    );
+
+    expect(SearchScopeHelper.getScopedIds).toHaveBeenCalledWith('user-1', [
+      'pinned',
+    ]);
+    expect(BookmarksSearchService.findPersonalBookmarks).toHaveBeenCalledWith(
+      'user-1',
+      'react in:pinned',
+      1,
+      10,
+      'all',
+      { isPublic: true, scopedIds: ['b1', 'n1'] }
+    );
+  });
+
+  it('loads token-only public pages by public flag, not owner', async () => {
+    SearchScopeHelper.getScopedIds.mockResolvedValue(['b2', 'n1', 'b1']);
+    BookmarksSearchService.findPersonalBookmarkIds.mockResolvedValue([
+      'b1',
+      'b2',
+    ]);
+    NotesSearchService.findPersonalNoteIds.mockResolvedValue(['n1']);
+    mockFind(Bookmark, [{ _id: 'b1' }, { _id: 'b2' }]);
+    mockFind(Note, [{ _id: 'n1' }]);
+
+    const results = await PersonalSearchService.getPersonalSearchResults(
+      'user-1',
+      'in:favorites',
+      1,
+      10,
+      'all',
+      'public'
+    );
+
+    expect(results.map((result) => result._id)).toEqual(['b2', 'n1', 'b1']);
+    expect(Bookmark.find).toHaveBeenCalledWith({
+      _id: { $in: ['b2', 'b1'] },
+      public: true,
+    });
+    expect(Note.find).toHaveBeenCalledWith({
+      _id: { $in: ['n1'] },
+      public: true,
+    });
   });
 });

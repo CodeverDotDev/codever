@@ -1,86 +1,122 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
-import { TestBed } from '@angular/core/testing';
+import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { MatAutocompleteSelectedEvent } from '@angular/material/autocomplete';
+import { BreakpointObserver } from '@angular/cdk/layout';
 import { of } from 'rxjs';
 
 import { SearchbarComponent } from './searchbar.component';
 import { SearchNotificationService } from '../../core/search-notification.service';
-import { PublicBookmarksStore } from '../../public/bookmarks/store/public-bookmarks-store.service';
-import { PublicBookmarksService } from '../../public/bookmarks/public-bookmarks.service';
-import { PaginationNotificationService } from '../../core/pagination-notification.service';
 import { AuthenticationService } from '../../core/auth/authentication.service';
-import { KeycloakServiceWrapper } from '../../core/keycloak-service-wrapper.service';
 import { UserDataStore } from '../../core/user/userdata.store';
-import { UserInfoStore } from '../../core/user/user-info.store';
 import { LatestSearchClickNotificationService } from '../../core/latest-search-click.notification.service';
 import { DialogMeasurementsHelper } from '../../core/helper/dialog-measurements.helper';
 import { LoginRequiredDialogComponent } from '../dialog/login-required-dialog/login-required-dialog.component';
 import { SearchDomain } from '../../core/model/search-domain.enum';
+import { Search, UserData } from '../../core/model/user-data';
 
-const selectOption = (value: string) =>
-  ({ option: { value } }) as unknown as MatAutocompleteSelectedEvent;
+interface RenderOptions {
+  mobile?: boolean;
+  searches?: Search[];
+}
 
-describe('SearchbarComponent scope tokens', () => {
+describe('SearchbarComponent', () => {
   let dialog: { open: ReturnType<typeof vi.fn> };
   let searchNotificationService: SearchNotificationService;
 
-  const render = (isLoggedIn: boolean) => {
+  const render = (isLoggedIn: boolean, options: RenderOptions = {}) => {
     dialog = { open: vi.fn() };
+    const providers: unknown[] = [
+      provideRouter([]),
+      SearchNotificationService,
+      {
+        provide: AuthenticationService,
+        useValue: { isLoggedIn: () => isLoggedIn },
+      },
+      { provide: UserDataStore, useValue: {} },
+      {
+        provide: LatestSearchClickNotificationService,
+        useValue: { latestSearchesClickSource$: of() },
+      },
+      { provide: DialogMeasurementsHelper, useValue: {} },
+      { provide: MatDialog, useValue: dialog },
+    ];
+    if (options.mobile) {
+      providers.push({
+        provide: BreakpointObserver,
+        useValue: { observe: () => of({ matches: true, breakpoints: {} }) },
+      });
+    }
     TestBed.configureTestingModule({
       imports: [SearchbarComponent],
-      providers: [
-        provideRouter([]),
-        SearchNotificationService,
-        { provide: PublicBookmarksStore, useValue: {} },
-        { provide: PublicBookmarksService, useValue: {} },
-        { provide: PaginationNotificationService, useValue: {} },
-        { provide: AuthenticationService, useValue: { isLoggedIn: () => isLoggedIn } },
-        { provide: KeycloakServiceWrapper, useValue: {} },
-        { provide: UserDataStore, useValue: {} },
-        { provide: UserInfoStore, useValue: {} },
-        {
-          provide: LatestSearchClickNotificationService,
-          useValue: { latestSearchesClickSource$: of() },
-        },
-        { provide: DialogMeasurementsHelper, useValue: {} },
-        { provide: MatDialog, useValue: dialog },
-      ],
+      providers: providers as never[],
     });
     searchNotificationService = TestBed.inject(SearchNotificationService);
     const router = TestBed.inject(Router);
-    const navigate = vi
-      .spyOn(router, 'navigate')
-      .mockResolvedValue(true);
+    const navigate = vi.spyOn(router, 'navigate').mockResolvedValue(true);
     const fixture = TestBed.createComponent(SearchbarComponent);
-    fixture.detectChanges();
     const component = fixture.componentInstance;
+    if (options.searches) {
+      component.userData$ = of({
+        userId: 'user-1',
+        searches: options.searches,
+      } as UserData);
+    }
+    fixture.detectChanges();
     const input = component.searchBoxField.nativeElement as HTMLInputElement;
     return { fixture, component, input, navigate };
   };
 
-  const type = (input: HTMLInputElement, value: string, cursor?: number) => {
+  const type = (input: HTMLInputElement, value: string) => {
     input.value = value;
-    const position = cursor ?? value.length;
-    input.setSelectionRange(position, position);
     input.dispatchEvent(new Event('input'));
+  };
+
+  const key = (
+    input: HTMLInputElement,
+    keyName: string,
+    keyCode?: number
+  ) => {
+    const event = new KeyboardEvent('keydown', {
+      key: keyName,
+      keyCode,
+      cancelable: true,
+    });
+    input.dispatchEvent(event);
+    return event;
+  };
+
+  const panel = () =>
+    document.querySelector('[data-test="search-panel"]') as HTMLElement | null;
+
+  const chip = (name: string) =>
+    document.querySelector(
+      `[data-test="search-chip-${name}"]`
+    ) as HTMLButtonElement;
+
+  const openPanel = (
+    fixture: ComponentFixture<SearchbarComponent>,
+    input: HTMLInputElement
+  ) => {
+    input.blur();
+    input.focus();
+    fixture.detectChanges();
   };
 
   beforeEach(() => TestBed.resetTestingModule());
 
   describe('on submit', () => {
-    it('switches a signed-in user to Personal when the text has a token', () => {
+    it('keeps Public for a signed-in user when the text has a token', () => {
       const { component, navigate } = render(true);
       component.searchDomain = SearchDomain.ALL_PUBLIC;
 
       component.searchBookmarksFromSearchBox('react in:pinned');
 
-      expect(component.searchDomain).toBe(SearchDomain.ALL_MINE);
+      expect(component.searchDomain).toBe(SearchDomain.ALL_PUBLIC);
       expect(navigate).toHaveBeenCalledWith(['./search'], {
         queryParams: {
           q: 'react in:pinned',
-          sd: SearchDomain.ALL_MINE,
+          sd: SearchDomain.ALL_PUBLIC,
           page: 1,
           include: 'all',
         },
@@ -117,144 +153,287 @@ describe('SearchbarComponent scope tokens', () => {
     it('applies the same check to a selected recent search', () => {
       const { component, navigate } = render(false);
 
-      component.onAutocompleteSelectionChanged(selectOption('docker in:read-later'));
+      component.onRecentSearchSelected({ text: 'docker in:read-later' });
 
       expect(dialog.open).toHaveBeenCalled();
       expect(navigate).not.toHaveBeenCalled();
     });
   });
 
-  describe('suggestions', () => {
-    it('suggests all tokens for the word "in"', () => {
-      const { component, input } = render(true);
+  describe('placeholder', () => {
+    it('shows the personal domain for signed-in users', () => {
+      const { input } = render(true);
 
-      type(input, 'react in');
-
-      expect(component.scopeSuggestions).toEqual([
-        'in:pinned',
-        'in:history',
-        'in:read-later',
-      ]);
+      expect(input.placeholder).toBe('Search personal (Ctrl/Cmd+K)');
     });
 
-    it('narrows the tokens to the typed prefix', () => {
-      const { component, input } = render(true);
+    it('shows the public domain for anonymous users', () => {
+      const { input } = render(false);
 
-      type(input, 'react in:p');
-
-      expect(component.scopeSuggestions).toEqual(['in:pinned']);
-    });
-
-    it('uses the word at the cursor', () => {
-      const { component, input } = render(true);
-
-      type(input, 'in:h react', 4);
-
-      expect(component.scopeSuggestions).toEqual(['in:history']);
-    });
-
-    it('suggests nothing for other words or a complete token', () => {
-      const { component, input } = render(true);
-
-      type(input, 'index');
-      expect(component.scopeSuggestions).toEqual([]);
-
-      type(input, 'react in:pinned');
-      expect(component.scopeSuggestions).toEqual([]);
-    });
-
-    it('replaces the word with the chosen token without searching', async () => {
-      const { fixture, component, input, navigate } = render(true);
-      type(input, 'react in:h docker', 10);
-      // The autocomplete writes the option value before emitting the event.
-      type(input, 'in:history');
-
-      component.onAutocompleteSelectionChanged(selectOption('in:history'));
-      await fixture.whenStable();
-
-      expect(component.searchControl.value).toBe('react in:history docker');
-      expect(document.activeElement).toBe(input);
-      expect(input.selectionStart).toBe('react in:history '.length);
-      expect(navigate).not.toHaveBeenCalled();
-    });
-
-    it('adds a trailing space after a token at the end', async () => {
-      const { fixture, component, input } = render(true);
-      type(input, 'react in');
-      type(input, 'in:pinned');
-
-      component.onAutocompleteSelectionChanged(selectOption('in:pinned'));
-      await fixture.whenStable();
-
-      expect(component.searchControl.value).toBe('react in:pinned ');
-      expect(input.selectionStart).toBe('react in:pinned '.length);
+      expect(input.placeholder).toBe('Search public (Ctrl/Cmd+K)');
     });
   });
 
-  describe('enter key', () => {
-    const enter = (
-      input: HTMLInputElement,
-      type: 'keydown' | 'keyup',
-      defaultPrevented = false
-    ) => {
-      const event = new KeyboardEvent(type, { key: 'Enter', cancelable: true });
-      if (defaultPrevented) {
-        event.preventDefault();
-      }
-      input.dispatchEvent(event);
-    };
+  describe('desktop panel', () => {
+    it('stays closed after the initial autofocus', () => {
+      render(true);
 
-    it('keeps the focus after choosing a token with Enter', async () => {
-      const { fixture, component, input, navigate } = render(true);
-      type(input, 'react in:p');
-      type(input, 'in:pinned');
-
-      // The autocomplete selects the active option on keydown.
-      enter(input, 'keydown', true);
-      component.onAutocompleteSelectionChanged(selectOption('in:pinned'));
-      enter(input, 'keyup');
-      await fixture.whenStable();
-
-      expect(component.searchControl.value).toBe('react in:pinned ');
-      expect(document.activeElement).toBe(input);
-      expect(navigate).not.toHaveBeenCalled();
+      expect(panel()).toBeNull();
     });
 
-    it('searches on the next Enter after choosing a token', async () => {
-      const { fixture, component, input, navigate } = render(true);
-      type(input, 'react in:p');
-      type(input, 'in:pinned');
-      enter(input, 'keydown', true);
-      component.onAutocompleteSelectionChanged(selectOption('in:pinned'));
-      enter(input, 'keyup');
-      await fixture.whenStable();
+    it('opens on focus even without recent searches', () => {
+      const { fixture, input } = render(true);
 
-      enter(input, 'keydown');
-      enter(input, 'keyup');
+      openPanel(fixture, input);
 
+      expect(panel()).not.toBeNull();
+      expect(chip('public')).not.toBeNull();
+      expect(document.querySelector('#search-panel-list')).toBeNull();
+      expect(input.getAttribute('aria-expanded')).toBe('true');
+    });
+
+    it('closes on Escape', () => {
+      const { fixture, input } = render(true);
+      openPanel(fixture, input);
+
+      key(input, 'Escape');
+      fixture.detectChanges();
+
+      expect(panel()).toBeNull();
+    });
+
+    it('closes and searches on Enter', () => {
+      const { fixture, input, navigate } = render(true);
+      openPanel(fixture, input);
+      type(input, 'react');
+
+      key(input, 'Enter');
+      fixture.detectChanges();
+
+      expect(panel()).toBeNull();
       expect(navigate).toHaveBeenCalledWith(
         ['./search'],
         expect.objectContaining({
-          queryParams: expect.objectContaining({ q: 'react in:pinned ' }),
+          queryParams: expect.objectContaining({ q: 'react' }),
         })
       );
     });
 
-    it('searches on Enter after a token was chosen with the mouse', async () => {
-      const { fixture, component, input, navigate } = render(true);
-      type(input, 'react in:p');
-      type(input, 'in:pinned');
-      component.onAutocompleteSelectionChanged(selectOption('in:pinned'));
-      await fixture.whenStable();
+    it('runs the recent search chosen with the arrow keys', () => {
+      const { fixture, input, navigate } = render(true, {
+        searches: [
+          { text: 'angular', searchDomain: SearchDomain.ALL_MINE },
+          { text: 'docker', searchDomain: SearchDomain.ALL_MINE },
+          { text: 'public one', searchDomain: SearchDomain.ALL_PUBLIC },
+        ],
+      });
+      openPanel(fixture, input);
+      expect(document.querySelectorAll('[role="option"]').length).toBe(2);
 
-      enter(input, 'keydown');
-      enter(input, 'keyup');
+      key(input, 'ArrowDown', 40);
+      key(input, 'ArrowDown', 40);
+      fixture.detectChanges();
+      expect(input.getAttribute('aria-activedescendant')).toBeTruthy();
+      key(input, 'Enter');
 
-      expect(navigate).toHaveBeenCalled();
+      expect(navigate).toHaveBeenCalledWith(
+        ['./search'],
+        expect.objectContaining({
+          queryParams: expect.objectContaining({ q: 'docker' }),
+        })
+      );
     });
   });
 
-  describe('prefill', () => {
+  describe('typed scope suggestions', () => {
+    const suggestion = (scope: string) =>
+      document.querySelector(
+        `[data-test="search-suggestion-${scope}"]`
+      ) as HTMLElement | null;
+
+    it('suggests scopes for "in:" and inserts the first on Enter', () => {
+      const { fixture, component, input, navigate } = render(true);
+      component.searchDomain = SearchDomain.ALL_PUBLIC;
+      openPanel(fixture, input);
+
+      type(input, 'react in:');
+      fixture.detectChanges();
+      expect(suggestion('pinned')).not.toBeNull();
+      expect(input.getAttribute('aria-activedescendant')).toBe(
+        'search-suggestion-pinned'
+      );
+
+      key(input, 'Enter');
+      fixture.detectChanges();
+
+      expect(component.searchControl.value).toBe('react in:pinned ');
+      expect(component.searchDomain).toBe(SearchDomain.ALL_PUBLIC);
+      expect(input.selectionStart).toBe(16);
+      expect(suggestion('history')).toBeNull();
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('completes a partial token with Tab', () => {
+      const { fixture, component, input } = render(true);
+      openPanel(fixture, input);
+      type(input, 'in:re');
+      fixture.detectChanges();
+
+      const event = key(input, 'Tab');
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(component.searchControl.value).toBe('in:read-later ');
+    });
+
+    it('does not preselect for a plain "in", so Enter still searches', () => {
+      const { fixture, input, navigate } = render(true);
+      openPanel(fixture, input);
+      type(input, 'docker in');
+      fixture.detectChanges();
+      expect(suggestion('pinned')).not.toBeNull();
+
+      key(input, 'Enter');
+
+      expect(navigate).toHaveBeenCalledWith(
+        ['./search'],
+        expect.objectContaining({
+          queryParams: expect.objectContaining({ q: 'docker in' }),
+        })
+      );
+    });
+
+    it('inserts a clicked suggestion', () => {
+      const { fixture, component, input } = render(true);
+      openPanel(fixture, input);
+      type(input, 'in');
+      fixture.detectChanges();
+
+      suggestion('history')?.click();
+
+      expect(component.searchControl.value).toBe('in:history ');
+    });
+
+    it('asks anonymous users to log in', () => {
+      const { fixture, component, input } = render(false);
+      openPanel(fixture, input);
+      type(input, 'in:');
+      fixture.detectChanges();
+
+      key(input, 'Enter');
+
+      expect(dialog.open).toHaveBeenCalledWith(
+        LoginRequiredDialogComponent,
+        expect.anything()
+      );
+      expect(component.searchControl.value).toBe('in:');
+    });
+  });
+
+  describe('chips', () => {
+    it('turns a scope on, keeps the domain and keeps the panel open', () => {
+      const { fixture, component, input, navigate } = render(true);
+      component.searchDomain = SearchDomain.ALL_PUBLIC;
+      openPanel(fixture, input);
+      type(input, 'react');
+
+      chip('history').click();
+      fixture.detectChanges();
+
+      expect(component.searchControl.value).toBe('react in:history');
+      expect(component.searchDomain).toBe(SearchDomain.ALL_PUBLIC);
+      expect(chip('history').getAttribute('aria-pressed')).toBe('true');
+      expect(panel()).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('turns a scope off', () => {
+      const { fixture, component, input } = render(true);
+      openPanel(fixture, input);
+      type(input, 'react in:history');
+
+      chip('history').click();
+
+      expect(component.searchControl.value).toBe('react');
+    });
+
+    it('follows a token typed into the text', () => {
+      const { fixture, component, input } = render(true);
+      component.searchDomain = SearchDomain.ALL_PUBLIC;
+      openPanel(fixture, input);
+
+      type(input, 'react in:pinned');
+      fixture.detectChanges();
+
+      expect(component.searchDomain).toBe(SearchDomain.ALL_PUBLIC);
+      expect(chip('pinned').getAttribute('aria-pressed')).toBe('true');
+      expect(chip('public').getAttribute('aria-pressed')).toBe('true');
+    });
+
+    it('keeps the scopes when switching to Public', () => {
+      const { fixture, component, input, navigate } = render(true);
+      openPanel(fixture, input);
+      type(input, 'react in:pinned in:history');
+
+      chip('public').click();
+
+      expect(component.searchControl.value).toBe('react in:pinned in:history');
+      expect(component.searchDomain).toBe(SearchDomain.ALL_PUBLIC);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('opens the tag filter dialog from + Tag', () => {
+      const { fixture, component, input } = render(true);
+      const addTagFilter = vi
+        .spyOn(component, 'addTagFilter')
+        .mockImplementation(() => undefined);
+      openPanel(fixture, input);
+
+      chip('tag').click();
+
+      expect(addTagFilter).toHaveBeenCalled();
+    });
+
+    it('asks anonymous users to log in for a scope', () => {
+      const { fixture, component, input, navigate } = render(false);
+      openPanel(fixture, input);
+      type(input, 'react');
+
+      chip('pinned').click();
+
+      expect(dialog.open).toHaveBeenCalledWith(
+        LoginRequiredDialogComponent,
+        expect.objectContaining({
+          data: {
+            message: 'You need to be logged in to search in your personal lists',
+          },
+        })
+      );
+      expect(component.searchControl.value).toBe('react');
+      expect(component.searchDomain).toBe(SearchDomain.ALL_PUBLIC);
+      expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('asks anonymous users to log in for Personal', () => {
+      const { fixture, component, input } = render(false);
+      openPanel(fixture, input);
+
+      chip('personal').click();
+
+      expect(dialog.open).toHaveBeenCalledWith(
+        LoginRequiredDialogComponent,
+        expect.objectContaining({
+          data: {
+            message:
+              'You need to be logged in to search in your personal assets',
+          },
+        })
+      );
+      expect(component.searchDomain).toBe(SearchDomain.ALL_PUBLIC);
+    });
+  });
+
+  describe('prefill and hot key on desktop', () => {
     it('sets the text, selects Personal and focuses at the end', async () => {
       const { fixture, component, input, navigate } = render(true);
       component.searchDomain = SearchDomain.ALL_PUBLIC;
@@ -268,6 +447,109 @@ describe('SearchbarComponent scope tokens', () => {
       expect(document.activeElement).toBe(input);
       expect(input.selectionStart).toBe('in:pinned '.length);
       expect(navigate).not.toHaveBeenCalled();
+    });
+
+    it('focuses the input on Ctrl+K', () => {
+      const { input } = render(true);
+      input.blur();
+
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })
+      );
+
+      expect(document.activeElement).toBe(input);
+    });
+  });
+
+  describe('mobile', () => {
+    const sheet = () =>
+      document.querySelector('[data-test="search-sheet"]') as HTMLElement;
+
+    it('renders the search icon and a closed sheet', () => {
+      const { fixture } = render(true, { mobile: true });
+
+      const root = fixture.nativeElement as HTMLElement;
+      expect(
+        root.querySelector('[data-test="search-open-mobile"]')
+      ).not.toBeNull();
+      expect(sheet().classList).not.toContain('open');
+      expect(panel()).toBeNull();
+    });
+
+    it('opens the sheet with the panel from the icon', () => {
+      const { fixture, input } = render(true, { mobile: true });
+
+      (
+        fixture.nativeElement.querySelector(
+          '[data-test="search-open-mobile"]'
+        ) as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(sheet().classList).toContain('open');
+      expect(sheet().contains(panel())).toBe(true);
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('keeps the sheet open on blur and closes it on submit', () => {
+      const { fixture, component, input } = render(true, { mobile: true });
+      component.openSheet();
+      type(input, 'react');
+
+      input.blur();
+      fixture.detectChanges();
+      expect(sheet().classList).toContain('open');
+
+      key(input, 'Enter');
+      fixture.detectChanges();
+      expect(sheet().classList).not.toContain('open');
+    });
+
+    it('closes the sheet from the close button', () => {
+      const { fixture, component } = render(true, { mobile: true });
+      component.openSheet();
+
+      (
+        document.querySelector(
+          '[data-test="search-close-mobile"]'
+        ) as HTMLButtonElement
+      ).click();
+      fixture.detectChanges();
+
+      expect(sheet().classList).not.toContain('open');
+    });
+
+    it('shows the query in a compact box on the search page', () => {
+      const { fixture, component, input } = render(true, { mobile: true });
+      component.onSearchPage = true;
+      type(input, 'react');
+      fixture.detectChanges();
+
+      const trigger = fixture.nativeElement.querySelector(
+        '[data-test="search-open-mobile"]'
+      ) as HTMLElement;
+      expect(trigger.textContent).toContain('react');
+    });
+
+    it('opens the sheet on prefill', async () => {
+      const { fixture, component, input } = render(true, { mobile: true });
+
+      searchNotificationService.prefillSearchBar('in:history ');
+      await fixture.whenStable();
+
+      expect(component.sheetOpen).toBe(true);
+      expect(component.searchControl.value).toBe('in:history ');
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('opens the sheet on Ctrl+K', () => {
+      const { component } = render(true, { mobile: true });
+
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })
+      );
+
+      expect(component.sheetOpen).toBe(true);
     });
   });
 });

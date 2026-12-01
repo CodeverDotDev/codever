@@ -102,6 +102,15 @@ The searchbar's `prefillSearchBar` handler (from `search-scope-tokens`)
 also opens the mobile sheet when the breakpoint matches. On desktop it
 focuses the input, which opens the overlay panel.
 
+### 6. Typed scope suggestions sit above recent searches
+
+Chips help discovery; typing helps power users. When the word at the cursor
+is `in` or starts with `in:`, the panel lists matching scopes (not already
+in the text) above the recent searches. Enter or Tab inserts the first
+match once `in:` is typed; a bare `in` only suggests, so Enter still
+searches. Arrow keys and clicks work as for recent searches. Selecting a
+scope switches to Personal, or asks anonymous users to log in.
+
 ## Risks / Trade-offs
 
 - **Replacing `mat-autocomplete`** → keyboard behavior must be rebuilt.

@@ -1055,23 +1055,29 @@ paths:
 
   /personal/users/{userId}/search-results:
     get:
-      summary: Search the user's own bookmarks and notes
+      summary: Search bookmarks and notes of the user or of everyone
       description: |
-        Full-text search over the user's bookmarks and notes, with tags
-        (`[tag]`) and the special filters of the `q` parameter.
+        Full-text search over bookmarks and notes, with tags (`[tag]`) and
+        the special filters of the `q` parameter. `domain` decides whose
+        entries are searched: the user's own entries (`personal`, the
+        default) or public entries of every user (`public`).
 
-        The scope tokens `in:pinned`, `in:history`, and `in:read-later`
-        limit results to the entries in that list of the user. They can
-        be combined with words, tags, and the other special filters.
-        Several different scope tokens return only the entries that are
-        in **all** of those lists. `in:read-later` returns bookmarks only,
-        and pinned collections are never returned.
+        The scope tokens `in:pinned`, `in:history`, `in:read-later`, and
+        `in:favorites` limit results to the entries in that list of the
+        signed-in user, in either domain. They can be combined with words,
+        tags, and the other special filters. Several different scope
+        tokens return only the entries that are in **all** of those lists.
+        `in:read-later` returns bookmarks only, and pinned collections are
+        never returned. With `domain=public`, private entries (including
+        the user's own) are never returned, even when listed.
 
         Results are ranked by text score when `q` has full-text terms.
         When `q` has scope tokens but no full-text terms, results follow
         the order of the first token's list: most recently visited first
         for `in:history`, the saved order for `in:pinned` and
-        `in:read-later`. `page` and `limit` apply to that ordered list.
+        `in:read-later`, and newest favorite first for `in:favorites`
+        (bookmarks before notes). `page` and `limit` apply to that ordered
+        list.
       operationId: get-personal-search-results
       tags:
         - user-data
@@ -1090,6 +1096,16 @@ paths:
             type: string
             enum: [all, any]
             default: all
+        - name: domain
+          in: query
+          description: |
+            `personal` searches the user's own entries, `public` searches
+            public entries of every user.
+          required: false
+          schema:
+            type: string
+            enum: [personal, public]
+            default: personal
       responses:
         200:
           description: Matching bookmarks and notes
@@ -1103,8 +1119,9 @@ paths:
                     - $ref: '#/components/schemas/PinnedNote'
         400:
           description: |
-            Unknown scope token, e.g. `in:favorites`. The message lists the
-            supported values `in:pinned`, `in:history`, and `in:read-later`.
+            Unknown scope token, e.g. `in:likes`; the message lists the
+            supported values `in:pinned`, `in:history`, `in:read-later`,
+            and `in:favorites`. Or an unknown `domain` value.
           content:
             application/json:
               schema:

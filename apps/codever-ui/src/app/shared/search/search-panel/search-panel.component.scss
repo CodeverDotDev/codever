@@ -1,0 +1,154 @@
+:host {
+  display: block;
+  flex: 1 1 auto;
+  width: 100%;
+  background-color: white;
+  color: #212529;
+}
+
+.search-chips {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.4rem;
+  padding: 0.6rem 0.75rem;
+  border-bottom: 1px solid #e9ecef;
+}
+
+.search-chip {
+  border: 1px solid #ced4da;
+  border-radius: 1rem;
+  background-color: white;
+  color: #495057;
+  font-size: 0.875rem;
+  line-height: 1.2;
+  padding: 0.3rem 0.7rem;
+  white-space: nowrap;
+  cursor: pointer;
+
+  &:hover {
+    background-color: #f1f3f5;
+  }
+
+  &.selected {
+    border-color: #52188c;
+    background-color: #efe7f7;
+    color: #52188c;
+    font-weight: 500;
+  }
+
+  &.selected.personal {
+    background-color: linen;
+  }
+
+  // Still clickable: anonymous taps open the login dialog.
+  &.disabled-look {
+    border-style: dashed;
+    color: #adb5bd;
+    background-color: white;
+  }
+}
+
+.search-domain-toggle {
+  display: inline-flex;
+  gap: 0.15rem;
+  padding: 0.15rem;
+  border-radius: 1.1rem;
+  background-color: #e9ecef;
+
+  .search-chip {
+    border-color: transparent;
+    background-color: transparent;
+
+    &:hover {
+      background-color: #dee2e6;
+    }
+
+    &.selected {
+      border-color: #52188c;
+      background-color: white;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+    }
+
+    &.selected.personal {
+      background-color: linen;
+    }
+  }
+}
+
+.search-chip-divider {
+  width: 1px;
+  align-self: stretch;
+  margin: 0 0.35rem;
+  background-color: #ced4da;
+}
+
+.search-recent-list {
+  list-style: none;
+  margin: 0;
+  padding: 0.25rem 0;
+}
+
+.search-recent-item {
+  display: flex;
+  align-items: center;
+  padding: 0.45rem 0.75rem;
+  cursor: pointer;
+
+  &:hover,
+  &.active,
+  &.implicit-active {
+    background-color: #f1f3f5;
+  }
+
+  &:hover .search-recent-delete,
+  &.active .search-recent-delete {
+    visibility: visible;
+  }
+}
+
+.search-recent-icon {
+  color: #6c757d;
+  font-size: 0.9rem;
+}
+
+.search-suggestion-token {
+  color: #52188c;
+  font-size: 1rem;
+  margin-right: 0.6rem;
+}
+
+.search-suggestion-label {
+  flex-grow: 1;
+  color: #6c757d;
+  font-size: 0.875rem;
+}
+
+.search-suggestion-item + .search-recent-item:not(.search-suggestion-item) {
+  border-top: 1px solid #e9ecef;
+}
+
+.search-recent-text {
+  flex-grow: 1;
+  color: #52188c;
+  font-size: 1.05rem;
+  overflow-wrap: anywhere;
+}
+
+.search-recent-delete {
+  visibility: hidden;
+  border: none;
+  background: none;
+  color: #6c757d;
+  padding: 0 0.25rem;
+
+  &:hover {
+    color: red;
+  }
+}
+
+@media (hover: none) {
+  .search-recent-delete {
+    visibility: visible;
+  }
+}

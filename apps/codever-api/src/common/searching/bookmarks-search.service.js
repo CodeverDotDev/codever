@@ -17,6 +17,8 @@ let findPublicBookmarks = async function (
 /**
  * `options.scopedIds` lets callers that already resolved the `in:` scope ids
  * pass them in, so the user's lists are not loaded again.
+ * `options.isPublic` searches public entries of everyone instead of the
+ * user's own entries; `in:` scopes still use the user's lists.
  */
 let findPersonalBookmarks = async function (
   userId,
@@ -27,7 +29,7 @@ let findPersonalBookmarks = async function (
   options = {}
 ) {
   return findBookmarks(
-    false,
+    Boolean(options.isPublic),
     userId,
     query,
     page,
@@ -45,7 +47,7 @@ let findPersonalBookmarkIds = async function (
   options = {}
 ) {
   const search = await buildBookmarksSearch(
-    false,
+    Boolean(options.isPublic),
     userId,
     query,
     searchInclude,

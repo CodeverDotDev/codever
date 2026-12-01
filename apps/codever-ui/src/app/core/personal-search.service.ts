@@ -9,6 +9,8 @@ import { environment } from '../../environments/environment';
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Note } from './model/note';
 
+export type PersonalSearchApiDomain = 'personal' | 'public';
+
 @Injectable()
 export class PersonalSearchService {
   private personalBookmarksApiBaseUrl = ''; // URL to web api
@@ -22,13 +24,17 @@ export class PersonalSearchService {
     searchText: string,
     limit: number,
     page: number,
-    include: string
+    include: string,
+    domain: PersonalSearchApiDomain = 'personal'
   ): Observable<(Bookmark | Note)[]> {
-    const params = new HttpParams()
+    let params = new HttpParams()
       .set('q', searchText)
       .set('page', page.toString())
       .set('limit', limit.toString())
       .set('include', include);
+    if (domain === 'public') {
+      params = params.set('domain', domain);
+    }
     return this.httpClient
       .get<(Bookmark | Note)[]>(
         `${this.personalBookmarksApiBaseUrl}/${userId}/search-results`,

@@ -33,6 +33,7 @@ import { PublicSearchService } from '../core/public-search.service';
 import { Note } from '../core/model/note';
 import { AsyncSearchResultListComponent } from '../shared/async-search-result-list/async-search-result-list.component';
 import { FindElsewhereComponent } from './find-elsewhere/find-elsewhere.component';
+import { activeScopes } from '../shared/search/search-scope-chips';
 
 @Component({
   selector: 'app-search-results',
@@ -245,6 +246,22 @@ export class SearchResultsPageComponent implements OnInit, OnDestroy {
         break;
       }
       case SearchDomain.ALL_PUBLIC: {
+        // Scoped public searches filter the signed-in user's own lists.
+        if (
+          this.userIsLoggedIn &&
+          this.userId &&
+          activeScopes(searchText).length > 0
+        ) {
+          this.searchResults$ = this.personalSearchService.getSearchResults(
+            this.userId,
+            this.searchText,
+            environment.PAGINATION_PAGE_SIZE,
+            this.currentPage,
+            searchInclude,
+            'public'
+          );
+          break;
+        }
         this.searchResults$ = this.publicSearchService.getSearchResults(
           searchText,
           environment.PAGINATION_PAGE_SIZE,

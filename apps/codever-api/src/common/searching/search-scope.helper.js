@@ -15,6 +15,13 @@ const idsForScope = (user, scope) => {
           (entry) => entry.type === DocType.BOOKMARK || entry.type === DocType.NOTE
         )
         .map((entry) => String(entry.id));
+    case SearchScope.FAVORITES:
+      // Newest favorites last in storage and no timestamps: newest first per
+      // type, bookmarks before notes.
+      return [
+        ...[...(user.favorites || [])].reverse(),
+        ...[...(user.favoriteNotes || [])].reverse(),
+      ].map(String);
     default:
       return [];
   }
@@ -32,7 +39,7 @@ const getScopedIds = async (userId, scopes) => {
 
   const user = await User.findOne(
     { userId: userId },
-    { history: 1, pinned: 1, readLater: 1 }
+    { history: 1, pinned: 1, readLater: 1, favorites: 1, favoriteNotes: 1 }
   )
     .lean()
     .exec();

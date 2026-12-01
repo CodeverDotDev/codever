@@ -286,13 +286,15 @@ usersRouter.get(
       PaginationQueryParamsHelper.getPageAndLimit(request);
     const searchText = request.query.q;
     const searchInclude = request.query.include || 'all';
+    const domain = request.query.domain || 'personal';
     const personalSearchResults =
       await PersonalSearchService.getPersonalSearchResults(
         request.params.userId,
         searchText,
         page,
         limit,
-        searchInclude
+        searchInclude,
+        domain
       );
 
     response.send(personalSearchResults);

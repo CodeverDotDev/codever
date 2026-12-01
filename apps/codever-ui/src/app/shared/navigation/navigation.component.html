@@ -20,6 +20,11 @@
       </div>
     </a>
   </div>
+  <ul class="navbar-nav ms-auto me-2 ms-lg-0   me-lg-0">
+    <li class="nav-item me-lg-5">
+      <app-searchbar [userData$]="userData$" />
+    </li>
+  </ul>
   <button
     class="navbar-toggler"
     type="button"
@@ -28,11 +33,6 @@
     >
     <span class="navbar-toggler-icon"></span>
   </button>
-  <ul class="navbar-nav">
-    <li class="nav-item me-5">
-      <app-searchbar [userData$]="userData$" />
-    </li>
-  </ul>
   <div class="navbar-collapse collapse" id="collapsingNavbar">
     <ul class="navbar-nav">
       @if (aiAssistantEnabled$ | async) {

@@ -259,7 +259,8 @@ const generateSearchFilterAndSortBy = (
     filter: filter,
     sortBy: sortBy,
     fulltextSearchTerms: fulltextSearchTerms,
-    scopes: isPublic ? [] : specialSearchTerms.scopes || [],
+    // Anonymous public search has no user lists to scope by.
+    scopes: isPublic && !userId ? [] : specialSearchTerms.scopes || [],
   };
 };
 

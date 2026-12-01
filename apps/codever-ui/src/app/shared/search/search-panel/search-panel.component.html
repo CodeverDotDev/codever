@@ -1,0 +1,104 @@
+<div class="search-chips" role="toolbar" aria-label="Search options">
+  <div class="search-domain-toggle" role="group" aria-label="Search domain">
+    <button
+      type="button"
+      class="search-chip"
+      [class.selected]="searchDomain === personalDomain"
+      [class.personal]="searchDomain === personalDomain"
+      [attr.aria-pressed]="searchDomain === personalDomain"
+      title="Search in your personal bookmarks & notes"
+      data-test="search-chip-personal"
+      (click)="domainSelected.emit(personalDomain)"
+    >
+      <i class="fas fa-user"></i> Personal
+    </button>
+    <button
+      type="button"
+      class="search-chip"
+      [class.selected]="searchDomain === publicDomain"
+      [attr.aria-pressed]="searchDomain === publicDomain"
+      title="Search in public bookmarks & notes"
+      data-test="search-chip-public"
+      (click)="domainSelected.emit(publicDomain)"
+    >
+      <i class="fas fa-globe"></i> Public
+    </button>
+  </div>
+  <span class="search-chip-divider" aria-hidden="true"></span>
+  @for (chip of scopeChips; track chip.scope) {
+  <button
+    type="button"
+    class="search-chip"
+    [class.selected]="isScopeOn(chip.scope)"
+    [class.disabled-look]="!userIsLoggedIn"
+    [attr.aria-pressed]="isScopeOn(chip.scope)"
+    [attr.aria-disabled]="userIsLoggedIn ? null : 'true'"
+    [title]="
+      userIsLoggedIn
+        ? 'Search in ' + chip.label.toLowerCase() + ' (in:' + chip.scope + ')'
+        : 'Login to search in ' + chip.label.toLowerCase()
+    "
+    [attr.data-test]="'search-chip-' + chip.scope"
+    (click)="scopeToggled.emit(chip.scope)"
+  >
+    <i [class]="chip.icon"></i> {{ chip.label }}
+  </button>
+  }
+  <button
+    type="button"
+    class="search-chip"
+    title="Add tag filter to the search"
+    data-test="search-chip-tag"
+    (click)="addTag.emit()"
+  >
+    <i class="fas fa-tags"></i> + Tag
+  </button>
+</div>
+
+@if (scopeSuggestions.length > 0 || searches.length > 0) {
+<ul
+  class="search-recent-list"
+  role="listbox"
+  aria-label="Suggestions and recent searches"
+  [id]="listId"
+>
+  @for (scope of scopeSuggestions; track scope; let first = $first) {
+  <li
+    class="search-recent-item search-suggestion-item"
+    [class.implicit-active]="
+      first && highlightFirstSuggestion && !hasActiveOption
+    "
+    [appSearchPanelOption]="scope"
+    [optionId]="suggestionId(scope)"
+    [attr.data-test]="'search-suggestion-' + scope"
+    (click)="scopeSuggestionSelected.emit(scope)"
+  >
+    <i [class]="chipFor(scope).icon + ' me-2 search-recent-icon'"></i>
+    <code class="search-suggestion-token">in:{{ scope }}</code>
+    <span class="search-suggestion-label">
+      {{ userIsLoggedIn ? chipFor(scope).label : 'Login required' }}
+    </span>
+  </li>
+  } @for (search of searches; track search.text + search.searchDomain) {
+  <li
+    class="search-recent-item"
+    [appSearchPanelOption]="search"
+    (click)="searchSelected.emit(search)"
+  >
+    <i class="fas fa-history me-2 search-recent-icon"></i>
+    <span class="search-recent-text">{{ search.text }}</span>
+    <button
+      type="button"
+      class="search-recent-delete"
+      title="Remove query from search history"
+      (click)="
+        $event.stopPropagation();
+        searchRemoved.emit({ search: search, event: $event })
+      "
+    >
+      <i class="far fa-trash-alt fa-sm"></i>
+    </button>
+  </li>
+  }
+</ul>
+}

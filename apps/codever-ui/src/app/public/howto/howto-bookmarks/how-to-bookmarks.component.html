@@ -271,15 +271,23 @@
               your <strong>private</strong> bookmarks
             </li>
             <li>
-              <code>in:pinned</code>, <code>in:history</code> and
-              <code>in:read-later</code> - search only through your
-              <strong>Pinned</strong>, <strong>History</strong> or
-              <strong>Read later</strong> lists (requires login; Read later
+              <code>in:pinned</code>, <code>in:history</code>,
+              <code>in:read-later</code> and <code>in:favorites</code> - search
+              only through your <strong>Pinned</strong>,
+              <strong>History</strong>, <strong>Read later</strong> or
+              <strong>Favorites</strong> lists (requires login; Read later
               contains bookmarks only). Type <code>in:</code> in the search box
               to get suggestions, or use the <em>Search pinned</em>,
               <em>Search history</em> or <em>Search read later</em> button at
               the top of these pages - handy on mobile.
               <ul>
+                <li>
+                  Tokens work with both domains: with
+                  <strong>Personal</strong> they match your own entries in the
+                  list, with <strong>Public</strong> they match the public
+                  entries in your list, including other users' bookmarks you
+                  pinned, visited or marked as favorite
+                </li>
                 <li>
                   Several tokens are combined with <strong>AND</strong> -
                   <code>in:pinned in:history</code> returns entries that are

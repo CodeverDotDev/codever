@@ -1,6 +1,7 @@
 const app = require('../../app');
 const request = require('supertest');
 const HttpStatus = require('http-status-codes/index');
+const Bookmark = require('../../model/bookmark');
 
 const {
   getAccessToken,
@@ -13,13 +14,37 @@ describe('Personal search scope tokens tests', () => {
   const baseApiUrlUnderTest = '/api/personal/users';
   const searchWord = 'scopetokenintegration';
   const locationPrefix = 'http://www.codepedia.org/search-scope-integration';
+  const otherUserId = 'search-scope-integration-other-user';
 
   let bearerToken;
   let testUserId;
   let firstBookmarkId;
   let secondBookmarkId;
   let outsideBookmarkId;
+  let otherPublicFirstId;
+  let otherPublicSecondId;
   let noteId;
+
+  // Another user's public bookmark, created directly because the test realm
+  // provides a token for one user only.
+  async function createOtherUserPublicBookmark(suffix) {
+    const bookmark = await Bookmark.create({
+      name: `Search scope other ${suffix} ${searchWord}`,
+      location: `${locationPrefix}-other-${suffix}`,
+      tags: ['search-scope-integration-test'],
+      userId: otherUserId,
+      public: true,
+    });
+    return String(bookmark._id);
+  }
+
+  async function favorite(resourceType, resourceId) {
+    const response = await request(app)
+      .patch(`${baseApiUrlUnderTest}/${testUserId}/favorites`)
+      .set('Authorization', bearerToken)
+      .send({ resourceType, resourceId, favorite: true });
+    expect(response.statusCode).toEqual(HttpStatus.OK);
+  }
 
   async function createBookmark(suffix) {
     const response = await request(app)
@@ -35,11 +60,15 @@ describe('Personal search scope tokens tests', () => {
     return getBookmarkId(response);
   }
 
-  async function search(query, page = 1, limit = 10) {
+  async function search(query, page = 1, limit = 10, domain) {
+    const params = { q: query, page: page, limit: limit, include: 'all' };
+    if (domain) {
+      params.domain = domain;
+    }
     return request(app)
       .get(`${baseApiUrlUnderTest}/${testUserId}/search-results`)
       .set('Authorization', bearerToken)
-      .query({ q: query, page: page, limit: limit, include: 'all' });
+      .query(params);
   }
 
   function ids(response) {
@@ -61,6 +90,7 @@ describe('Personal search scope tokens tests', () => {
     await request(app)
       .delete(`${baseApiUrlUnderTest}/${testUserId}`)
       .set('Authorization', bearerToken);
+    await Bookmark.deleteMany({ userId: otherUserId });
 
     const createUserDataResponse = await request(app)
       .post(`${baseApiUrlUnderTest}/${testUserId}`)
@@ -81,6 +111,8 @@ describe('Personal search scope tokens tests', () => {
     firstBookmarkId = await createBookmark('first');
     secondBookmarkId = await createBookmark('second');
     outsideBookmarkId = await createBookmark('outside');
+    otherPublicFirstId = await createOtherUserPublicBookmark('first');
+    otherPublicSecondId = await createOtherUserPublicBookmark('second');
 
     const noteResponse = await request(app)
       .post(`${baseApiUrlUnderTest}/${testUserId}/notes`)
@@ -102,6 +134,7 @@ describe('Personal search scope tokens tests', () => {
         pinned: [
           { type: 'note', id: noteId },
           { type: 'bookmark', id: firstBookmarkId },
+          { type: 'bookmark', id: otherPublicFirstId },
         ],
       });
     expect(pinnedResponse.statusCode).toEqual(HttpStatus.OK);
@@ -109,7 +142,13 @@ describe('Personal search scope tokens tests', () => {
     const historyResponse = await request(app)
       .patch(`${baseApiUrlUnderTest}/${testUserId}/history`)
       .set('Authorization', bearerToken)
-      .send([secondBookmarkId, noteId, firstBookmarkId]);
+      .send([
+        otherPublicSecondId,
+        secondBookmarkId,
+        noteId,
+        otherPublicFirstId,
+        firstBookmarkId,
+      ]);
     expect(historyResponse.statusCode).toEqual(HttpStatus.OK);
 
     const readLaterResponse = await request(app)
@@ -117,6 +156,12 @@ describe('Personal search scope tokens tests', () => {
       .set('Authorization', bearerToken)
       .send({ readLaterBookmarkIds: [secondBookmarkId] });
     expect(readLaterResponse.statusCode).toEqual(HttpStatus.OK);
+
+    // Stored oldest first: first, second, other public, then the note.
+    await favorite('bookmark', firstBookmarkId);
+    await favorite('bookmark', secondBookmarkId);
+    await favorite('bookmark', otherPublicFirstId);
+    await favorite('note', noteId);
   });
 
   afterAll(async () => {
@@ -141,6 +186,7 @@ describe('Personal search scope tokens tests', () => {
     await request(app)
       .delete(`${baseApiUrlUnderTest}/${testUserId}`)
       .set('Authorization', bearerToken);
+    await Bookmark.deleteMany({ userId: otherUserId });
   });
 
   it('should limit word searches to pinned entries', async () => {
@@ -186,10 +232,54 @@ describe('Personal search scope tokens tests', () => {
   });
 
   it('should reject an unknown scope', async () => {
-    const response = await search('in:favorites');
+    const response = await search('in:likes');
 
     expect(response.statusCode).toEqual(HttpStatus.BAD_REQUEST);
-    expect(JSON.stringify(response.body)).toContain('in:read-later');
+    expect(JSON.stringify(response.body)).toContain('in:favorites');
+  });
+
+  it('should reject an unknown domain', async () => {
+    const response = await search('in:pinned', 1, 10, 'everyone');
+
+    expect(response.statusCode).toEqual(HttpStatus.BAD_REQUEST);
+  });
+
+  it('should list own favorites newest first, bookmarks before notes', async () => {
+    const response = await search('in:favorites');
+
+    expect(response.statusCode).toEqual(HttpStatus.OK);
+    expect(ids(response)).toEqual([secondBookmarkId, firstBookmarkId, noteId]);
+  });
+
+  it('should not return favorites of other users in personal search', async () => {
+    const response = await search(`${searchWord} in:favorites`);
+
+    expect(response.statusCode).toEqual(HttpStatus.OK);
+    expect(ids(response)).not.toContain(otherPublicFirstId);
+    expect(ids(response).sort()).toEqual(
+      [firstBookmarkId, secondBookmarkId, noteId].sort()
+    );
+  });
+
+  it('should return pinned public entries of other users in public search', async () => {
+    const response = await search(`${searchWord} in:pinned`, 1, 10, 'public');
+
+    expect(response.statusCode).toEqual(HttpStatus.OK);
+    expect(ids(response)).toEqual([otherPublicFirstId]);
+  });
+
+  it('should list public history entries in visit order', async () => {
+    const response = await search('in:history', 1, 10, 'public');
+
+    expect(response.statusCode).toEqual(HttpStatus.OK);
+    expect(ids(response)).toEqual([otherPublicSecondId, otherPublicFirstId]);
+  });
+
+  it('should list public favorites only in public search', async () => {
+    const response = await search('in:favorites', 1, 10, 'public');
+
+    expect(response.statusCode).toEqual(HttpStatus.OK);
+    expect(ids(response)).toEqual([otherPublicFirstId]);
   });
 
   it('should reject searching the lists of another user', async () => {

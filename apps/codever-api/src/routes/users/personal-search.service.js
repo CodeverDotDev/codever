@@ -5,25 +5,41 @@ const SearchScopeHelper = require('../../common/searching/search-scope.helper');
 const Bookmark = require('../../model/bookmark');
 const Note = require('../../model/note');
 
+const ValidationError = require('../../error/validation.error');
+
+const SearchDomain = Object.freeze({ PERSONAL: 'personal', PUBLIC: 'public' });
+
+/**
+ * `domain` decides whose entries are searched: the user's own entries
+ * (`personal`) or public entries of everyone (`public`). `in:` scopes always
+ * filter by the signed-in user's lists.
+ */
 let getPersonalSearchResults = async function (
   userId,
   query,
   page,
   limit,
-  searchInclude
+  searchInclude,
+  domain = SearchDomain.PERSONAL
 ) {
+  if (!Object.values(SearchDomain).includes(domain)) {
+    throw new ValidationError('Invalid search domain', [
+      `domain must be one of: ${Object.values(SearchDomain).join(', ')}`,
+    ]);
+  }
+  const isPublic = domain === SearchDomain.PUBLIC;
   const [searchTerms] = searchUtils.parseQueryString(query);
   const { specialSearchTerms, fulltextSearchTerms } =
     searchUtils.extractFulltextAndSpecialSearchTerms(searchTerms);
   const scopes = specialSearchTerms.scopes || [];
 
-  let options = {};
+  let options = { isPublic };
   if (scopes.length > 0) {
     const scopedIds = await SearchScopeHelper.getScopedIds(userId, scopes);
     if (scopedIds.length === 0) {
       return [];
     }
-    options = { scopedIds };
+    options = { isPublic, scopedIds };
 
     if (fulltextSearchTerms.length === 0) {
       return getResultsInListOrder(
@@ -32,7 +48,7 @@ let getPersonalSearchResults = async function (
         page,
         limit,
         searchInclude,
-        scopedIds
+        options
       );
     }
   }
@@ -69,9 +85,9 @@ async function getResultsInListOrder(
   page,
   limit,
   searchInclude,
-  scopedIds
+  options
 ) {
-  const options = { scopedIds };
+  const { scopedIds } = options;
   const bookmarkIds = new Set(
     await personalBookmarksSearchService.findPersonalBookmarkIds(
       userId,
@@ -98,14 +114,15 @@ async function getResultsInListOrder(
 
   const pageBookmarkIds = pageIds.filter((id) => bookmarkIds.has(id));
   const pageNoteIds = pageIds.filter((id) => noteIds.has(id));
+  const ownership = options.isPublic ? { public: true } : { userId: userId };
   const [bookmarks, notes] = await Promise.all([
     pageBookmarkIds.length > 0
-      ? Bookmark.find({ _id: { $in: pageBookmarkIds }, userId: userId })
+      ? Bookmark.find({ _id: { $in: pageBookmarkIds }, ...ownership })
           .lean()
           .exec()
       : [],
     pageNoteIds.length > 0
-      ? Note.find({ _id: { $in: pageNoteIds }, userId: userId }).lean().exec()
+      ? Note.find({ _id: { $in: pageNoteIds }, ...ownership }).lean().exec()
       : [],
   ]);
 
@@ -144,4 +161,5 @@ function scoreDescending(a, b) {
 
 module.exports = {
   getPersonalSearchResults: getPersonalSearchResults,
+  SearchDomain: SearchDomain,
 };

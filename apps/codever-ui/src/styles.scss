@@ -267,16 +267,14 @@ pre:has(code.hljs) {
   background-color: lightgoldenrodyellow !important;
 }
 
-/* Let search-history option content span the full width of the panel
-   so the delete button can be pushed to the far right */
-.search-history-autocomplete-panel .mat-mdc-option,
-.search-history-autocomplete-panel .mat-option {
-  position: relative;
-}
-
-.search-history-autocomplete-panel .mat-mdc-option .mdc-list-item__primary-text {
-  width: 100%;
-  flex: 1 1 auto;
+/* Header search panel rendered in the CDK overlay container */
+.search-panel-overlay {
+  margin-top: 2px;
+  border: 1px solid #dee2e6;
+  border-radius: 0.375rem;
+  overflow: hidden;
+  background-color: white;
+  box-shadow: 0 0.5rem 1rem rgba(0, 0, 0, 0.15);
 }
 
 @media (max-width: 1349px) {

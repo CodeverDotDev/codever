@@ -1,191 +1,92 @@
-<div class="input-group search-component">
-
+@if (isMobile) {
   <button
     type="button"
-    (mouseover)="hover = true"
-    (mouseleave)="hover = false"
-      [class.focused]="
-        (isFocusOnSearchControl || hover) && publicSearchBox.value
-      "
-    (click)="searchBookmarksFromSearchBox(publicSearchBox.value)"
-    [disabled]="!searchBoxText"
-    class="btn btn-outline-secondary lighter-gray"
-    title="Search"
+    class="btn btn-outline-secondary mobile-search-trigger"
+    [class.compact-query]="!!(onSearchPage && searchBoxText)"
+    data-test="search-open-mobile"
+    title="Search (Ctrl/Cmd+K)"
+    aria-label="Open search"
+    (click)="openSheet()"
     >
-    <i class="fa fa-search" style="font-size: 1.18rem"></i>
-  </button>
-
-  @if (innerWidth > 1400) {
-    <button
-      class="btn btn-outline-secondary dropdown-toggle lighter-gray"
-      type="button"
-      data-bs-toggle="dropdown"
-      aria-haspopup="true"
-      aria-expanded="false"
-      style="font-size: 15px"
-      data-test="search-selection-dropdown-large"
-      >
-      {{ searchDomains.get(searchDomain) }}
-    </button>
-  } @else {
-    <button
-      type="button"
-      class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split"
-      data-bs-toggle="dropdown"
-      aria-haspopup="true"
-      aria-expanded="false"
-      data-test="search-selection-dropdown-small"
-      >
-      <span class="visually-hidden">Toggle Dropdown</span>
-    </button>
-  }
-  <div class="dropdown-menu">
-    <a
-      class="dropdown-item"
-      role="button"
-      title="Search in Personal bookmarks & notes"
-      (click)="onSearchDomainChange('all-mine')"
-      >
-      Personal
-      @if (
-        searchDomain === 'all-mine') {
-        <span
-          class="search-domain-selection my-bookmarks-selection float-end ps-1 pe-1"
-          >
-          <i class="fas fa-check"></i>
-        </span>
-      } @else {
-        <span class="my-bookmarks-selection-unchecked float-end">
-          <i class="fa fa-square fa-lg"></i>
-        </span>
-      }
-    </a>
-    <div role="separator" class="dropdown-divider"></div>
-    <a
-      class="dropdown-item"
-      role="button"
-      title="Search in public bookmarks &amp; notes"
-      (click)="onSearchDomainChange('all-public')"
-      >
-      Public
-      @if (
-        searchDomain === 'all-public') {
-        <span
-          class="search-domain-selection float-end ps-1 pe-1"
-          >
-          <i class="fas fa-check"></i>
-        </span>
-      } @else {
-        <span class="public-snippets-selection-unchecked float-end">
-          <i
-            class="fa fa-square fa-lg ms-1"
-          ></i>
-        </span>
-      }
-    </a>
-  </div>
-
-
-  <input
-    #publicSearchBox
-    #autocompleteTrigger="matAutocompleteTrigger"
-    matInput
-    type="text"
-    class="form-control"
-    [formControl]="searchControl"
-    placeholder="Search (Ctrl/Cmd+K)"
-    [matAutocomplete]="auto"
-    (focus)="focusOnSearchControl()"
-    (focusout)="unFocusOnSearchControl()"
-    [class.my-bookmarks-selection]="searchDomain === 'all-mine'"
-    (keyup)="watchForTags(publicSearchBox.value)"
-    (keydown.enter)="onSearchBoxEnterKeydown($event)"
-    (keyup.enter)="onSearchBoxEnterKeyup($event)"
-    />
-  <mat-autocomplete #auto="matAutocomplete"
-    [class]="searchDomain + '-autocomplete-panel'"
-    panelClass="search-history-autocomplete-panel"
-    (optionSelected)="onAutocompleteSelectionChanged($event)">
-    @for (token of scopeSuggestions; track token) {
-      <mat-option [value]="token" class="scope-suggestion">
-        <div class="search-history-row">
-          <div>
-            <i class="fas fa-filter me-2 search-history-clock"></i>
-          </div>
-          <div style="flex-grow: 1">
-            <span class="search-history-text">{{ token }}</span>
-          </div>
-        </div>
-      </mat-option>
+    <i class="fa fa-search"></i>
+    @if (onSearchPage && searchBoxText) {
+      <span class="compact-query-text">{{ searchBoxText }}</span>
     }
-    @for (search of filteredSearches | async; track search) {
-      <mat-option
-        [value]="search.text"
-        (mouseenter)="hoveringOverSearchHistory = search.text" (mouseleave)="hoveringOverSearchHistory = null"
+  </button>
+}
+
+<div
+  class="search-shell"
+  [class.mobile-sheet]="isMobile"
+  [class.open]="sheetOpen"
+  [style.top.px]="isMobile ? sheetTop : null"
+  [attr.data-bs-theme]="isMobile ? 'light' : null"
+  [attr.data-test]="isMobile ? 'search-sheet' : null"
+  >
+  <div
+    class="input-group search-component"
+    cdkOverlayOrigin
+    #searchOrigin="cdkOverlayOrigin"
+    >
+    @if (isMobile) {
+      <button
+        type="button"
+        class="btn btn-outline-secondary"
+        data-test="search-close-mobile"
+        title="Close search"
+        aria-label="Close search"
+        (click)="closeSheet()"
         >
-        <div class="search-history-row">
-          <div>
-            <i class="fas fa-history me-2 search-history-clock"></i>
-          </div>
-          <div style="flex-grow: 1">
-            <span class="search-history-text">
-              {{ search.text }}
-            </span>
-          </div>
-          <div
-            class="search-history-delete"
-            [ngStyle]="{'display': hoveringOverSearchHistory === search.text ? 'block' : 'none'}"
-            >
-            <span
-              class="rm-search-trashbin"
-              (click)="removeSearch(search, $event)"
-              title="Remove query from search history"
-              ><i class="far fa-trash-alt fa-sm"></i
-            > delete </span>
-          </div>
-        </div>
-      </mat-option>
+        <i class="fas fa-arrow-left"></i>
+      </button>
     }
-  </mat-autocomplete>
-  <mat-autocomplete autoActiveFirstOption #auto2="matAutocomplete"
-    >
-    @for (option of filteredOptions | async; track option) {
-      <mat-option [value]="option">
-        {{ option }}
-      </mat-option>
-    }
-  </mat-autocomplete>
-
-  @if (publicSearchBox.value) {
     <button
-      class="btn btn-sm btn-outline-secondary"
       type="button"
-      (click)="clearSearchBoxText()"
-      title="Clear"
+      (mouseover)="hover = true"
+      (mouseleave)="hover = false"
+      [class.focused]="
+        !!((isFocusOnSearchControl || hover) && publicSearchBox.value)
+      "
+      (click)="searchBookmarksFromSearchBox(publicSearchBox.value)"
+      [disabled]="!searchBoxText"
+      class="btn btn-outline-secondary lighter-gray"
+      title="Search"
       >
-      <i class="fas fa-lg fa-times lighter-gray"></i>
+      <i class="fa fa-search" style="font-size: 1.18rem"></i>
     </button>
-  }
-  <button
-    type="button"
-    class="btn btn-outline-secondary dropdown-toggle dropdown-toggle-split"
-    data-bs-toggle="dropdown"
-    aria-haspopup="true"
-    aria-expanded="false"
-    style="border-radius: 0"
-    >
-    <span class="visually-hidden">Toggle Dropdown</span>
-  </button>
-  <div class="dropdown-menu dropdown-menu-end">
-    <h6 class="dropdown-header">Add to search query</h6>
-    <a
-      class="dropdown-item"
-      role="button"
-      (click)="addTagFilter()"
-      text="Add tag filter"
-      ><i class="fas fa-tags"></i> Tag(s)</a
-      >
-    </div>
+
+    <input
+      #publicSearchBox
+      type="text"
+      class="form-control"
+      role="combobox"
+      aria-autocomplete="list"
+      autocomplete="off"
+      [attr.aria-expanded]="panelVisible"
+      [attr.aria-controls]="panelVisible ? panelListId : null"
+      [attr.aria-activedescendant]="activeOptionId"
+      [formControl]="searchControl"
+      [placeholder]="placeholder"
+      [attr.aria-label]="placeholder"
+      (focus)="onSearchBoxFocus()"
+      (blur)="onSearchBoxBlur()"
+      (click)="onSearchBoxClick()"
+      (keydown)="onSearchBoxKeydown($event)"
+      (keyup)="onSearchBoxKeyup($event)"
+      [class.my-bookmarks-selection]="searchDomain === 'all-mine'"
+      />
+
+    @if (publicSearchBox.value) {
+      <button
+        class="btn btn-sm btn-outline-secondary"
+        type="button"
+        (mousedown)="$event.preventDefault()"
+        (click)="clearSearchBoxText()"
+        title="Clear"
+        >
+        <i class="fas fa-lg fa-times lighter-gray"></i>
+      </button>
+    }
     <button
       class="btn btn-outline-secondary"
       type="button"
@@ -195,5 +96,39 @@
       >
       <i class="fas fa-save lighter-gray"></i>
     </button>
-
   </div>
+
+  @if (isMobile && sheetOpen) {
+    <ng-container
+      [ngTemplateOutlet]="searchPanel"
+      />
+  }
+</div>
+
+<ng-template
+  cdkConnectedOverlay
+  [cdkConnectedOverlayOrigin]="searchOrigin"
+  [cdkConnectedOverlayOpen]="panelOpen && !isMobile"
+  [cdkConnectedOverlayWidth]="overlayWidth"
+  cdkConnectedOverlayPanelClass="search-panel-overlay"
+  (detach)="closePanel()"
+  >
+  <ng-container [ngTemplateOutlet]="searchPanel" />
+</ng-template>
+
+<ng-template #searchPanel>
+  <app-search-panel
+    [searchText]="searchBoxText"
+    [searchDomain]="searchDomain"
+    [userIsLoggedIn]="userIsLoggedIn"
+    [searches]="recentSearches"
+    [scopeSuggestions]="scopeSuggestions.scopes"
+    [highlightFirstSuggestion]="scopeSuggestions.typed"
+    (domainSelected)="onDomainSelected($event)"
+    (scopeToggled)="onScopeToggled($event)"
+    (scopeSuggestionSelected)="onScopeSuggestionSelected($event)"
+    (addTag)="addTagFilter()"
+    (searchSelected)="onRecentSearchSelected($event)"
+    (searchRemoved)="onRecentSearchRemoved($event)"
+    />
+</ng-template>

@@ -9,6 +9,8 @@ const {
 /**
  * `options.scopedIds` lets callers that already resolved the `in:` scope ids
  * pass them in, so the user's lists are not loaded again.
+ * `options.isPublic` searches public notes of everyone instead of the user's
+ * own notes; `in:` scopes still use the user's lists.
  */
 let findPersonalNotes = async function (
   userId,
@@ -69,7 +71,11 @@ let buildNotesSearch = async function (userId, query, searchInclude, options) {
     searchUtils.extractFulltextAndSpecialSearchTerms(searchTerms);
 
   let filter = {};
-  filter['userId'] = userId;
+  if (options.isPublic) {
+    filter['public'] = true;
+  } else {
+    filter['userId'] = userId;
+  }
   filter = searchUtils.setTagsToFilter(searchTags, filter);
   filter = searchUtils.setFulltextSearchTermsFilter(
     fulltextSearchTerms,

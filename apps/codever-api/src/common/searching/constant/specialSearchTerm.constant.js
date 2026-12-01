@@ -11,6 +11,7 @@ const SearchScope = Object.freeze({
   PINNED: 'pinned',
   HISTORY: 'history',
   READ_LATER: 'read-later',
+  FAVORITES: 'favorites',
 });
 
 module.exports = { SpecialSearchTerm, SearchScope };

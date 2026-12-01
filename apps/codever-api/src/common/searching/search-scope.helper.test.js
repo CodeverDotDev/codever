@@ -36,8 +36,38 @@ describe('getScopedIds', () => {
 
     expect(User.findOne).toHaveBeenCalledWith(
       { userId: 'user-1' },
-      { history: 1, pinned: 1, readLater: 1 }
+      { history: 1, pinned: 1, readLater: 1, favorites: 1, favoriteNotes: 1 }
     );
+  });
+
+  it('returns favorites newest first, bookmarks before notes', async () => {
+    mockUser({
+      ...user,
+      favorites: [oid('b1'), oid('b2')],
+      favoriteNotes: [oid('n1'), oid('n2')],
+    });
+
+    await expect(
+      SearchScopeHelper.getScopedIds('user-1', ['favorites'])
+    ).resolves.toEqual([oid('b2'), oid('b1'), oid('n2'), oid('n1')]);
+  });
+
+  it('intersects favorites with another list', async () => {
+    mockUser({
+      ...user,
+      favorites: [oid('b2'), oid('b3')],
+      favoriteNotes: [oid('n1')],
+    });
+
+    await expect(
+      SearchScopeHelper.getScopedIds('user-1', ['favorites', 'pinned'])
+    ).resolves.toEqual([oid('b2'), oid('n1')]);
+  });
+
+  it('returns an empty list when the user has no favorites', async () => {
+    await expect(
+      SearchScopeHelper.getScopedIds('user-1', ['favorites'])
+    ).resolves.toEqual([]);
   });
 
   it('returns valid history ids most recent first, deduplicated', async () => {

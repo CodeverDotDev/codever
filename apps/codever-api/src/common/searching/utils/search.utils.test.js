@@ -86,7 +86,14 @@ describe('extractFulltextAndSpecialSearchTerms', () => {
     expect(fulltextSearchTerms).toEqual(['docker']);
   });
 
-  it.each(['in:favorites', 'in:', 'in:Pinned'])(
+  it('extracts the favorites scope token', () => {
+    expect(
+      searchUtils.extractFulltextAndSpecialSearchTerms(['in:favorites'])
+        .specialSearchTerms.scopes
+    ).toEqual(['favorites']);
+  });
+
+  it.each(['in:likes', 'in:', 'in:Pinned'])(
     'throws a ValidationError for the unknown scope %s',
     (term) => {
       expect(() =>
@@ -94,7 +101,7 @@ describe('extractFulltextAndSpecialSearchTerms', () => {
       ).toThrow(ValidationError);
       expect(() =>
         searchUtils.extractFulltextAndSpecialSearchTerms([term])
-      ).toThrow(/in:pinned, in:history, in:read-later/);
+      ).toThrow(/in:pinned, in:history, in:read-later, in:favorites/);
     }
   );
 
@@ -142,6 +149,19 @@ describe('scope tokens in public search', () => {
     expect(scoped.filter).toEqual(plain.filter);
     expect(scoped.sortBy).toEqual(plain.sortBy);
     expect(scoped.scopes).toEqual([]);
+  });
+
+  it('keeps the scopes for a signed-in public search', () => {
+    const { filter, scopes } = searchUtils.generateSearchFilterAndSortBy(
+      DocType.BOOKMARK,
+      true,
+      'user1',
+      'react in:pinned',
+      'all'
+    );
+    expect(filter.public).toBe(true);
+    expect(filter.userId).toBeUndefined();
+    expect(scopes).toEqual(['pinned']);
   });
 });
 
