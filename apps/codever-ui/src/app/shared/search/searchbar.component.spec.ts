@@ -202,6 +202,49 @@ describe('SearchbarComponent', () => {
       expect(panel()).toBeNull();
     });
 
+    it('opens when typing after the initial autofocus', () => {
+      const { fixture, input } = render(true, {
+        searches: [
+          { text: 'react hooks', searchDomain: SearchDomain.ALL_MINE },
+          { text: 'docker', searchDomain: SearchDomain.ALL_MINE },
+        ],
+      });
+      expect(document.activeElement).toBe(input);
+      expect(panel()).toBeNull();
+
+      type(input, 'react');
+      fixture.detectChanges();
+
+      expect(panel()).not.toBeNull();
+      expect(chip('public')).not.toBeNull();
+      const options = document.querySelectorAll('[role="option"]');
+      expect(options.length).toBe(1);
+      expect(options[0].textContent).toContain('react hooks');
+    });
+
+    it('reopens when typing after Escape', () => {
+      const { fixture, input } = render(true);
+      openPanel(fixture, input);
+      key(input, 'Escape');
+      fixture.detectChanges();
+      expect(panel()).toBeNull();
+
+      type(input, 'r');
+      fixture.detectChanges();
+
+      expect(panel()).not.toBeNull();
+      expect(document.activeElement).toBe(input);
+    });
+
+    it('stays closed on keys that do not change the text', () => {
+      const { fixture, input } = render(true);
+
+      key(input, 'Shift');
+      fixture.detectChanges();
+
+      expect(panel()).toBeNull();
+    });
+
     it('closes and searches on Enter', () => {
       const { fixture, input, navigate } = render(true);
       openPanel(fixture, input);

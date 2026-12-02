@@ -244,7 +244,8 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
         this.updateRecentSearches();
         this.panel?.resetActiveOption();
         this.updateScopeSuggestions();
-        if (this.scopeSuggestions.scopes.length > 0 && this.isFocusOnSearchControl) {
+        // Typing shows the panel, also after the silent page-load autofocus.
+        if (this.isFocusOnSearchControl) {
           this.openPanel();
         }
       });

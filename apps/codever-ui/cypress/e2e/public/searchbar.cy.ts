@@ -12,6 +12,16 @@ describe('header search', () => {
     });
   });
 
+  it('opens the panel when typing into the autofocused search box', () => {
+    cy.viewport(1280, 800);
+    cy.visit('/');
+    cy.focused().should('have.attr', 'role', 'combobox');
+    cy.get('[data-test=search-panel]').should('not.exist');
+    cy.focused().type('react');
+    cy.get('[data-test=search-panel]').should('be.visible');
+    cy.get('[data-test=search-chip-public]').should('be.visible');
+  });
+
   it('suggests scopes while typing "in:"', () => {
     cy.viewport(1280, 800);
     cy.visit('/');
