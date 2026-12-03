@@ -113,6 +113,16 @@
                 }
               </span>
               }
+              @if (note.contentType !== 'notebook' && !partOfList) {
+                <span
+                  class="note-action-btn"
+                  title="Download as Markdown file (.md)"
+                  data-test="download-markdown"
+                  (click)="downloadMarkdown(note)"
+                >
+                <i class="fas fa-file-download fa-lg"></i>
+              </span>
+              }
               @if (note.contentType === 'notebook' && note.notebookContent && !partOfList) {
                 <span
                   class="note-action-btn"

@@ -58,7 +58,9 @@ describe('renderMarkdownWithLatex', () => {
     expect(result).toContain('<strong>Bold</strong>');
     expect(result).toContain('costs $5 or $40.');
     expect(result).toContain('<code>\\(x^2\\)</code>');
-    expect(result).toContain('\\[x^2\\]');
+    // Compare text only: once the md2html pipe has been loaded in the same
+    // test worker, its global highlight.js renderer wraps code in spans.
+    expect(result.replace(/<[^>]+>/g, '')).toContain('\\[x^2\\]');
     expect((result.match(/class="katex"/g) || []).length).toBe(1);
   });
 

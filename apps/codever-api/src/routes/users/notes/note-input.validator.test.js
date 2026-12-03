@@ -140,4 +140,41 @@ describe('validateNoteInput', () => {
       })
     );
   });
+
+  describe('sourceFileName', () => {
+    const note = (sourceFileName) => ({
+      userId: 'u1',
+      title: 'Readme',
+      content: '# Readme',
+      sourceFileName,
+    });
+
+    test.each([
+      ['README.md'],
+      ['x'.repeat(NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_SOURCE_FILE_NAME)],
+      [undefined],
+      [null],
+      [''],
+    ])('accepts %p', (sourceFileName) => {
+      expect(() =>
+        noteInputValidator.validateNoteInput('u1', note(sourceFileName))
+      ).not.toThrow();
+    });
+
+    test.each([
+      ['x'.repeat(NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_SOURCE_FILE_NAME + 1)],
+      [42],
+      [{ name: 'README.md' }],
+    ])('rejects %p', (sourceFileName) => {
+      expect(() =>
+        noteInputValidator.validateNoteInput('u1', note(sourceFileName))
+      ).toThrow(
+        expect.objectContaining({
+          validationErrors: [
+            NoteValidationErrorMessages.SOURCE_FILE_NAME_NOT_VALID,
+          ],
+        })
+      );
+    });
+  });
 });

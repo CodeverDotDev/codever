@@ -98,6 +98,10 @@ import {
 } from '../../core/shortcut/form-shortcuts.util';
 import { NoteDraftSnapshot, rawCopyableFields } from '../../core/model/entry-draft';
 import { DraftRecoveryBannerComponent } from '../../shared/draft-recovery/draft-recovery-banner.component';
+import {
+  hasMarkdownExtension,
+  parseMarkdownFile,
+} from '../../shared/markdown-import/markdown-import';
 
 @Component({
   selector: 'app-note-editor',
@@ -156,6 +160,12 @@ export class NoteEditorComponent implements OnInit, OnDestroy, OnChanges {
   notebookFileName = '';
   /** Raw .ipynb JSON string to be stored in notebookContent */
   notebookRawJson = '';
+
+  // --- Markdown file upload state ---
+  /** Why the last Markdown file was rejected; empty when it wasn't. */
+  markdownUploadError = '';
+  /** Non-blocking notes about the last imported Markdown file. */
+  markdownImportNotices: string[] = [];
 
   /** When true, after saving the dialog to add to collection is opened */
   selectedCollectionIds: string[] = [];
@@ -303,6 +313,8 @@ export class NoteEditorComponent implements OnInit, OnDestroy, OnChanges {
       ],
       public: false,
       copyableFields: copyableFieldsForm(),
+      // Name of the uploaded .md/.ipynb file; '' means none
+      sourceFileName: '',
     });
 
     // Pre-populate tags passed from IDE extensions
@@ -329,6 +341,7 @@ export class NoteEditorComponent implements OnInit, OnDestroy, OnChanges {
         reference: this.note.reference,
         // cloned and copy-to-mine notes are always private
         public: this.cloneNote || this.copyToMine ? false : !!this.note.public,
+        sourceFileName: this.note.sourceFileName ?? '',
       });
       mergeFormTags(this.tags, this.note.tags);
       this.noteForm.setControl('copyableFields', copyableFieldsForm(this.note.copyableFields));
@@ -337,7 +350,8 @@ export class NoteEditorComponent implements OnInit, OnDestroy, OnChanges {
       if (this.note.contentType === 'notebook' && this.note.notebookContent) {
         this.isNotebookMode = true;
         this.notebookRawJson = this.note.notebookContent;
-        this.notebookFileName = this.note.title + '.ipynb';
+        this.notebookFileName =
+          this.note.sourceFileName || this.note.title + '.ipynb';
       }
 
       this.tagsControl.setValue(null);
@@ -433,6 +447,7 @@ export class NoteEditorComponent implements OnInit, OnDestroy, OnChanges {
         content: raw.content ?? '',
         public: !!raw.public,
         copyableFields: rawCopyableFields(raw.copyableFields),
+        sourceFileName: raw.sourceFileName ?? '',
       },
       options: { collectionIds: [...this.selectedCollectionIds] },
     };
@@ -454,6 +469,8 @@ export class NoteEditorComponent implements OnInit, OnDestroy, OnChanges {
         reference: form.reference,
         content: form.content,
         public: form.public,
+        // Drafts saved before source file names existed have none
+        sourceFileName: form.sourceFileName ?? '',
       },
       { emitEvent: false }
     );
@@ -916,6 +933,101 @@ Given a note's title, content, tags, and optional reference URL, you should:
     return this.noteForm.get('content');
   }
 
+  get sourceFileName(): string {
+    return this.noteForm.get('sourceFileName')?.value ?? '';
+  }
+
+  /** Forgets which file the note came from; the content stays as it is. */
+  clearSourceFileName(): void {
+    this.noteForm.patchValue({ sourceFileName: '' });
+    this.cd.markForCheck();
+  }
+
+  // ---------------------------------------------------------------------------
+  // Markdown (.md) file upload handling
+  // ---------------------------------------------------------------------------
+
+  /** Reads the selected Markdown file and imports it into the editor. */
+  onMarkdownFileSelected(event: Event): void {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    // Let the same file be selected again after a rejection or cancel
+    input.value = '';
+    if (!file) {
+      return;
+    }
+    this.markdownUploadError = '';
+    this.markdownImportNotices = [];
+    if (!hasMarkdownExtension(file.name)) {
+      this.markdownUploadError = `"${file.name}" is not a Markdown file. Please select a .md or .markdown file.`;
+      this.cd.markForCheck();
+      return;
+    }
+
+    const reader = new FileReader();
+    reader.onload = () =>
+      this.importMarkdownFile(file.name, reader.result as string);
+    reader.onerror = () => {
+      this.markdownUploadError = `"${file.name}" could not be read.`;
+      this.cd.markForCheck();
+    };
+    reader.readAsText(file);
+  }
+
+  /**
+   * Puts the file's full text, front matter included, into the content and
+   * applies its title and tags once. Returns whether the file was imported.
+   */
+  importMarkdownFile(fileName: string, text: string): boolean {
+    this.markdownUploadError = '';
+    this.markdownImportNotices = [];
+    if (text.length > this.maxNumberOfCharacters) {
+      this.markdownUploadError = `"${fileName}" is too long: notes can have at most ${this.maxNumberOfCharacters.toLocaleString('en-US')} characters.`;
+      this.cd.markForCheck();
+      return false;
+    }
+
+    const currentContent: string = this.content.value ?? '';
+    if (
+      currentContent.trim() &&
+      !confirm(`Replace the current note content with "${fileName}"?`)
+    ) {
+      return false;
+    }
+
+    const info = parseMarkdownFile(fileName, text);
+    if (this.isNotebookMode) {
+      this.leaveNotebookMode();
+    }
+    this.noteForm.patchValue({ content: text, sourceFileName: fileName });
+    this.content.markAsDirty();
+    if (!this.noteForm.get('title').value?.trim() && info.title) {
+      this.noteForm.patchValue({ title: info.title });
+    }
+    if (info.tags.length > 0) {
+      mergeFormTags(this.tags, info.tags);
+    }
+
+    if (info.frontMatterError) {
+      this.markdownImportNotices.push(
+        'The front matter at the top of the file could not be read, so its title and tags were not applied.'
+      );
+    }
+    if (info.hasRelativeRefs) {
+      this.markdownImportNotices.push(
+        'The file links to relative paths, such as images next to it. These links will not work in Codever.'
+      );
+    }
+    this.cd.markForCheck();
+    return true;
+  }
+
+  dismissMarkdownMessages(): void {
+    this.markdownUploadError = '';
+    this.markdownImportNotices = [];
+    this.cd.markForCheck();
+  }
+
   // ---------------------------------------------------------------------------
   // Notebook (.ipynb) file upload handling
   // ---------------------------------------------------------------------------
@@ -958,6 +1070,8 @@ Given a note's title, content, tags, and optional reference URL, you should:
         this.notebookRawJson = json;
         this.notebookFileName = file.name;
         this.isNotebookMode = true;
+        this.markdownUploadError = '';
+        this.markdownImportNotices = [];
         // Notebooks are never stored as drafts; keep the warning only
         this.protection?.suspendDrafting();
         this.cd.markForCheck();
@@ -968,7 +1082,10 @@ Given a note's title, content, tags, and optional reference URL, you should:
         // Clear the content size validator — extracted text from notebooks can exceed
         // the normal 30k char limit; the backend validates notebookContent separately
         this.noteForm.get('content').clearValidators();
-        this.noteForm.patchValue({ content: searchableText });
+        this.noteForm.patchValue({
+          content: searchableText,
+          sourceFileName: file.name,
+        });
         this.noteForm.get('content').updateValueAndValidity();
 
         // Auto-fill the title from the filename if empty
@@ -985,17 +1102,21 @@ Given a note's title, content, tags, and optional reference URL, you should:
 
   /** Remove the uploaded notebook and switch back to markdown mode */
   removeNotebook(): void {
+    this.leaveNotebookMode();
+    this.noteForm.patchValue({ content: '', sourceFileName: '' });
+    this.noteForm.get('content').updateValueAndValidity();
+    this.cd.markForCheck();
+  }
+
+  /** Switches back to markdown mode without touching the content. */
+  private leaveNotebookMode(): void {
     this.isNotebookMode = false;
     this.notebookFileName = '';
     this.notebookRawJson = '';
-    this.noteForm.patchValue({ content: '' });
-    this.cd.markForCheck();
-
     // Restore the default content size validator for markdown notes
     this.noteForm
       .get('content')
       .setValidators(textSizeValidator(this.maxNumberOfCharacters));
-    this.noteForm.get('content').updateValueAndValidity();
   }
 
   /**

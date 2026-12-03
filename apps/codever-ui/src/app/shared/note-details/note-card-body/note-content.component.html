@@ -10,9 +10,10 @@
     @if (note.contentType === 'notebook') {
       <app-notebook-renderer [ipynbJson]="note.notebookContent" />
     } @else {
-      <p [innerHtml]="note.content | md2html"></p>
+      <p [innerHtml]="note.content | stripFrontMatter | md2html"></p>
     }
     <app-entry-copyable-info [fields]="note.copyableFields" [origin]="note.origin"
+      [sourceFileName]="note.sourceFileName"
       [reorderable]="reorderableFields"
       (reordered)="copyableFieldsReordered.emit($event)" />
   </div>

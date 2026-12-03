@@ -91,6 +91,47 @@ describe.each(['create', 'update'])('personal note %s tag policy', (operation) =
   );
 });
 
+describe('note source file name', () => {
+  test('create stores a source file name', async () => {
+    await service.createNote(USER_ID, validNote({ sourceFileName: 'README.md' }));
+    expect(save).toHaveBeenCalledWith(expect.objectContaining({ sourceFileName: 'README.md' }));
+  });
+
+  test.each([null, ''])('create does not store a cleared source file name (%p)', async (value) => {
+    await service.createNote(USER_ID, validNote({ sourceFileName: value }));
+    expect(save.mock.calls[0][0]).not.toHaveProperty('sourceFileName');
+  });
+
+  test('update sets a source file name', async () => {
+    await service.updateNote(USER_ID, NOTE_ID, validNote({ sourceFileName: 'README.md' }));
+    const update = Note.findOneAndUpdate.mock.calls[0][1];
+    expect(update.sourceFileName).toBe('README.md');
+    expect(update).not.toHaveProperty('$unset');
+  });
+
+  test.each([null, ''])('update unsets a cleared source file name (%p)', async (value) => {
+    await service.updateNote(USER_ID, NOTE_ID, validNote({ sourceFileName: value }));
+    const update = Note.findOneAndUpdate.mock.calls[0][1];
+    expect(update).not.toHaveProperty('sourceFileName');
+    expect(update.$unset).toEqual({ sourceFileName: 1 });
+    expect(update.content).toBe(validNote().content);
+  });
+
+  test('update without the field leaves the stored source file name alone', async () => {
+    await service.updateNote(USER_ID, NOTE_ID, validNote());
+    const update = Note.findOneAndUpdate.mock.calls[0][1];
+    expect(update).not.toHaveProperty('sourceFileName');
+    expect(update).not.toHaveProperty('$unset');
+  });
+
+  test('rejects a too long source file name before writing', async () => {
+    await expect(
+      service.updateNote(USER_ID, NOTE_ID, validNote({ sourceFileName: 'x'.repeat(256) }))
+    ).rejects.toBeInstanceOf(ValidationError);
+    expect(Note.findOneAndUpdate).not.toHaveBeenCalled();
+  });
+});
+
 test('reading an existing over-limit note neither normalizes nor rewrites it', async () => {
   const existing = validNote({ _id: NOTE_ID, tags: [...tags(14), ' UPPER '] });
   Note.findOne.mockResolvedValue(existing);

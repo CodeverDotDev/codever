@@ -29,6 +29,8 @@ import { Note } from '../../core/model/note';
 export class EntryCopyableInfoComponent implements OnDestroy {
   @Input() fields: CopyableField[] = [];
   @Input() origin?: Note['origin'];
+  /** File the note was uploaded from; shown instead of the origin file. */
+  @Input() sourceFileName?: string | null;
   /**
    * Shows drag handles (also usable with Alt+ArrowUp/Down) on the additional
    * fields when there are at least two. The component never changes `fields`
@@ -57,7 +59,9 @@ export class EntryCopyableInfoComponent implements OnDestroy {
     reorderable: boolean;
   }[] {
     const source: CopyableField[] = [];
-    const file = this.origin?.file?.split(/[\\/]/).pop();
+    const file = (this.sourceFileName || this.origin?.file)
+      ?.split(/[\\/]/)
+      .pop();
     if (file) source.push({ label: 'File name', value: file });
     if (this.origin?.project)
       source.push({ label: 'Project', value: this.origin.project });

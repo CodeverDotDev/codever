@@ -271,7 +271,7 @@ describe('mcp.server opt-in creation', () => {
     {}, { title: '', content: 'C' }, { title: ' ', content: 'C' }, { title: 1, content: 'C' },
     { title: 'T', content: ' ' }, { title: 'T', content: 1 }, { title: 'T', content: 'x'.repeat(MAX_CONTENT + 1) },
     ...['userId', '_id', 'id', 'shareableId', 'initiator', 'createdAt', 'updatedAt', 'type',
-      'contentType', 'notebookContent', 'collection', 'collectionIds', 'confirmed'].map((field) => ({ title: 'T', content: 'C', [field]: 'forbidden' })),
+      'contentType', 'notebookContent', 'sourceFileName', 'collection', 'collectionIds', 'confirmed'].map((field) => ({ title: 'T', content: 'C', [field]: 'forbidden' })),
     { title: 'T', content: 'C', tags: 'tag' }, { title: 'T', content: 'C', tags: [' '] },
     { title: 'T', content: 'C', tags: [1] }, { title: 'T', content: 'C', public: 'true' },
     { title: 'T', content: 'C', origin: { userId: 'other' } },

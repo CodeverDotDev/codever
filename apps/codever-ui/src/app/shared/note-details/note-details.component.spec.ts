@@ -716,4 +716,136 @@ describe('NoteDetailsComponent favorites', () => {
       expect(editTitle({ partOfList: true })).toBe('Edit note');
     });
   });
+
+  describe('file downloads', () => {
+    let saved: { name: string; blob: Blob }[];
+    let restoreUrl: () => void;
+
+    beforeEach(() => {
+      saved = [];
+      const previous = Object.getOwnPropertyDescriptors(window.URL);
+      let lastBlob: Blob;
+      Object.defineProperty(window.URL, 'createObjectURL', {
+        configurable: true,
+        value: vi.fn((blob: Blob) => {
+          lastBlob = blob;
+          return 'blob:download';
+        }),
+      });
+      Object.defineProperty(window.URL, 'revokeObjectURL', {
+        configurable: true,
+        value: vi.fn(),
+      });
+      vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(
+        function (this: HTMLAnchorElement) {
+          saved.push({ name: this.download, blob: lastBlob });
+        }
+      );
+      restoreUrl = () => {
+        for (const key of ['createObjectURL', 'revokeObjectURL']) {
+          if (previous[key]) {
+            Object.defineProperty(window.URL, key, previous[key]);
+          } else {
+            Reflect.deleteProperty(window.URL, key);
+          }
+        }
+      };
+    });
+
+    afterEach(() => {
+      restoreUrl();
+      vi.mocked(HTMLAnchorElement.prototype.click).mockRestore();
+    });
+
+    const markdownNote = (extra: Partial<Note> = {}): Note => ({
+      ...note,
+      contentType: 'markdown',
+      content: '---\ntitle: Readme\n---\n# Readme',
+      ...extra,
+    });
+
+    const downloadButton = (shown: Note, inputs: Record<string, unknown> = {}) => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      fixture.componentRef.setInput('note$', of(shown));
+      Object.entries(inputs).forEach(([name, value]) =>
+        fixture.componentRef.setInput(name, value)
+      );
+      fixture.detectChanges();
+      return fixture.nativeElement.querySelector(
+        '[data-test=download-markdown]'
+      ) as HTMLElement | null;
+    };
+
+    it('downloads the full content named after the source file', async () => {
+      const shown = markdownNote({ sourceFileName: 'README.md' });
+
+      downloadButton(shown)?.click();
+
+      expect(saved).toHaveLength(1);
+      expect(saved[0].name).toBe('README.md');
+      expect(saved[0].blob.type).toBe('text/markdown;charset=utf-8');
+      expect(await saved[0].blob.text()).toBe(shown.content);
+    });
+
+    it('falls back to the title with a .md extension', () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+
+      fixture.componentInstance.downloadMarkdown(
+        markdownNote({ title: 'My Doc: draft', sourceFileName: undefined })
+      );
+
+      expect(saved[0].name).toBe('My Doc- draft.md');
+    });
+
+    it('adds the extension to a source file name without one', () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+
+      fixture.componentInstance.downloadMarkdown(
+        markdownNote({ sourceFileName: 'notes' })
+      );
+      fixture.componentInstance.downloadMarkdown(
+        markdownNote({ sourceFileName: 'guide.markdown' })
+      );
+
+      expect(saved.map((file) => file.name)).toEqual([
+        'notes.md',
+        'guide.markdown',
+      ]);
+    });
+
+    it('is offered to other viewers but not for notebooks or in lists', () => {
+      expect(
+        downloadButton(markdownNote({ userId: 'other', public: true }))
+      ).not.toBeNull();
+      expect(downloadButton(markdownNote(), { partOfList: true })).toBeNull();
+      expect(
+        downloadButton(
+          markdownNote({
+            contentType: 'notebook',
+            notebookContent: '{"cells":[]}',
+          })
+        )
+      ).toBeNull();
+    });
+
+    it('names a notebook download after its source file name', () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      const notebook = markdownNote({
+        contentType: 'notebook',
+        notebookContent: '{"cells":[]}',
+      });
+
+      fixture.componentInstance.downloadNotebook({
+        ...notebook,
+        sourceFileName: 'analysis.ipynb',
+      });
+      fixture.componentInstance.downloadNotebook(notebook);
+
+      expect(saved.map((file) => file.name)).toEqual([
+        'analysis.ipynb',
+        `${note.title}.ipynb`,
+      ]);
+      expect(saved[0].blob.type).toBe('application/x-ipynb+json');
+    });
+  });
 });

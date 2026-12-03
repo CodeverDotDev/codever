@@ -95,8 +95,105 @@
       </div>
       </ng-template>
 
-      <div #contentEditor class="mb-3 markdown-editor-fullscreen" [class.is-fullscreen-editor]="isFullScreen">
-        <label for="content" class="content-label"
+      <div #contentEditor class="mt-4 mb-3 markdown-editor-fullscreen" [class.is-fullscreen-editor]="isFullScreen">
+        <!-- File uploads, above the content label: Markdown and notebook (hidden once loaded).
+             Hidden in fullscreen so the textarea keeps its full height. -->
+        <div class="mb-3">
+          <div class="d-flex flex-wrap align-items-center gap-2 mb-2" [hidden]="isFullScreen">
+            <label
+              class="btn btn-sm btn-outline-secondary mb-0 w-auto"
+              data-test="upload-markdown-file"
+              >
+              <i class="fab fa-markdown"></i> Upload Markdown file (.md)
+              <input
+                type="file"
+                accept=".md,.markdown,text/markdown"
+                (change)="onMarkdownFileSelected($event)"
+                style="display: none"
+                />
+            </label>
+            @if (!isNotebookMode) {
+              <label class="btn btn-sm btn-outline-secondary mb-0 w-auto">
+                <i class="fas fa-file-upload"></i> Upload Jupyter Notebook (.ipynb)
+                <input
+                  type="file"
+                  accept=".ipynb"
+                  (change)="onNotebookFileSelected($event)"
+                  style="display: none"
+                  />
+              </label>
+            }
+            @if (sourceFileName && !isNotebookMode) {
+              <span
+                class="badge rounded-pill bg-light text-dark border d-inline-flex align-items-center source-file-chip"
+                data-test="source-file-name"
+                title="The file this note was uploaded from. It is used as the download name."
+                >
+                Source: {{ sourceFileName }}
+                <button
+                  type="button"
+                  class="btn btn-link btn-sm p-0 ms-2 text-secondary"
+                  data-test="clear-source-file-name"
+                  (click)="clearSourceFileName()"
+                  title="Forget the source file name"
+                  aria-label="Forget the source file name"
+                  >
+                  <i class="fas fa-times"></i>
+                </button>
+              </span>
+            }
+          </div>
+          @if (markdownUploadError) {
+            <div
+              class="alert alert-danger d-flex align-items-start py-2 mb-2"
+              role="alert"
+              data-test="markdown-upload-error"
+              >
+              <span>{{ markdownUploadError }}</span>
+              <button
+                type="button"
+                class="btn-close ms-auto"
+                aria-label="Dismiss"
+                (click)="dismissMarkdownMessages()"
+                ></button>
+            </div>
+          }
+          @if (markdownImportNotices.length > 0) {
+            <div
+              class="alert alert-warning d-flex align-items-start py-2 mb-2"
+              role="status"
+              data-test="markdown-import-notices"
+              >
+              <div>
+                @for (notice of markdownImportNotices; track notice) {
+                  <div>{{ notice }}</div>
+                }
+              </div>
+              <button
+                type="button"
+                class="btn-close ms-auto"
+                aria-label="Dismiss"
+                (click)="dismissMarkdownMessages()"
+                ></button>
+            </div>
+          }
+          @if (isNotebookMode) {
+            <div class="alert alert-info d-flex align-items-center py-2 mb-2">
+              <i class="fas fa-book me-2"></i>
+              <span>Notebook loaded: <strong>{{ notebookFileName }}</strong></span>
+              <button
+                type="button"
+                class="btn btn-sm btn-outline-danger ms-auto"
+                (click)="removeNotebook()"
+                title="Remove notebook and switch back to markdown"
+                >
+                <i class="fas fa-times"></i> Remove
+              </button>
+            </div>
+          }
+        </div>
+
+        <label for="content" class="content-label mb-2"
           ><span>Content* - <i class="fab fa-markdown"></i>
           <a
             class="markdown-link"
@@ -133,37 +230,6 @@
                   </button>
                 }
               </label>
-
-              <!-- Notebook upload: file input + indicator when a notebook is loaded -->
-              <div class="mb-2">
-                @if (!isNotebookMode) {
-                  <div>
-                    <label class="btn btn-sm btn-outline-secondary">
-                      <i class="fas fa-file-upload"></i> Upload Jupyter Notebook (.ipynb)
-                      <input
-                        type="file"
-                        accept=".ipynb"
-                        (change)="onNotebookFileSelected($event)"
-                        style="display: none"
-                        />
-                    </label>
-                  </div>
-                }
-                @if (isNotebookMode) {
-                  <div class="alert alert-info d-flex align-items-center py-2 mb-2">
-                    <i class="fas fa-book me-2"></i>
-                    <span>Notebook loaded: <strong>{{ notebookFileName }}</strong></span>
-                    <button
-                      type="button"
-                      class="btn btn-sm btn-outline-danger ms-auto"
-                      (click)="removeNotebook()"
-                      title="Remove notebook and switch back to markdown"
-                      >
-                      <i class="fas fa-times"></i> Remove
-                    </button>
-                  </div>
-                }
-              </div>
 
               <!-- Markdown textarea: hidden when a notebook is loaded -->
               @if (!isNotebookMode) {

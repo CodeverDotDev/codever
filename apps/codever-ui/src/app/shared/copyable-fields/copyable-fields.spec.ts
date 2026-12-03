@@ -444,6 +444,66 @@ describe('Entry copyable display', () => {
     fixture.destroy();
   });
 
+  describe('source file name', () => {
+    const fields = [{ label: 'Command', value: 'npm test' }];
+    const render = (inputs: Record<string, unknown>) => {
+      const fixture = TestBed.createComponent(EntryCopyableInfoComponent);
+      fixture.componentRef.setInput('fields', fields);
+      Object.entries(inputs).forEach(([name, value]) =>
+        fixture.componentRef.setInput(name, value)
+      );
+      fixture.detectChanges();
+      const sections = Array.from(
+        fixture.nativeElement.querySelectorAll('fieldset')
+      ) as HTMLElement[];
+      const source = sections.find((s) =>
+        s.textContent?.includes('Source context')
+      );
+      const copyable = sections.find((s) =>
+        s.textContent?.includes('Additional fields (copyable)')
+      );
+      return { fixture, source, copyable };
+    };
+
+    it('shows an uploaded file name as the file', () => {
+      const { fixture, source, copyable } = render({
+        sourceFileName: 'README.md',
+      });
+      expect(source?.textContent).toContain('File name');
+      expect(source?.textContent).toContain('README.md');
+      expect(copyable?.textContent).not.toContain('README.md');
+      expect(fixture.componentInstance.fields).toEqual(fields);
+      fixture.destroy();
+    });
+
+    it('still shows the origin file without an uploaded file name', () => {
+      const { fixture, source } = render({
+        origin: { file: 'src/app/notes.ts', project: 'codever' },
+      });
+      expect(source?.textContent).toContain('notes.ts');
+      expect(source?.textContent).toContain('codever');
+      fixture.destroy();
+    });
+
+    it('prefers the uploaded file name and keeps the project', () => {
+      const { fixture, source } = render({
+        sourceFileName: 'README.md',
+        origin: { file: 'src/app/notes.ts', project: 'codever' },
+      });
+      expect(source?.textContent).toContain('README.md');
+      expect(source?.textContent).not.toContain('notes.ts');
+      expect(source?.textContent).toContain('codever');
+      fixture.destroy();
+    });
+
+    it('shows no Source context without any source', () => {
+      const { fixture, source, copyable } = render({ sourceFileName: '' });
+      expect(source).toBeUndefined();
+      expect(copyable?.textContent).toContain('npm test');
+      fixture.destroy();
+    });
+  });
+
   it('copies only values and gives feedback on success and denied permission', async () => {
     const cd = {
       markForCheck: vi.fn(),

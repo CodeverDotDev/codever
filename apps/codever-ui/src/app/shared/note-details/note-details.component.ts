@@ -13,6 +13,10 @@ import {
   Output,
 } from '@angular/core';
 import { Note } from '../../core/model/note';
+import {
+  downloadText,
+  noteDownloadFileName,
+} from '../../core/helper/download-text.helper';
 import { SharedNote } from '../../core/model/share-link';
 import { combineLatest, Observable, of, Subscription } from 'rxjs';
 import { UserInfoStore } from '../../core/user/user-info.store';
@@ -459,30 +463,26 @@ export class NoteDetailsComponent
     if (!note?.notebookContent) {
       return;
     }
-
-    const blob = new Blob([note.notebookContent], {
-      type: 'application/x-ipynb+json',
-    });
-    const blobUrl = window.URL.createObjectURL(blob);
-    const link = document.createElement('a');
-
-    link.href = blobUrl;
-    link.download = this.notebookFilename(note);
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    // Revoke on the next tick so the download has started in every browser.
-    setTimeout(() => window.URL.revokeObjectURL(blobUrl));
+    downloadText(
+      note.notebookContent,
+      'application/x-ipynb+json',
+      noteDownloadFileName(note, ['.ipynb'], 'notebook')
+    );
   }
 
-  /** `<note title>.ipynb`, stripped of characters that are unsafe in filenames. */
-  private notebookFilename(note: Note): string {
-    const safeTitle = (note.title || '')
-      .replace(/[\\/:*?"<>|]+/g, '-')
-      .replace(/\s+/g, ' ')
-      .trim();
-
-    return `${safeTitle || 'notebook'}.ipynb`;
+  /**
+   * Saves a markdown note's full content, front matter included, as a .md
+   * file named after its source file or title. Offered on details only.
+   */
+  downloadMarkdown(note: Note): void {
+    if (!note || note.contentType === 'notebook') {
+      return;
+    }
+    downloadText(
+      note.content ?? '',
+      'text/markdown;charset=utf-8',
+      noteDownloadFileName(note, ['.md', '.markdown'], 'note')
+    );
   }
 
   /** Whether the note is part of the user's typed pinned entries. */

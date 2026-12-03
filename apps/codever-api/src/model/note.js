@@ -12,6 +12,8 @@ const noteSchema = new Schema(
     contentType: { type: String, default: 'markdown' },
     // Raw .ipynb JSON stored here for notebook notes; not included in the text search index
     notebookContent: { type: String, select: true },
+    // Name of the .md/.ipynb file the note was uploaded from; used for downloads
+    sourceFileName: String,
     reference: String,
     copyableFields,
     initiator: {type:String, select: false},

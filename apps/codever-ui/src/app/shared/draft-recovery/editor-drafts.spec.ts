@@ -420,6 +420,56 @@ describe('Editor draft and unsaved-changes integration (real templates)', () => 
       expect(stored('note').form.title).toBe('Markdown');
     });
 
+    it('drafts and restores the source file name of an uploaded file', () => {
+      const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true);
+      const first = blankNote();
+      first.componentInstance.importMarkdownFile('README.md', '# Readme');
+      leave(first);
+      expect(stored('note').form).toMatchObject({
+        title: 'README',
+        content: '# Readme',
+        sourceFileName: 'README.md',
+      });
+
+      const second = blankNote();
+      const [offer] = second.componentInstance.protection.offers();
+      second.componentInstance.protection.restore(offer.id);
+      expect(second.componentInstance.noteForm.value).toMatchObject({
+        content: '# Readme',
+        sourceFileName: 'README.md',
+      });
+      confirmSpy.mockRestore();
+    });
+
+    it('restores drafts saved before source file names existed', () => {
+      seed('note', SEEDED_NOTE);
+      const fixture = blankNote();
+      const editor = fixture.componentInstance;
+      editor.protection.restore(SEEDED_ID);
+      expect(editor.noteForm.value).toMatchObject({
+        title: 'Seeded note',
+        sourceFileName: '',
+      });
+    });
+
+    it('treats clearing the source file name as an unsaved change', () => {
+      const fixture = mount(NoteEditorComponent, {
+        isEditMode: true,
+        note: {
+          _id: 'n1',
+          userId: USER,
+          title: 'Existing',
+          content: 'Saved',
+          tags: ['saved'],
+          public: false,
+          sourceFileName: 'README.md',
+        },
+      });
+      expect(registry().hasUnprotectedChanges()).toBe(false);
+      fixture.componentInstance.clearSourceFileName();
+      expect(registry().hasUnprotectedChanges()).toBe(true);
+    });
+
     it('leaves the bookmark slot alone', () => {
       seed('bookmark', SEEDED_BOOKMARK);
       const fixture = blankNote();

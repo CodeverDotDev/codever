@@ -63,6 +63,21 @@ let validateNoteInput = function (userId, note) {
     }
   }
 
+  // null or '' clears the source file name; anything else must be a short string
+  const sourceFileName = note.sourceFileName;
+  if (
+    sourceFileName !== undefined &&
+    sourceFileName !== null &&
+    sourceFileName !== '' &&
+    (typeof sourceFileName !== 'string' ||
+      sourceFileName.length >
+        NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_SOURCE_FILE_NAME)
+  ) {
+    validationErrorMessages.push(
+      NoteValidationErrorMessages.SOURCE_FILE_NAME_NOT_VALID
+    );
+  }
+
   if (validationErrorMessages.length > 0) {
     throw new ValidationError(
       NoteValidationErrorMessages.NOTE_NOT_VALID,
@@ -77,6 +92,7 @@ const NoteValidationRules = {
   // Notebook raw JSON can be up to 5 MB (well within MongoDB's 16 MB BSON limit)
   MAX_NUMBER_OF_CHARS_FOR_NOTEBOOK_CONTENT: 5_000_000,
   MAX_NUMBER_OF_TAGS: MAX_TAGS,
+  MAX_NUMBER_OF_CHARS_FOR_SOURCE_FILE_NAME: 255,
 };
 
 const NoteValidationErrorMessages = {
@@ -90,6 +106,7 @@ const NoteValidationErrorMessages = {
   MISSING_NOTEBOOK_CONTENT:
     'Missing required attribute - notebookContent for notebook notes',
   NOTEBOOK_CONTENT_TOO_LONG: `The notebook content is too long. Only ${NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_NOTEBOOK_CONTENT} characters allowed`,
+  SOURCE_FILE_NAME_NOT_VALID: `The source file name must be a text of at most ${NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_SOURCE_FILE_NAME} characters`,
 };
 
 module.exports = {

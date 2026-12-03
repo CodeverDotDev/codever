@@ -29,6 +29,8 @@ export interface NoteDraftForm {
   content: string;
   public: boolean;
   copyableFields: DraftCopyableField[];
+  /** Missing in drafts saved before source file names existed. */
+  sourceFileName?: string;
 }
 
 export interface NoteDraftOptions {

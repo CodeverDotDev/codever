@@ -22,6 +22,8 @@ import { NgClass } from '@angular/common';
 import { NotebookRendererComponent } from '../../notebook-renderer/notebook-renderer.component';
 import { Markdown2HtmlPipe } from '../../pipe/markdown2html.pipe';
 import { EntryCopyableInfoComponent } from '../../copyable-fields/entry-copyable-info.component';
+import { StripFrontMatterPipe } from '../../pipe/strip-front-matter.pipe';
+import { stripFrontMatter } from '../../markdown-import/markdown-import';
 
 @Component({
   selector: 'app-note-content',
@@ -34,6 +36,7 @@ import { EntryCopyableInfoComponent } from '../../copyable-fields/entry-copyable
     NgClass,
     NotebookRendererComponent,
     Markdown2HtmlPipe,
+    StripFrontMatterPipe,
     EntryCopyableInfoComponent,
   ],
 })
@@ -168,7 +171,11 @@ export class NoteContentComponent implements AfterViewInit, AfterViewChecked {
    * update the UI optimistically, and persist. Reverts on error.
    */
   private toggleTaskAtIndex(index: number): void {
-    this.persistContentChange(flipTaskMarker(this.note.content, index));
+    this.persistContentChange(
+      changeRenderedBody(this.note.content, (body) =>
+        flipTaskMarker(body, index)
+      )
+    );
   }
 
   /**
@@ -176,7 +183,11 @@ export class NoteContentComponent implements AfterViewInit, AfterViewChecked {
    * `[start, end)` — i.e. all items belonging to one checklist — then persist.
    */
   private resetTasksInRange(start: number, end: number): void {
-    this.persistContentChange(resetTaskMarkers(this.note.content, start, end));
+    this.persistContentChange(
+      changeRenderedBody(this.note.content, (body) =>
+        resetTaskMarkers(body, start, end)
+      )
+    );
   }
 
   /**
@@ -215,6 +226,23 @@ export class NoteContentComponent implements AfterViewInit, AfterViewChecked {
       this.changeDetectorRef.detectChanges();
     }
   }
+}
+
+/**
+ * Applies `change` to the part of the content that is rendered, keeping a
+ * hidden front matter block as it is. Checkbox indexes come from the rendered
+ * page, so they must not count task markers inside the front matter.
+ */
+export function changeRenderedBody(
+  content: string,
+  change: (body: string) => string
+): string {
+  if (!content) {
+    return content;
+  }
+  const body = stripFrontMatter(content);
+  const frontMatter = content.slice(0, content.length - body.length);
+  return frontMatter + change(body);
 }
 
 /**

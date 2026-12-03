@@ -327,7 +327,8 @@ function isNoteForm(value: unknown): value is NoteDraftForm {
     isStringArray(value.tags) &&
     isString(value.content) &&
     typeof value.public === 'boolean' &&
-    isRows(value.copyableFields)
+    isRows(value.copyableFields) &&
+    (value.sourceFileName === undefined || isString(value.sourceFileName))
   );
 }
 

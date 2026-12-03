@@ -2037,6 +2037,12 @@ components:
         contentType:
           type: string
           enum: [markdown, notebook]
+        sourceFileName:
+          type: string
+          maxLength: 255
+          description: >-
+            Name of the .md or .ipynb file the note was uploaded from. Omitted
+            when the note has none.
         reference:
           type: string
         tags:

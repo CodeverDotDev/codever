@@ -13,6 +13,10 @@ const {
   cleanupDeletedNotes,
 } = require('../../../common/resource-cleanup.service');
 
+// The client sends null or '' to remove a recorded source file name.
+const isClearedSourceFileName = (noteData) =>
+  noteData.sourceFileName === null || noteData.sourceFileName === '';
+
 /**
  * CREATE note for user
  */
@@ -22,6 +26,9 @@ let createNote = async function (userId, noteData) {
 
   // Remove the _id field to ensure Mongoose generates a new _id (might happen when cloning)
   delete noteData._id;
+  if (isClearedSourceFileName(noteData)) {
+    delete noteData.sourceFileName;
+  }
 
   const note = new Note(noteData);
   let newNote = await note.save();
@@ -75,12 +82,18 @@ let updateNote = async (userId, noteId, noteData) => {
   validateNoShareLinkFields(noteData);
   NoteInputValidator.validateNoteInput(userId, noteData);
 
+  let update = noteData;
+  if (isClearedSourceFileName(noteData)) {
+    const { sourceFileName, ...rest } = noteData;
+    update = { ...rest, $unset: { sourceFileName: 1 } };
+  }
+
   const updatedNote = await Note.findOneAndUpdate(
     {
       _id: noteId,
       userId: userId,
     },
-    noteData,
+    update,
     { new: true, runValidators: true }
   );
 

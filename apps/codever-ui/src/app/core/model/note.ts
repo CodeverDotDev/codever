@@ -19,6 +19,8 @@ export interface Note {
   contentType?: 'markdown' | 'notebook';
   // Raw .ipynb JSON for notebook notes; content holds extracted searchable text
   notebookContent?: string;
+  // Name of the .md/.ipynb file the note was uploaded from; '' or null clears it
+  sourceFileName?: string | null;
   color?: string;
   tags: string[];
   public?: boolean;

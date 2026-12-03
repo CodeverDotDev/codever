@@ -59,6 +59,7 @@ export type SharedNote = Pick<
   | 'title'
   | 'content'
   | 'contentType'
+  | 'sourceFileName'
   | 'reference'
   | 'tags'
   | 'copyableFields'

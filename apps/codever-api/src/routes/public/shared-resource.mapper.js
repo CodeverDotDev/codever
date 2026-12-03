@@ -22,6 +22,7 @@ const NOTE_FIELDS = [
   'title',
   'content',
   'contentType',
+  'sourceFileName',
   'reference',
   'tags',
   'copyableFields',
