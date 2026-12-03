@@ -22,9 +22,10 @@ SHALL NOT be offered in note list or summary views.
 
 #### Scenario: Downloaded file is the original notebook
 - **WHEN** the user activates the notebook download action
-- **THEN** the system saves a file named from the note title with an `.ipynb`
-  extension, whose contents are the note's stored original notebook JSON, and
-  whose media type is `application/x-ipynb+json`
+- **THEN** the system saves a file whose contents are the note's stored
+  original notebook JSON and whose media type is `application/x-ipynb+json`,
+  named from the note's source file name when it is set, otherwise from the
+  note title with an `.ipynb` extension
 
 #### Scenario: Markdown notes are unaffected
 - **WHEN** a user opens the details of a note whose content type is `markdown`
@@ -93,3 +94,18 @@ that Jupyter notebook notes are included without their raw `.ipynb` content.
 - **WHEN** the user is offered the download of their exported notes
 - **THEN** the user is told that Jupyter notebook notes are included without
   their raw `.ipynb` content
+
+### Requirement: Notebook upload records the source file name
+
+Uploading a `.ipynb` file in the note editor SHALL set the note's source file
+name to the uploaded file's name. Removing the uploaded notebook SHALL clear
+the source file name.
+
+#### Scenario: Notebook upload sets the source file name
+- **WHEN** the user uploads `analysis.ipynb` and saves the note
+- **THEN** the saved notebook note's source file name is `analysis.ipynb`
+
+#### Scenario: Removing the notebook clears the source file name
+- **WHEN** the user removes the uploaded notebook in the editor and saves the
+  note as markdown
+- **THEN** the saved note has no source file name
