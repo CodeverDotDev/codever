@@ -236,6 +236,132 @@ describe('SearchbarComponent', () => {
       expect(document.activeElement).toBe(input);
     });
 
+    describe('Escape steps', () => {
+      const typeWithPanelClosed = (
+        fixture: ComponentFixture<SearchbarComponent>,
+        input: HTMLInputElement,
+        value: string
+      ) => {
+        type(input, value);
+        key(input, 'Escape');
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+      };
+
+      it('clears the text on the second Escape and keeps the panel closed', () => {
+        const { fixture, component, input } = render(true);
+        typeWithPanelClosed(fixture, input, 'react in:pinned');
+
+        key(input, 'Escape');
+        fixture.detectChanges();
+
+        expect(input.value).toBe('');
+        expect(component.searchControl.value).toBe('');
+        expect(component.searchBoxText).toBe('');
+        expect(panel()).toBeNull();
+        expect(document.activeElement).toBe(input);
+      });
+
+      it('resets recent searches and scope suggestions after clearing', () => {
+        const { fixture, component, input } = render(true, {
+          searches: [
+            { text: 'react hooks', searchDomain: SearchDomain.ALL_MINE },
+            { text: 'docker', searchDomain: SearchDomain.ALL_MINE },
+          ],
+        });
+        typeWithPanelClosed(fixture, input, 'react in:');
+        expect(component.recentSearches.length).toBe(0);
+        expect(component.scopeSuggestions.scopes.length).toBeGreaterThan(0);
+
+        key(input, 'Escape');
+
+        expect(component.recentSearches.length).toBe(2);
+        expect(component.scopeSuggestions.scopes.length).toBe(0);
+      });
+
+      it('leaves an empty box on Escape', () => {
+        const { fixture, input } = render(true);
+        expect(document.activeElement).toBe(input);
+
+        key(input, 'Escape');
+        fixture.detectChanges();
+
+        expect(document.activeElement).not.toBe(input);
+        expect(panel()).toBeNull();
+      });
+
+      it('runs all three steps from an open panel', () => {
+        const { fixture, input } = render(true);
+        openPanel(fixture, input);
+        type(input, 'docker');
+        fixture.detectChanges();
+        expect(panel()).not.toBeNull();
+
+        key(input, 'Escape');
+        fixture.detectChanges();
+        expect(panel()).toBeNull();
+        expect(input.value).toBe('docker');
+        expect(document.activeElement).toBe(input);
+
+        key(input, 'Escape');
+        fixture.detectChanges();
+        expect(input.value).toBe('');
+        expect(panel()).toBeNull();
+        expect(document.activeElement).toBe(input);
+
+        key(input, 'Escape');
+        fixture.detectChanges();
+        expect(document.activeElement).not.toBe(input);
+        expect(panel()).toBeNull();
+      });
+
+      it('opens the panel when typing after an Escape clear', () => {
+        const { fixture, input } = render(true);
+        typeWithPanelClosed(fixture, input, 'react');
+        key(input, 'Escape');
+        fixture.detectChanges();
+
+        type(input, 'v');
+        fixture.detectChanges();
+
+        expect(panel()).not.toBeNull();
+        expect(document.activeElement).toBe(input);
+      });
+
+      it('never searches', () => {
+        const { fixture, input, navigate } = render(true);
+        openPanel(fixture, input);
+        type(input, 'react');
+
+        key(input, 'Escape');
+        key(input, 'Escape');
+        key(input, 'Escape');
+
+        expect(navigate).not.toHaveBeenCalled();
+      });
+
+      it('marks every Escape as handled', () => {
+        const { fixture, input } = render(true);
+        openPanel(fixture, input);
+        type(input, 'react');
+        const windowListener = vi.fn();
+        window.addEventListener('keydown', windowListener);
+
+        try {
+          const events = [
+            key(input, 'Escape'),
+            key(input, 'Escape'),
+            key(input, 'Escape'),
+          ];
+
+          events.forEach((event) => expect(event.defaultPrevented).toBe(true));
+          expect(windowListener).not.toHaveBeenCalled();
+        } finally {
+          window.removeEventListener('keydown', windowListener);
+        }
+      });
+    });
+
     it('stays closed on keys that do not change the text', () => {
       const { fixture, input } = render(true);
 

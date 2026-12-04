@@ -34,4 +34,14 @@ describe('HowtoHotkeysComponent', () => {
       expect.arrayContaining(['e', 'Ctrl/Cmd+Enter', 'Esc'])
     );
   });
+
+  it('explains the Esc steps in the search box', () => {
+    const items = Array.from(
+      fixture.nativeElement.querySelectorAll('li') as NodeListOf<HTMLElement>
+    ).map((element) => element.textContent?.replace(/\s+/g, ' ').trim());
+
+    expect(items).toContain(
+      'Esc - in the search box, the first press closes the suggestions, the next clears the text, and the next leaves the box'
+    );
+  });
 });

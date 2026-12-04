@@ -240,15 +240,20 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
     this.searchControl.valueChanges
       .pipe(takeUntil(this.ngUnsubscribe))
       .subscribe((value: string | null) => {
-        this.searchBoxText = value;
-        this.updateRecentSearches();
-        this.panel?.resetActiveOption();
-        this.updateScopeSuggestions();
+        this.onSearchTextChanged(value);
         // Typing shows the panel, also after the silent page-load autofocus.
         if (this.isFocusOnSearchControl) {
           this.openPanel();
         }
       });
+  }
+
+  /** Side effects of a text change, shared by typing and the Escape clear. */
+  private onSearchTextChanged(value: string | null) {
+    this.searchBoxText = value;
+    this.updateRecentSearches();
+    this.panel?.resetActiveOption();
+    this.updateScopeSuggestions();
   }
 
   scopeSuggestions: ScopeSuggestions = NO_SCOPE_SUGGESTIONS;
@@ -560,9 +565,28 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
         if (this.isMobile) {
           this.closeSheet();
         } else {
-          this.closePanel();
+          this.onDesktopEscape(event);
         }
         break;
+    }
+  }
+
+  /**
+   * Each desktop Escape closes the panel, then clears the text, then leaves
+   * the box. It is marked as handled so page-level Escape handlers (like the
+   * edit forms' cancel) ignore it.
+   */
+  private onDesktopEscape(event: KeyboardEvent) {
+    event.preventDefault();
+    event.stopPropagation();
+    if (this.panelOpen) {
+      this.closePanel();
+    } else if (this.searchControl.value) {
+      // Without emitting, so the cleared text doesn't open the panel again.
+      this.searchControl.setValue('', { emitEvent: false });
+      this.onSearchTextChanged('');
+    } else {
+      this.searchBoxField?.nativeElement.blur();
     }
   }
 
