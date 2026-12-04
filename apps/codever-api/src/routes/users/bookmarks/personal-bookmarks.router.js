@@ -9,6 +9,7 @@ const CodeverJsonBookmarksImportService = require('./codever-json-bookmarks-impo
 const UserIdValidator = require('../userid.validator');
 const PaginationQueryParamsHelper = require('../../../common/pagination-query-params-helper');
 const AiRefineBookmarkService = require('../../ai/ai-refine-bookmark.service');
+const FeatureToggleService = require('../../../common/feature-toggle.service');
 
 const ValidationError = require('../../../error/validation.error');
 
@@ -58,6 +59,11 @@ personalBookmarksRouter.post(
   keycloak.protect(),
   async (request, response) => {
     UserIdValidator.validateUserId(request);
+    if (!FeatureToggleService.isAiNoteRefineEnabled(request.params.userId)) {
+      return response.status(HttpStatus.FORBIDDEN).json({
+        message: 'The AI refine feature is not enabled for this user.',
+      });
+    }
     const { name, location, tags, description, customPrompt } = request.body;
 
     try {

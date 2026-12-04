@@ -7,6 +7,7 @@ const NotesSearchService = require('./notes-search.service');
 const UserIdValidator = require('../userid.validator');
 const PaginationQueryParamsHelper = require('../../../common/pagination-query-params-helper');
 const AiRefineService = require('../../ai/ai-refine.service');
+const FeatureToggleService = require('../../../common/feature-toggle.service');
 
 const common = require('../../../common/config');
 const config = common.config();
@@ -42,6 +43,11 @@ personalNotesRouter.post('/', keycloak.protect(), async (request, response) => {
  */
 personalNotesRouter.post('/ai-refine', keycloak.protect(), async (request, response) => {
   UserIdValidator.validateUserId(request);
+  if (!FeatureToggleService.isAiNoteRefineEnabled(request.params.userId)) {
+    return response.status(HttpStatus.FORBIDDEN).json({
+      message: 'The AI refine feature is not enabled for this user.',
+    });
+  }
   const { title, content, tags, reference, customPrompt } = request.body;
 
   try {
