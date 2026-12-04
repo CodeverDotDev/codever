@@ -43,13 +43,19 @@ dedicated, minimal one**, and enforce authorization across three independent lay
 
 ### Layer 1 — Narrow tools and independent per-user gates
 
-Read-only connections expose exactly three tools:
+Read-only connections expose exactly four tools:
 
 - `search_entries`
 - `get_entry`
 - `list_tags`
+- `list_collections`
 
-`create_note` and `update_note` are fourth and fifth tools only for users enabled
+`list_collections` takes no arguments and returns the user's own collections as
+`id`, `name` and `description` (when set), never their items. Agents should call
+it only when the user asks to file a note into a collection, to match the
+collection the user named; it is not for unprompted use.
+
+`create_note` and `update_note` are fifth and sixth tools only for users enabled
 in both allowlists with both scopes. The committed `mcpCreateNotes.enabledUserIds` is empty. Missing or
 malformed configuration denies creation. Eligibility is rechecked at execution,
 so removing the user blocks subsequent saves with the same token or cached tool
@@ -58,8 +64,10 @@ creation is disabled; disabling `mcpServer` denies the entire endpoint.
 
 Creation accepts only title, Markdown content (up to 100,000 characters), optional
 tags, reference, origin (`location`, `file`, `project`, `workspace`) and boolean
-`public`. Ownership comes from the token. It defaults to private, rejects
-internal/notebook/collection fields, and treats metadata as data, not fetch instructions.
+`public`, plus optional `collectionIds` (at most ten ids from `list_collections`).
+Ownership comes from the token. It defaults to private, rejects internal/notebook
+fields and collection definitions, and treats metadata as data, not fetch instructions.
+Collections cannot be created over MCP.
 
 `update_note` requires an existing note `id` and at least one of `title`,
 `content`, `tags`, `reference` or `public`. It is a partial, idempotent update:
@@ -69,6 +77,21 @@ current tags and include every tag that should remain. Tags are normalized and
 limited to thirteen unique values; note content remains limited to 100,000
 characters. Successful updates return compact metadata and an authenticated note
 link, not the full content.
+
+`update_note` also accepts `addToCollectionIds` (one to ten ids), which counts as
+an editable field on its own. It is **add-only**: the note is added to each listed
+collection and never removed from any; existing memberships are kept. An update
+with only `addToCollectionIds` reads the note instead of writing it, so its
+content and `updatedAt` stay unchanged.
+
+Collection assignment is **partial-success**. The note is saved or updated first;
+then it is added to each distinct listed collection that the user owns. When ids
+were supplied, the result contains `collections: { assigned, failed }`, where
+`assigned` lists `id` and `name`, and `failed` lists `id` and a reason. A missing,
+malformed or other user's collection is reported as `not-found` without
+disclosing its data; any other failure is reported as `error`. A failed
+assignment never undoes the note save or update. A missing or foreign note
+returns not-found and assigns nothing.
 
 ### Layer 2 — Scope the token so it cannot reach write endpoints
 
@@ -411,8 +434,16 @@ a pre-registered OAuth client.
 ## 7. Preview guidance and retry risk
 
 Before calling `create_note`, the agent should show the title, **full** Markdown
-draft/code, tags, visibility, reference and supplied project context; obtain
-confirmation; incorporate revisions; then save and present the returned link.
+draft/code, tags, visibility, reference, copyable fields, any requested
+collections and supplied project context; obtain confirmation; incorporate
+revisions; then save and present the returned link.
+
+Collections are used only on request: when the user asks to file the note into a
+collection, the agent calls `list_collections`, picks matching existing
+collections (none can be created), shows them in the preview, passes their ids
+as `collectionIds` (or `addToCollectionIds` for `update_note`), and tells the
+user about any `collections.failed` entries in the result. Without such a
+request, the agent does not look up or assign collections.
 Do not invent or upload unsolicited local metadata. Strongly prefer at most
 **eight** relevant tags where possible; **thirteen normalized unique tags** is the
 hard ceiling. Existing nine-to-thirteen-tag notes remain valid. Tags are trimmed,
@@ -445,9 +476,9 @@ cache invalidation is provided. Origin is available through authorized `get_entr
    into production; the tracked creation allowlist must remain empty.
 4. Use the helper without `--write` and inspect the decoded token claims locally
    without recording tokens: require `mcp:read`, no `mcp:write`, and MCP-only
-   audience (no `bookmarks-api`). Verify three tools and a denied direct creation.
+   audience (no `bookmarks-api`). Verify four tools and a denied direct creation.
 5. Use `--write` (optionally `--export`). Verify both scopes and unchanged audience.
-   With both toggles enabled there should be four tools. Enablement alone does
+   With both toggles enabled there should be six tools. Enablement alone does
    not grant scopes, and requesting scopes does not enable toggles.
 6. For a supported OAuth host (VS Code/Cursor), connect to
    `http://localhost:3000/api/mcp` with registered client ID `codever-mcp`. First
@@ -465,6 +496,9 @@ cache invalidation is provided. Origin is available through authorized `get_entr
 8. For an existing note, use `get_entry` to capture its current tags before calling
    `update_note`; verify a single-field update, a multi-field update, complete tag
    replacement, and rejection of fourteen tags without persistence.
+   Ask the agent to file a note into an existing collection by name: verify it
+   calls `list_collections`, shows the collection in the preview, and that the
+   note appears in that collection in the UI while keeping its other memberships.
 9. Remove the test user from `mcpCreateNotes` while retaining `mcpServer`. With the
    **same write token**, subsequent creation must fail and reads must still work.
    Saved notes and thirteen-tag updating remain available. This is creation/update-only

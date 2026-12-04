@@ -37,6 +37,16 @@ let getUserCollections = async (userId, searchText, page, limit) => {
   return collections;
 };
 
+/**
+ * All of a user's collections as lightweight summaries (no items), sorted by name.
+ */
+let getUserCollectionSummaries = async (userId) => {
+  return Collection.find({ userId })
+    .select('_id name description')
+    .sort({ name: 1 })
+    .lean();
+};
+
 let getCollectionById = async (userId, collectionId) => {
   const collection = await Collection.findOne({
     _id: collectionId,
@@ -205,6 +215,7 @@ let getCollectionsContainingResource = async (userId, resourceId) => {
 module.exports = {
   createCollection,
   getUserCollections,
+  getUserCollectionSummaries,
   getCollectionById,
   updateCollection,
   deleteCollectionById,

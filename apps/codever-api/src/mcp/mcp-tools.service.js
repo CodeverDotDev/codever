@@ -2,6 +2,8 @@ const personalBookmarksSearchService = require('../common/searching/bookmarks-se
 const notesSearchService = require('../routes/users/notes/notes-search.service');
 const personalBookmarksService = require('../routes/users/bookmarks/personal-bookmarks.service');
 const personalNotesService = require('../routes/users/notes/personal-notes.service');
+const personalCollectionsService = require('../routes/users/collections/personal-collections.service');
+const NotFoundError = require('../error/not-found.error');
 const common = require('../common/config');
 const mcpAuth = require('./mcp.auth');
 const { normalizeTags } = require('../common/validation/tag-policy');
@@ -237,6 +239,54 @@ async function listTags(userId, args = {}) {
     .sort((a, b) => b.count - a.count);
 }
 
+/**
+ * list_collections — the user's collections as concise { id, name, description? }
+ * entries, so the agent can match collections the user names when saving a note.
+ *
+ * @param {string} userId
+ */
+async function listCollections(userId) {
+  const collections = await personalCollectionsService.getUserCollectionSummaries(userId);
+  return collections.map((collection) => ({
+    id: idToString(collection._id),
+    name: collection.name,
+    ...(collection.description && { description: collection.description }),
+  }));
+}
+
+function isNotFoundAssignmentError(error) {
+  return error instanceof NotFoundError || (error && error.name === 'CastError');
+}
+
+/**
+ * Add a note to each listed collection of the user, one id at a time.
+ * Never throws: missing, malformed and foreign collections are reported as
+ * `not-found` (without disclosing their data), anything else as `error`.
+ *
+ * @param {string} userId
+ * @param {string} noteId
+ * @param {string[]} ids
+ * @returns {Promise<{assigned: {id: string, name: string}[], failed: {id: string, reason: string}[]}>}
+ */
+async function assignToCollections(userId, noteId, ids) {
+  const assigned = [];
+  const failed = [];
+  for (const id of [...new Set(ids)]) {
+    try {
+      const collection = await personalCollectionsService.addItemToCollection(userId, id, noteId, 'note');
+      assigned.push({ id, name: collection.name });
+    } catch (error) {
+      if (isNotFoundAssignmentError(error)) {
+        failed.push({ id, reason: 'not-found' });
+      } else {
+        console.error(`MCP collection assignment failed for collection ${id}:`, error);
+        failed.push({ id, reason: 'error' });
+      }
+    }
+  }
+  return { assigned, failed };
+}
+
 function optionalNoteMetadata(note) {
   const metadata = {};
   if (note.reference !== undefined) metadata.reference = note.reference;
@@ -283,6 +333,9 @@ async function createNote(userId, args, scopes = []) {
   };
   const saved = await personalNotesService.createNote(userId, payload);
   const id = idToString(saved._id);
+  const collections = input.collectionIds !== undefined
+    ? await assignToCollections(userId, id, input.collectionIds)
+    : undefined;
   return {
     id,
     type: 'note',
@@ -295,6 +348,7 @@ async function createNote(userId, args, scopes = []) {
     ...optionalNoteMetadata(saved),
     ...optionalCopyableFields(saved),
     url: buildUrl(id),
+    ...(collections && { collections }),
   };
 }
 
@@ -305,9 +359,16 @@ async function updateNote(userId, args, scopes = []) {
   const input = updateNoteSchema.parse(args);
   const config = common.config();
   const buildUrl = noteUrlBuilder(config.mcp && config.mcp.frontendBaseUrl);
-  const { id, ...patch } = input;
-  const updated = await personalNotesService.updateNotePartially(userId, id, patch);
+  const { id, addToCollectionIds, ...patch } = input;
+  // An empty update would still bump updatedAt; a collection-only change reads
+  // the note instead, with the same user scope and not-found behavior.
+  const updated = Object.keys(patch).length > 0
+    ? await personalNotesService.updateNotePartially(userId, id, patch)
+    : await personalNotesService.getNoteById(userId, id);
   const plain = updated.toObject ? updated.toObject() : updated;
+  const collections = addToCollectionIds !== undefined
+    ? await assignToCollections(userId, idToString(plain._id), addToCollectionIds)
+    : undefined;
   return {
     id: idToString(plain._id),
     type: 'note',
@@ -320,6 +381,7 @@ async function updateNote(userId, args, scopes = []) {
     ...optionalNoteMetadata(plain),
     ...optionalCopyableFields(plain),
     url: buildUrl(idToString(plain._id)),
+    ...(collections && { collections }),
   };
 }
 
@@ -329,7 +391,9 @@ module.exports = {
   searchEntries,
   getEntry,
   listTags,
+  listCollections,
   // exported for unit testing
+  assignToCollections,
   buildQueryString,
   clampLimit,
   normalizePage,

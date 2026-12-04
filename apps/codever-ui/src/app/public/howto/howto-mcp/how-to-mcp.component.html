@@ -23,7 +23,7 @@
   <!-- What you get -->
   <h3><i class="fas fa-toolbox"></i> What your AI client can do</h3>
   <p>
-    Connections are <strong>read-only by default</strong>, with three tools:
+    Connections are <strong>read-only by default</strong>, with four tools:
   </p>
   <ul>
     <li>
@@ -38,11 +38,16 @@
       <strong><code>list_tags</code></strong> — list your tags with usage
       counts.
     </li>
+    <li>
+      <strong><code>list_collections</code></strong> — list your collections
+      (id, name and description) so the agent can file a note into the one you
+      name.
+    </li>
   </ul>
   <div class="alert alert-success">
     <i class="fas fa-shield-alt me-1"></i>
     <strong>Separate, scoped access.</strong> Reads require the per-user
-    <code>mcpServer</code> toggle and <code>mcp:read</code> scope. A fourth tool,
+    <code>mcpServer</code> toggle and <code>mcp:read</code> scope. The
     <code>create_note</code> and <code>update_note</code> tools are available only with the additional
     <code>mcpCreateNotes</code> toggle and optional <code>mcp:write</code> scope.
     Creation and updates are disabled by default. There are no delete or bookmark-creation tools.
@@ -64,6 +69,18 @@
     partial and idempotent, so omitted fields stay unchanged and a retry is safe.
     The note must belong to the authenticated user.
   </p>
+  <h4>Filing notes into collections</h4>
+  <p>
+    Ask the agent to save a note into one of your existing collections by name,
+    for example <em>"save this to my DevOps collection"</em>. Only then does it call
+    <code>list_collections</code>, pick the matching collections and show them in the
+    preview. It passes their ids as <code>collectionIds</code> on
+    <code>create_note</code>, or <code>addToCollectionIds</code> on
+    <code>update_note</code>. Collections cannot be created over MCP, and adding a
+    note to a collection never removes it from another one. If a collection cannot
+    be assigned, the note is still saved and the agent should tell you which
+    collection failed; you can then file it in the Codever UI.
+  </p>
   <div class="alert alert-warning">
     <i class="fas fa-exclamation-triangle me-1"></i>
     <strong>Tags replace the complete list.</strong> Before changing tags, read
@@ -72,10 +89,10 @@
   </div>
   <p>
     Ask the agent to preview the title, full Markdown draft and code, tags, visibility,
-    reference, copyable fields, and supplied project/workspace/file/location context. Confirm or revise
+    reference, copyable fields, any requested collections, and supplied project/workspace/file/location context. Confirm or revise
     the preview before saving, then follow the returned authenticated note link.
     Notes default to private; public visibility must be explicit. No notebook,
-    collection or public sharing link is created. Do not include unsolicited local context.
+    new collection or public sharing link is created. Do not include unsolicited local context.
     Prefer at most <strong>eight relevant tags</strong>; the hard ceiling is
     <strong>thirteen normalized unique tags</strong>, without automatic truncation.
   </p>
@@ -178,6 +195,9 @@
       >
     </li>
     <li><em>"What tags do I use most in Codever?"</em></li>
+    <li>
+      <em>"Save this summary as a Codever note in my Reading list collection."</em>
+    </li>
     <li>
       <em>"Open my note about &hellip; and turn it into a checklist."</em>
     </li>

@@ -8,6 +8,9 @@ const nonblank = z.string().refine((value) => value.trim().length > 0, 'Must not
 // Shape only; count, blank, line-break and length rules are applied by
 // normalizeCopyableFields so UI, REST and MCP share one set of rules.
 const copyableFields = z.array(z.object({ label: z.string(), value: z.string() }).strict());
+// Existing collections only; assignment is add-only and partial-success.
+const MAX_COLLECTION_IDS = 10;
+const collectionIds = z.array(nonblank).max(MAX_COLLECTION_IDS);
 const createNoteSchema = z.object({
   title: nonblank,
   content: z.string().max(NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_CONTENT)
@@ -22,6 +25,7 @@ const createNoteSchema = z.object({
     workspace: z.string().optional(),
   }).strict().optional(),
   copyableFields: copyableFields.optional(),
+  collectionIds: collectionIds.optional(),
   public: z.boolean().optional(),
 }).strict();
 
@@ -34,10 +38,12 @@ const updateNoteSchema = z.object({
   tags: z.array(nonblank).optional(),
   reference: z.string().optional(),
   copyableFields: copyableFields.optional(),
+  addToCollectionIds: collectionIds.optional(),
   public: z.boolean().optional(),
 }).strict().refine(
   (value) => ['title', 'content', 'tags', 'reference', 'copyableFields', 'public']
-    .some((field) => value[field] !== undefined),
+    .some((field) => value[field] !== undefined) ||
+    (Array.isArray(value.addToCollectionIds) && value.addToCollectionIds.length > 0),
   'At least one editable field is required'
 );
 
@@ -56,7 +62,7 @@ function creationErrorMessage(error) {
     return ['The note is not valid.', ...details].join(' ');
   }
   if (error instanceof z.ZodError) {
-    return `Invalid create_note input. Use only title, content (1–${NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_CONTENT} characters), tags, reference, origin, copyableFields (array of {label, value} strings) and public; text must not be blank.`;
+    return `Invalid create_note input. Use only title, content (1–${NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_CONTENT} characters), tags, reference, origin, copyableFields (array of {label, value} strings), collectionIds (at most ${MAX_COLLECTION_IDS} collection ids from list_collections) and public; text must not be blank.`;
   }
   return 'Could not create the note. Do not retry blindly: use search_entries/get_entry to check whether it was saved before trying again.';
 }
@@ -68,7 +74,7 @@ function updateErrorMessage(error) {
     return ['The note update is not valid.', ...details].join(' ');
   }
   if (error instanceof z.ZodError) {
-    return `Invalid update_note input. Use a nonblank id and at least one of title, content (1–${NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_CONTENT} characters), tags, reference, copyableFields (array of {label, value} strings) or public; text must not be blank.`;
+    return `Invalid update_note input. Use a nonblank id and at least one of title, content (1–${NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_CONTENT} characters), tags, reference, copyableFields (array of {label, value} strings), addToCollectionIds (1–${MAX_COLLECTION_IDS} collection ids from list_collections) or public; text must not be blank.`;
   }
   return 'Could not update the note. Check that the note exists and belongs to the authenticated user, then retry.';
 }
@@ -89,6 +95,7 @@ function noteUrlBuilder(frontendBaseUrl) {
 module.exports = {
   createNoteSchema,
   updateNoteSchema,
+  MAX_COLLECTION_IDS,
   McpNoteCreationError,
   creationErrorMessage,
   updateErrorMessage,

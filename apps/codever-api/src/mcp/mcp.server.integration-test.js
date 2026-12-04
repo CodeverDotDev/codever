@@ -138,10 +138,10 @@ describe('MCP server — authenticated note creation (integration)', () => {
     }
   });
 
-  it('exposes three read tools to a default read-only token', async () => {
+  it('exposes four read tools to a default read-only token', async () => {
     const response = await postJsonRpc(readToken, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
     expect(response.status).toBe(200);
-    expect(toolNames(response.body).sort()).toEqual(['get_entry', 'list_tags', 'search_entries']);
+    expect(toolNames(response.body).sort()).toEqual(['get_entry', 'list_collections', 'list_tags', 'search_entries']);
   });
 
   it('denies a token with the wrong audience (not codever-mcp)', async () => {
@@ -163,7 +163,7 @@ describe('MCP server — authenticated note creation (integration)', () => {
   it('exposes create_note to a write-enabled token and creates a Markdown note', async () => {
     const listResponse = await postJsonRpc(writeToken, { jsonrpc: '2.0', id: 1, method: 'tools/list', params: {} });
     expect(listResponse.status).toBe(200);
-    expect(toolNames(listResponse.body).sort()).toEqual(['create_note', 'get_entry', 'list_tags', 'search_entries', 'update_note']);
+    expect(toolNames(listResponse.body).sort()).toEqual(['create_note', 'get_entry', 'list_collections', 'list_tags', 'search_entries', 'update_note']);
 
     const createResponse = await postJsonRpc(writeToken, {
       jsonrpc: '2.0',
@@ -370,6 +370,107 @@ describe('MCP server — authenticated note creation (integration)', () => {
     const stored = await Note.findById(foreignNote._id).lean();
     expect(stored.copyableFields).toEqual([{ label: 'Secret', value: 'keep-me' }]);
     await Note.deleteOne({ _id: foreignNote._id });
+  });
+
+  describe('collections', () => {
+    const Collection = require('../model/collection');
+    const FOREIGN_USER = '07f9ed01-a7d5-4788-9f26-f2b3e5875630';
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const callTool = (token, id, name, args) => postJsonRpc(token, {
+      jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: args },
+    });
+    const noteIdsIn = async (collectionId) =>
+      (await Collection.findById(collectionId).lean()).items.map((item) => String(item.resourceId));
+    let devops;
+    let reading;
+    let foreign;
+
+    beforeAll(async () => {
+      [devops, reading, foreign] = await Promise.all([
+        Collection.create({ userId: MOCK_USER, name: `MCP DevOps ${suffix}`, description: 'Ops notes', items: [] }),
+        Collection.create({ userId: MOCK_USER, name: `MCP Reading ${suffix}`, items: [] }),
+        Collection.create({ userId: FOREIGN_USER, name: `MCP Secret ${suffix}`, items: [] }),
+      ]);
+    });
+
+    afterAll(async () => {
+      await Collection.deleteMany({ _id: { $in: [devops, reading, foreign].filter(Boolean).map((c) => c._id) } });
+    });
+
+    it('list_collections returns only the caller\'s collections, without items', async () => {
+      const response = await callTool(readToken, 1, 'list_collections', {});
+      expect(response.body.result.isError).not.toBe(true);
+      const collections = JSON.parse(callResultText(response.body));
+      expect(collections).toEqual(expect.arrayContaining([
+        { id: String(devops._id), name: devops.name, description: 'Ops notes' },
+        { id: String(reading._id), name: reading.name },
+      ]));
+      expect(collections.map((c) => c.id)).not.toContain(String(foreign._id));
+      expect(collections.map((c) => c.name)).not.toContain(foreign.name);
+      collections.forEach((c) => expect(c).not.toHaveProperty('items'));
+
+      const withArgument = await callTool(readToken, 2, 'list_collections', { search: 'DevOps' });
+      expect(withArgument.body.error !== undefined || withArgument.body.result.isError === true).toBe(true);
+    });
+
+    it('create_note assigns owned collections and reports a foreign one as not-found', async () => {
+      const response = await callTool(writeToken, 1, 'create_note', {
+        title: 'MCP collection assignment', content: 'content',
+        collectionIds: [String(devops._id), String(foreign._id), String(devops._id)],
+      });
+      expect(response.body.result.isError).not.toBe(true);
+      const created = JSON.parse(callResultText(response.body));
+      createdNoteIds.push(created.id);
+      expect(created.url).toContain('/my-notes/');
+      expect(created.collections).toEqual({
+        assigned: [{ id: String(devops._id), name: devops.name }],
+        failed: [{ id: String(foreign._id), reason: 'not-found' }],
+      });
+      expect(JSON.stringify(created)).not.toContain(foreign.name);
+
+      expect((await noteIdsIn(devops._id)).filter((id) => id === created.id)).toHaveLength(1);
+      const storedForeign = await Collection.findById(foreign._id).lean();
+      expect(storedForeign.items).toEqual([]);
+      expect(storedForeign.name).toBe(foreign.name);
+    });
+
+    it('update_note adds to collections without removing existing memberships or changing the note', async () => {
+      const createResponse = await callTool(writeToken, 1, 'create_note', {
+        title: 'MCP add-only target', content: 'content', tags: ['keep'], collectionIds: [String(reading._id)],
+      });
+      const created = JSON.parse(callResultText(createResponse.body));
+      createdNoteIds.push(created.id);
+
+      const response = await callTool(writeToken, 2, 'update_note', {
+        id: created.id, addToCollectionIds: [String(devops._id), String(reading._id)],
+      });
+      expect(response.body.result.isError).not.toBe(true);
+      const updated = JSON.parse(callResultText(response.body));
+      expect(updated).toMatchObject({ title: 'MCP add-only target', tags: ['keep'], updatedAt: created.updatedAt });
+      expect(updated.collections).toEqual({
+        assigned: [{ id: String(devops._id), name: devops.name }, { id: String(reading._id), name: reading.name }],
+        failed: [],
+      });
+      expect(await noteIdsIn(devops._id)).toContain(created.id);
+      expect((await noteIdsIn(reading._id)).filter((id) => id === created.id)).toHaveLength(1);
+    });
+
+    it('update_note on another user\'s note returns not-found and assigns nothing', async () => {
+      const Note = require('../model/note');
+      const foreignNote = await Note.create({
+        userId: FOREIGN_USER, type: 'note', contentType: 'markdown', title: 'Foreign', content: 'Do not touch',
+      });
+      try {
+        const response = await callTool(writeToken, 1, 'update_note', {
+          id: String(foreignNote._id), addToCollectionIds: [String(devops._id)],
+        });
+        expect(response.body.result.isError).toBe(true);
+        expect(callResultText(response.body)).toContain('exists and belongs');
+        expect(await noteIdsIn(devops._id)).not.toContain(String(foreignNote._id));
+      } finally {
+        await Note.deleteOne({ _id: foreignNote._id });
+      }
+    });
   });
 
   it('accepts thirteen tags and rejects fourteen tags via create_note', async () => {

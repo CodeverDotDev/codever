@@ -2,6 +2,7 @@ jest.mock('./mcp-tools.service', () => ({
   searchEntries: jest.fn(),
   getEntry: jest.fn(),
   listTags: jest.fn(),
+  listCollections: jest.fn(),
   createNote: jest.fn(),
   updateNote: jest.fn(),
 }));
@@ -49,14 +50,14 @@ describe('mcp.server (end-to-end via in-memory transport)', () => {
     jest.clearAllMocks();
   });
 
-  test('exposes exactly the three read-only tools', async () => {
+  test('exposes exactly the four read-only tools', async () => {
     const server = buildMcpServer(USER_ID);
     const client = await connectClient(server);
 
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name).sort();
 
-    expect(names).toEqual(['get_entry', 'list_tags', 'search_entries']);
+    expect(names).toEqual(['get_entry', 'list_collections', 'list_tags', 'search_entries']);
 
     await client.close();
   });
@@ -125,6 +126,33 @@ describe('mcp.server (end-to-end via in-memory transport)', () => {
     const payload = JSON.parse(result.content[0].text);
     expect(payload).toEqual([{ name: 'devops', count: 5 }]);
 
+    await client.close();
+  });
+
+  test('list_collections is a read-only tool with on-request guidance scoped to the user', async () => {
+    mcpTools.listCollections.mockResolvedValue([{ id: 'c1', name: 'DevOps' }]);
+    const client = await connectClient(buildMcpServer(USER_ID, ['mcp:read']));
+
+    const tool = (await client.listTools()).tools.find((t) => t.name === 'list_collections');
+    expect(tool.annotations).toMatchObject({ readOnlyHint: true });
+    expect(tool.inputSchema.additionalProperties).toBe(false);
+    for (const text of ['only to resolve collections the user names', 'do not call it unprompted', 'cannot be created']) {
+      expect(tool.description).toContain(text);
+    }
+
+    const result = await client.callTool({ name: 'list_collections', arguments: {} });
+    expect(result.isError).not.toBe(true);
+    expect(mcpTools.listCollections).toHaveBeenCalledWith(USER_ID);
+    expect(JSON.parse(result.content[0].text)).toEqual([{ id: 'c1', name: 'DevOps' }]);
+
+    await client.close();
+  });
+
+  test('list_collections rejects any argument', async () => {
+    const client = await connectClient(buildMcpServer(USER_ID));
+    const result = await client.callTool({ name: 'list_collections', arguments: { search: 'dev' } });
+    expect(result.isError).toBe(true);
+    expect(mcpTools.listCollections).not.toHaveBeenCalled();
     await client.close();
   });
 });
@@ -229,7 +257,7 @@ describe('mcp.server opt-in creation', () => {
     toggles.isMcpServerEnabled.mockReturnValue(server);
     toggles.isMcpCreateNotesEnabled.mockReturnValue(creation);
     client = await connectClient(buildMcpServer(USER_ID, grantedScopes));
-    expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(['get_entry', 'list_tags', 'search_entries']);
+    expect((await client.listTools()).tools.map((t) => t.name).sort()).toEqual(['get_entry', 'list_collections', 'list_tags', 'search_entries']);
     const result = await client.callTool({ name: 'create_note', arguments: { title: 'T', content: 'C' } });
     expect(result.isError).toBe(true);
     expect(mcpTools.createNote).not.toHaveBeenCalled();
@@ -238,16 +266,20 @@ describe('mcp.server opt-in creation', () => {
   test('exposes strict non-idempotent creation guidance only to an enabled writer', async () => {
     client = await connectClient(buildMcpServer(USER_ID, scopes));
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(5);
+    expect(tools).toHaveLength(6);
     const tool = tools.find((t) => t.name === 'create_note');
     expect(tool.inputSchema.additionalProperties).toBe(false);
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, destructiveHint: false, idempotentHint: false });
     for (const text of ['preview', 'full draft content', 'tags', 'visibility', 'reference', 'origin',
       'confirmation', 'revisions', 'at most 8', 'ceiling is 13', 'returned authenticated note link',
       'not server-enforced', 'do not retry blindly', 'copyable fields', 'copyableFields',
-      'Do not put credentials or other secrets']) {
+      'Do not put credentials or other secrets', 'only when the user asks to file the note into a collection',
+      'call list_collections', 'collections cannot be created', 'chosen collections in the preview',
+      'collectionIds', 'collections.failed', 'any requested collections']) {
       expect(tool.description).toContain(text);
     }
+    expect(tool.description).not.toMatch(/collections[^.]*unsupported/);
+    expect(tool.inputSchema.properties.collectionIds).toMatchObject({ type: 'array', maxItems: 10 });
     const args = { title: 'Title', content: '```js\nconst x = 1;\n```' };
     const result = await client.callTool({ name: 'create_note', arguments: args });
     expect(result.isError).not.toBe(true);
@@ -257,7 +289,7 @@ describe('mcp.server opt-in creation', () => {
 
   test('cached tool execution rechecks creation toggle while reads continue', async () => {
     client = await connectClient(buildMcpServer(USER_ID, scopes));
-    expect((await client.listTools()).tools).toHaveLength(5);
+    expect((await client.listTools()).tools).toHaveLength(6);
     toggles.isMcpCreateNotesEnabled.mockReturnValue(false);
     const result = await client.callTool({ name: 'create_note', arguments: { title: 'T', content: 'C' } });
     expect(result.isError).toBe(true);
@@ -314,7 +346,9 @@ describe('mcp.server opt-in creation', () => {
     expect(tool.annotations).toMatchObject({ readOnlyHint: false, idempotentHint: true });
     expect(tool.description).toContain('replace the entire list');
     for (const text of ['copyableFields also replace the complete list', 'get_entry first', '[] removes all',
-      'Preview changed copyable fields', 'Do not put credentials or other secrets']) {
+      'Preview changed copyable fields', 'Do not put credentials or other secrets',
+      'only when the user asks to file the note into a collection', 'call list_collections',
+      'addToCollectionIds', 'add-only', 'never removed from one', 'chosen collections in the preview']) {
       expect(tool.description).toContain(text);
     }
 
@@ -324,11 +358,36 @@ describe('mcp.server opt-in creation', () => {
     expect(mcpTools.updateNote).toHaveBeenCalledWith(USER_ID, args, scopes);
   });
 
-  test('rejects malformed update input before the service', async () => {
+  test.each([
+    { id: 'n1' }, { id: 'n1', addToCollectionIds: [] },
+    { id: 'n1', addToCollectionIds: Array.from({ length: 11 }, (_, i) => `c${i}`) },
+    { id: 'n1', addToCollectionIds: [' '] }, { id: 'n1', collectionIds: ['c1'] },
+  ])('rejects malformed update input %# before the service', async (args) => {
     client = await connectClient(buildMcpServer(USER_ID, scopes));
-    const result = await client.callTool({ name: 'update_note', arguments: { id: 'n1' } });
+    const result = await client.callTool({ name: 'update_note', arguments: args });
     expect(result.isError).toBe(true);
     expect(mcpTools.updateNote).not.toHaveBeenCalled();
+  });
+
+  test('forwards create and update collection ids to the service', async () => {
+    mcpTools.updateNote.mockResolvedValue({ id: 'n1' });
+    client = await connectClient(buildMcpServer(USER_ID, scopes));
+    const createArgs = { title: 'T', content: 'C', collectionIds: ['c1', 'c2'] };
+    expect((await client.callTool({ name: 'create_note', arguments: createArgs })).isError).not.toBe(true);
+    expect(mcpTools.createNote).toHaveBeenCalledWith(USER_ID, createArgs, scopes);
+    const updateArgs = { id: 'n1', addToCollectionIds: ['c1'] };
+    expect((await client.callTool({ name: 'update_note', arguments: updateArgs })).isError).not.toBe(true);
+    expect(mcpTools.updateNote).toHaveBeenCalledWith(USER_ID, updateArgs, scopes);
+  });
+
+  test.each([
+    { collectionIds: 'c1' }, { collectionIds: [1] }, { collectionIds: [''] },
+    { collectionIds: Array.from({ length: 11 }, (_, i) => `c${i}`) },
+  ])('rejects malformed collectionIds %# and creates no note', async (extra) => {
+    client = await connectClient(buildMcpServer(USER_ID, scopes));
+    const result = await client.callTool({ name: 'create_note', arguments: { title: 'T', content: 'C', ...extra } });
+    expect(result.isError).toBe(true);
+    expect(mcpTools.createNote).not.toHaveBeenCalled();
   });
 });
 

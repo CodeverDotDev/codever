@@ -94,3 +94,42 @@ describe('copyable-field error messages', () => {
     expect(toMessage(error)).toContain('copyableFields');
   });
 });
+
+describe('collection ids in the MCP note schemas', () => {
+  const eleven = Array.from({ length: 11 }, (_, i) => `c${i}`);
+  const ten = eleven.slice(0, 10);
+
+  test('create accepts up to ten collection ids, including an empty list', () => {
+    expect(createNoteSchema.parse({ title: 'T', content: 'C', collectionIds: ten }).collectionIds).toEqual(ten);
+    expect(createNoteSchema.parse({ title: 'T', content: 'C', collectionIds: [] }).collectionIds).toEqual([]);
+  });
+
+  test.each(['c1', [1], [''], [' '], null, eleven])('create rejects malformed collectionIds %#', (collectionIds) => {
+    expect(() => createNoteSchema.parse({ title: 'T', content: 'C', collectionIds })).toThrow();
+  });
+
+  test('update accepts a nonempty addToCollectionIds as the only editable field', () => {
+    expect(updateNoteSchema.parse({ id: 'n1', addToCollectionIds: ['c1'] })).toEqual({ id: 'n1', addToCollectionIds: ['c1'] });
+  });
+
+  test('update accepts an empty addToCollectionIds alongside another editable field', () => {
+    expect(updateNoteSchema.parse({ id: 'n1', title: 'T', addToCollectionIds: [] }).title).toBe('T');
+  });
+
+  test.each([[], eleven, 'c1', [''], [2]])('update rejects addToCollectionIds %# without a valid edit', (addToCollectionIds) => {
+    expect(() => updateNoteSchema.parse({ id: 'n1', addToCollectionIds })).toThrow();
+  });
+
+  test('update does not accept the create-only field name', () => {
+    expect(() => updateNoteSchema.parse({ id: 'n1', collectionIds: ['c1'] })).toThrow();
+  });
+
+  test.each([
+    ['create', () => createNoteSchema.parse({ title: 'T', content: 'C', collectionIds: 'x' }), creationErrorMessage, 'collectionIds'],
+    ['update', () => updateNoteSchema.parse({ id: 'n1', addToCollectionIds: [] }), updateErrorMessage, 'addToCollectionIds'],
+  ])('%s schema errors mention the collection field', (_, parse, toMessage, field) => {
+    let error;
+    try { parse(); } catch (e) { error = e; }
+    expect(toMessage(error)).toContain(field);
+  });
+});

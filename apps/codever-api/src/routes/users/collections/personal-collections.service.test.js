@@ -109,6 +109,25 @@ describe('PersonalCollectionsService', () => {
     });
   });
 
+  describe('getUserCollectionSummaries', () => {
+    it('should scope by userId, project only id/name/description and sort by name', async () => {
+      const summaries = [{ _id: 'col-1', name: 'DevOps', description: 'Ops' }];
+      const mockLean = jest.fn().mockResolvedValue(summaries);
+      const mockSort = jest.fn().mockReturnValue({ lean: mockLean });
+      const mockSelect = jest.fn().mockReturnValue({ sort: mockSort });
+      Collection.find = jest.fn().mockReturnValue({ select: mockSelect });
+
+      const result = await PersonalCollectionsService.getUserCollectionSummaries(userId);
+
+      expect(Collection.find).toHaveBeenCalledWith({ userId });
+      expect(mockSelect).toHaveBeenCalledWith('_id name description');
+      expect(mockSelect.mock.calls[0][0]).not.toContain('items');
+      expect(mockSort).toHaveBeenCalledWith({ name: 1 });
+      expect(mockLean).toHaveBeenCalled();
+      expect(result).toEqual(summaries);
+    });
+  });
+
   describe('getCollectionById', () => {
     it('should throw NotFoundError when collection does not exist', async () => {
       Collection.findOne = jest.fn().mockResolvedValue(null);

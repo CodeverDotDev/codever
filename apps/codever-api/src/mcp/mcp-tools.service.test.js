@@ -14,6 +14,10 @@ jest.mock('../routes/users/notes/personal-notes.service', () => ({
   getNoteById: jest.fn(),
   getUserNoteTags: jest.fn(),
 }));
+jest.mock('../routes/users/collections/personal-collections.service', () => ({
+  getUserCollectionSummaries: jest.fn(),
+  addItemToCollection: jest.fn(),
+}));
 jest.mock('../common/config', () => ({ config: jest.fn() }));
 jest.mock('../common/feature-toggle.service', () => ({
   isMcpServerEnabled: jest.fn(), isMcpCreateNotesEnabled: jest.fn(),
@@ -28,6 +32,7 @@ const bookmarksSearchService = require('../common/searching/bookmarks-search.ser
 const notesSearchService = require('../routes/users/notes/notes-search.service');
 const personalBookmarksService = require('../routes/users/bookmarks/personal-bookmarks.service');
 const personalNotesService = require('../routes/users/notes/personal-notes.service');
+const personalCollectionsService = require('../routes/users/collections/personal-collections.service');
 
 const mcpTools = require('./mcp-tools.service');
 
@@ -109,7 +114,7 @@ describe('MCP Markdown creation service', () => {
   });
 
   test.each([
-    { userId: 'other' }, { contentType: 'notebook' }, { notebookContent: '{}' }, { collectionIds: [] },
+    { userId: 'other' }, { contentType: 'notebook' }, { notebookContent: '{}' }, { collectionIds: 'c1' }, { collectionIds: [''] },
     { _id: 'id' }, { shareableId: 'shared' }, { tags: [''] }, { tags: [' '] }, { tags: [2] },
     { tags: null }, { tags: 'tag' }, { origin: { secret: 'hidden' } }, { public: 'true' },
     { title: ' ' }, { content: ' ' }, { content: 'x'.repeat(NoteValidationRules.MAX_NUMBER_OF_CHARS_FOR_CONTENT + 1) },
@@ -145,6 +150,52 @@ describe('MCP Markdown creation service', () => {
     const result = await mcpTools.createNote(USER_ID, { ...draft }, scopes);
     expect(personalNotesService.createNote.mock.calls[0][1]).not.toHaveProperty('copyableFields');
     expect(result).not.toHaveProperty('copyableFields');
+  });
+
+  describe('collection assignment', () => {
+    beforeEach(() => {
+      personalCollectionsService.addItemToCollection.mockImplementation(async (userId, collectionId) => {
+        if (collectionId === 'devops') return { _id: 'devops', name: 'DevOps', items: [{ resourceId: 'secret' }] };
+        throw new NotFoundError(`Collection NOT_FOUND with id: ${collectionId}`);
+      });
+    });
+
+    test('adds the saved note to each listed collection and reports them', async () => {
+      const result = await mcpTools.createNote(USER_ID, { ...draft, collectionIds: ['devops'] }, scopes);
+      expect(personalCollectionsService.addItemToCollection).toHaveBeenCalledWith(USER_ID, 'devops', 'saved-id', 'note');
+      expect(personalNotesService.createNote.mock.invocationCallOrder[0])
+        .toBeLessThan(personalCollectionsService.addItemToCollection.mock.invocationCallOrder[0]);
+      expect(personalNotesService.createNote.mock.calls[0][1]).not.toHaveProperty('collectionIds');
+      expect(result.collections).toEqual({ assigned: [{ id: 'devops', name: 'DevOps' }], failed: [] });
+    });
+
+    test('keeps the saved note and its link when every assignment fails', async () => {
+      personalCollectionsService.addItemToCollection.mockRejectedValue(new Error('mongo down secret'));
+      jest.spyOn(console, 'error').mockImplementation(() => {});
+      const result = await mcpTools.createNote(USER_ID, { ...draft, collectionIds: ['a', 'b'] }, scopes);
+      expect(result).toMatchObject({ id: 'saved-id', url: 'http://localhost:4200/my-notes/saved-id/details' });
+      expect(result.collections).toEqual({ assigned: [], failed: [{ id: 'a', reason: 'error' }, { id: 'b', reason: 'error' }] });
+      expect(JSON.stringify(result)).not.toContain('secret');
+      console.error.mockRestore();
+    });
+
+    test('reports empty lists for an empty collectionIds array', async () => {
+      const result = await mcpTools.createNote(USER_ID, { ...draft, collectionIds: [] }, scopes);
+      expect(personalCollectionsService.addItemToCollection).not.toHaveBeenCalled();
+      expect(result.collections).toEqual({ assigned: [], failed: [] });
+    });
+
+    test('has no collection report or assignment when collectionIds is omitted', async () => {
+      const result = await mcpTools.createNote(USER_ID, { ...draft }, scopes);
+      expect(personalCollectionsService.addItemToCollection).not.toHaveBeenCalled();
+      expect(result).not.toHaveProperty('collections');
+    });
+
+    test('assigns nothing when the note save fails', async () => {
+      personalNotesService.createNote.mockRejectedValue(new Error('save failed'));
+      await expect(mcpTools.createNote(USER_ID, { ...draft, collectionIds: ['devops'] }, scopes)).rejects.toThrow('save failed');
+      expect(personalCollectionsService.addItemToCollection).not.toHaveBeenCalled();
+    });
   });
 
   test('missing mcp config fails before saving', async () => {
@@ -383,6 +434,66 @@ describe('mcp-tools.service', () => {
     });
   });
 
+  describe('listCollections', () => {
+    test('returns an empty list when the user has no collections', async () => {
+      personalCollectionsService.getUserCollectionSummaries.mockResolvedValue([]);
+      expect(await mcpTools.listCollections(USER_ID)).toEqual([]);
+      expect(personalCollectionsService.getUserCollectionSummaries).toHaveBeenCalledWith(USER_ID);
+    });
+
+    test('maps to id, name and description only, omitting a missing description', async () => {
+      personalCollectionsService.getUserCollectionSummaries.mockResolvedValue([
+        { _id: { toString: () => 'c1' }, name: 'DevOps', description: 'Ops notes', userId: USER_ID, items: [{}], color: '#fff' },
+        { _id: 'c2', name: 'Reading list', updatedAt: new Date() },
+      ]);
+      expect(await mcpTools.listCollections(USER_ID)).toEqual([
+        { id: 'c1', name: 'DevOps', description: 'Ops notes' },
+        { id: 'c2', name: 'Reading list' },
+      ]);
+    });
+  });
+
+  describe('assignToCollections', () => {
+    const castError = Object.assign(new Error('Cast to ObjectId failed'), { name: 'CastError' });
+
+    beforeEach(() => {
+      personalCollectionsService.addItemToCollection.mockImplementation(async (userId, collectionId) => {
+        if (collectionId === 'devops') return { name: 'DevOps' };
+        if (collectionId === 'reading') return { name: 'Reading list' };
+        if (collectionId === 'bad-id') throw castError;
+        if (collectionId === 'boom') throw new Error('connection reset with secret stack');
+        throw new NotFoundError(`Collection NOT_FOUND with id: ${collectionId}`);
+      });
+    });
+
+    test('assigns sequentially in order, deduplicating ids', async () => {
+      const result = await mcpTools.assignToCollections(USER_ID, 'n1', ['devops', 'reading', 'devops']);
+      expect(personalCollectionsService.addItemToCollection.mock.calls).toEqual([
+        [USER_ID, 'devops', 'n1', 'note'], [USER_ID, 'reading', 'n1', 'note'],
+      ]);
+      expect(result).toEqual({
+        assigned: [{ id: 'devops', name: 'DevOps' }, { id: 'reading', name: 'Reading list' }], failed: [],
+      });
+    });
+
+    test('reports unknown, foreign and malformed ids as not-found and keeps going', async () => {
+      const result = await mcpTools.assignToCollections(USER_ID, 'n1', ['unknown', 'bad-id', 'devops']);
+      expect(result).toEqual({
+        assigned: [{ id: 'devops', name: 'DevOps' }],
+        failed: [{ id: 'unknown', reason: 'not-found' }, { id: 'bad-id', reason: 'not-found' }],
+      });
+    });
+
+    test('reports unexpected errors as a sanitized error and logs them server-side', async () => {
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      const result = await mcpTools.assignToCollections(USER_ID, 'n1', ['boom', 'devops']);
+      expect(result).toEqual({ assigned: [{ id: 'devops', name: 'DevOps' }], failed: [{ id: 'boom', reason: 'error' }] });
+      expect(JSON.stringify(result)).not.toMatch(/secret|stack/);
+      expect(log).toHaveBeenCalled();
+      log.mockRestore();
+    });
+  });
+
   describe('updateNote', () => {
     const scopes = ['mcp:read', 'mcp:write'];
     const updated = {
@@ -443,6 +554,52 @@ describe('mcp-tools.service', () => {
 
       expect(personalNotesService.updateNotePartially).toHaveBeenCalledWith(USER_ID, 'n1', { copyableFields: [] });
       expect(result).not.toHaveProperty('copyableFields');
+    });
+
+    describe('addToCollectionIds', () => {
+      beforeEach(() => {
+        personalNotesService.getNoteById.mockResolvedValue(updated);
+        personalCollectionsService.addItemToCollection.mockImplementation(async (userId, collectionId) => {
+          if (collectionId === 'devops') return { name: 'DevOps' };
+          throw new NotFoundError('not found');
+        });
+      });
+
+      test('collection-only update reads the note instead of writing it, leaving updatedAt unchanged', async () => {
+        const result = await mcpTools.updateNote(USER_ID, { id: 'n1', addToCollectionIds: ['devops'] }, scopes);
+        expect(personalNotesService.updateNotePartially).not.toHaveBeenCalled();
+        expect(personalNotesService.getNoteById).toHaveBeenCalledWith(USER_ID, 'n1');
+        expect(personalCollectionsService.addItemToCollection).toHaveBeenCalledWith(USER_ID, 'devops', 'n1', 'note');
+        expect(result.updatedAt).toBe(updated.updatedAt);
+        expect(result.collections).toEqual({ assigned: [{ id: 'devops', name: 'DevOps' }], failed: [] });
+      });
+
+      test('combined field and collection update strips the ids from the patch', async () => {
+        const result = await mcpTools.updateNote(USER_ID, {
+          id: 'n1', title: 'Updated', addToCollectionIds: ['devops', 'missing'],
+        }, scopes);
+        expect(personalNotesService.updateNotePartially).toHaveBeenCalledWith(USER_ID, 'n1', { title: 'Updated' });
+        expect(personalNotesService.getNoteById).not.toHaveBeenCalled();
+        expect(result.collections).toEqual({
+          assigned: [{ id: 'devops', name: 'DevOps' }], failed: [{ id: 'missing', reason: 'not-found' }],
+        });
+      });
+
+      test.each([
+        ['collection-only', () => personalNotesService.getNoteById, {}],
+        ['combined', () => personalNotesService.updateNotePartially, { title: 'Nope' }],
+      ])('%s update of a missing or foreign note returns not-found and assigns nothing', async (_, getService, extra) => {
+        getService().mockRejectedValue(new NotFoundError('not found'));
+        await expect(mcpTools.updateNote(USER_ID, { id: 'foreign', addToCollectionIds: ['devops'], ...extra }, scopes))
+          .rejects.toBeInstanceOf(NotFoundError);
+        expect(personalCollectionsService.addItemToCollection).not.toHaveBeenCalled();
+      });
+
+      test('has no collection report when addToCollectionIds is omitted', async () => {
+        const result = await mcpTools.updateNote(USER_ID, { id: 'n1', title: 'Updated' }, scopes);
+        expect(result).not.toHaveProperty('collections');
+        expect(personalCollectionsService.addItemToCollection).not.toHaveBeenCalled();
+      });
     });
 
     test('propagates not-found without exposing note data', async () => {
