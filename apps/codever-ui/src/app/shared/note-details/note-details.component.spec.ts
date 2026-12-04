@@ -8,7 +8,7 @@ import {
   Router,
 } from '@angular/router';
 import { TestBed } from '@angular/core/testing';
-import { BehaviorSubject, of, throwError } from 'rxjs';
+import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { DeleteNotificationService } from '../../core/notifications/delete-notification.service';
@@ -557,6 +557,74 @@ describe('NoteDetailsComponent favorites', () => {
       fixture.detectChanges();
 
       expect(fixture.nativeElement.textContent).not.toContain('Note content');
+    });
+  });
+
+  describe('table of contents', () => {
+    let paramMap$: BehaviorSubject<ParamMap>;
+    let arrivals: Record<string, Subject<Note>>;
+    const withHeadings = (id: string, headings: string[]): Note => ({
+      ...note,
+      _id: id,
+      content: headings.map((h) => `## ${h}\n\ntext`).join('\n\n'),
+    });
+    const tocLinks = (fixture: { nativeElement: HTMLElement }) =>
+      Array.from(
+        fixture.nativeElement.querySelectorAll<HTMLAnchorElement>('.toc-link')
+      ).map((link) => link.textContent.trim());
+    const settle = async (fixture: {
+      detectChanges(): void;
+      whenStable(): Promise<unknown>;
+    }) => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+
+    beforeEach(() => {
+      paramMap$ = new BehaviorSubject(convertToParamMap({ id: 'note-1' }));
+      arrivals = { 'note-1': new Subject<Note>(), 'note-2': new Subject<Note>() };
+      Object.assign(personalNotesService, {
+        getPersonalNoteById: vi.fn((_userId: string, id: string) => arrivals[id]),
+      });
+      Object.assign(userDataStore, {
+        getUserData$: vi.fn().mockReturnValue(of(userData)),
+        updateUserDataHistory$: vi.fn().mockReturnValue(of(userData)),
+      });
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { paramMap: paramMap$ },
+      });
+      TestBed.overrideProvider(PersonalBookmarksService, { useValue: {} });
+    });
+
+    it('shows the headings of a note that arrives after a slow load', async () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      await settle(fixture);
+      expect(tocLinks(fixture)).toEqual([]);
+
+      // Longer than the fixed delay the headings used to be read after.
+      await new Promise((resolve) => setTimeout(resolve, 200));
+      arrivals['note-1'].next(withHeadings('note-1', ['Goal', 'Tiers']));
+      await settle(fixture);
+
+      expect(tocLinks(fixture)).toEqual(['Goal', 'Tiers']);
+      expect(fixture.nativeElement.querySelector('#goal')).not.toBeNull();
+    });
+
+    it('replaces the headings when switching to another note', async () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      await settle(fixture);
+      arrivals['note-1'].next(withHeadings('note-1', ['Goal']));
+      await settle(fixture);
+      expect(tocLinks(fixture)).toEqual(['Goal']);
+
+      paramMap$.next(convertToParamMap({ id: 'note-2' }));
+      await settle(fixture);
+      expect(tocLinks(fixture)).toEqual([]);
+
+      arrivals['note-2'].next(withHeadings('note-2', ['Billing', 'Rollout']));
+      await settle(fixture);
+      expect(tocLinks(fixture)).toEqual(['Billing', 'Rollout']);
     });
   });
 

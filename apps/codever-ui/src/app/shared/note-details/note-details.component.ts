@@ -1,11 +1,12 @@
 import {
-  AfterViewInit,
+  afterNextRender,
   ChangeDetectorRef,
   Component,
   EventEmitter,
   ElementRef,
   HostListener,
   inject,
+  Injector,
   Input,
   OnDestroy,
   OnInit,
@@ -76,9 +77,7 @@ type NoteDetailsResource =
     UndoLastSaveComponent,
   ],
 })
-export class NoteDetailsComponent
-  implements OnInit, AfterViewInit, OnDestroy
-{
+export class NoteDetailsComponent implements OnInit, OnDestroy {
   @Input()
   note$: Observable<NoteDetailsResource>;
 
@@ -125,6 +124,7 @@ export class NoteDetailsComponent
   scrollStrategy: ScrollStrategy;
 
   private readonly changeDetectorRef = inject(ChangeDetectorRef);
+  private readonly injector = inject(Injector);
   private readonly editShortcutService = inject(EditShortcutService);
   private readonly errorService = inject(ErrorService);
 
@@ -170,8 +170,11 @@ export class NoteDetailsComponent
           distinctUntilChanged()
         )
         .subscribe((noteId) => this.loadNote(noteId, isLoggedIn));
-    } else if (this.isDetailsPage()) {
-      this.note$ = this.note$.pipe(tap((note) => (this.currentNote = note)));
+    } else {
+      if (this.isDetailsPage()) {
+        this.note$ = this.note$.pipe(tap((note) => (this.currentNote = note)));
+      }
+      this.note$ = this.withTableOfContents(this.note$);
     }
 
     if (this.isDetailsPage()) {
@@ -224,13 +227,13 @@ export class NoteDetailsComponent
     if (this.isDetailsPage()) {
       this.note$ = this.note$.pipe(tap((note) => (this.currentNote = note)));
     }
+    this.note$ = this.withTableOfContents(this.note$);
 
     if (isNoteChange) {
       this.tocHeadings = [];
       this.markdownCopied = false;
       this.changeDetectorRef.markForCheck();
       window.scrollTo(0, 0);
-      setTimeout(() => this.extractHeadings(), 150);
     }
   }
 
@@ -292,15 +295,33 @@ export class NoteDetailsComponent
   onLastSaveUndone(note: Note): void {
     this.undoLastSave = null;
     this.currentNote = note;
-    this.note$ = of(note);
+    this.note$ = this.withTableOfContents(of(note));
     this.changeDetectorRef.markForCheck();
-    setTimeout(() => this.extractHeadings(), 150);
   }
 
-  ngAfterViewInit(): void {
-    // Headings are rendered via [innerHtml] after the async note$ emits.
-    // Defer extraction to let Angular's rendering settle.
-    setTimeout(() => this.extractHeadings(), 150);
+  /**
+   * Rebuild the "On this page" headings after every note the stream emits
+   * has been rendered. The note arrives asynchronously (slowly on a cold
+   * page load), so a fixed delay after view init can run before the content
+   * exists and leave the table of contents empty.
+   */
+  private withTableOfContents(
+    note$: Observable<NoteDetailsResource>
+  ): Observable<NoteDetailsResource> {
+    if (this.partOfList) {
+      return note$;
+    }
+    return note$.pipe(
+      tap(() =>
+        afterNextRender(
+          () => {
+            this.extractHeadings();
+            this.changeDetectorRef.markForCheck();
+          },
+          { injector: this.injector }
+        )
+      )
+    );
   }
 
   /** Scan the rendered markdown content for h1–h4, assign IDs, and build the TOC. */
