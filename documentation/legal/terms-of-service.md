@@ -69,8 +69,9 @@ fields, profile information and anything else you add to Codever.
   us show it to other users, include it in public feeds and search, show
   link previews of it, and publish it in the public Codever bookmarks
   dataset on GitHub (https://github.com/CodeverDotDev/bookmarks)
-  [[under licence X]]. This licence ends when you delete the content,
-  except for copies already published in that dataset.
+  under the CC0 1.0 public domain dedication. This licence ends when you
+  delete the content, except for copies already published in that
+  dataset.
 - You confirm that you have the right to add your content and that it does
   not break the law or anyone else's rights.
 
@@ -129,7 +130,7 @@ Subject to that:
   including **loss or corruption of data or content**, loss of profit or
   business, or any indirect or consequential loss.
 - Where we are nevertheless liable, our total liability to you is limited
-  to [[CHF 50]].
+  to CHF 50.
 - We exclude all warranties and conditions that are not expressly set out
   in these terms, to the extent the law allows.
 

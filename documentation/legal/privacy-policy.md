@@ -149,11 +149,11 @@ options).]]
 | --- | --- |
 | Account, profile, content, activity | Until you delete it or your account is deleted |
 | Removed public content (moderation) | 90 days after removal |
-| Access logs | [[30 days]] |
-| Keycloak login events | [[30 days]] |
-| Terms acceptance records | Life of the account plus [[3 years]] |
-| Feedback | [[2 years]] |
-| Emails with us | [[2 years]] after the matter is closed |
+| Access logs | 30 days |
+| Keycloak login events | 30 days |
+| Terms acceptance records | Life of the account plus 3 years |
+| Feedback | 2 years |
+| Emails with us | 2 years after the matter is closed |
 | Backups | [[X days]], then overwritten |
 
 Content already published in the public GitHub dataset, or copied by others
