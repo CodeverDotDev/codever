@@ -13,13 +13,12 @@ The controller of the personal data processed through Codever
 (https://www.codever.dev), its API, its MCP server and its browser
 extensions is:
 
-[[NAME]]\
-c/o [[ADDRESS SERVICE]]\
-[[STREET]]\
-[[POSTCODE]] Bern\
+Adrian Matei\
+Schaufelweg 72\
+3098 Schliern bei Köniz\
 Switzerland
 
-Email: [[CONTACT EMAIL]] (the fastest way to reach us).
+Email: contact@codever.dev (the fastest way to reach us).
 
 We process personal data in line with the Swiss Federal Act on Data
 Protection (FADP) and, for users in the European Union or European
@@ -32,12 +31,12 @@ the EU under Art. 27 GDPR. EU/EEA users and data protection authorities can
 contact our representative, instead of or in addition to us, about any
 question concerning the processing of personal data by Codever:
 
-[[REPRESENTATIVE NAME]]\
-[[STREET]]\
-[[POSTCODE]] [[CITY]]\
+Maria Matei\
+Ion Barbu nr. 9\
+115100 Câmpulung, Argeș County\
 Romania
 
-Email: [[eu-representative@codever.dev]]
+Email: eu-representative@codever.dev
 
 ## 2. What we collect
 
@@ -99,6 +98,7 @@ for 90 days so the removal can be reversed.
 | Prove that you accepted the Terms | Terms acceptance | Legitimate interests (Art. 6(1)(f)) |
 | Improve Codever from feedback | Feedback | Legitimate interests (Art. 6(1)(f)) |
 | Occasional emails about important changes to Codever | Email address | Legitimate interests (Art. 6(1)(f)); you can opt out at any time |
+| Answer your emails and requests | Name, email address, message | Legitimate interests (Art. 6(1)(f)); legal obligation for data protection requests (Art. 6(1)(c)) |
 | Meet legal obligations and answer lawful requests | Any, as required | Legal obligation (Art. 6(1)(c)) |
 
 We do not sell your data, show ads, or use your data for profiling.
@@ -113,6 +113,8 @@ We do not sell your data, show ads, or use your data for profiling.
   your picture is loaded from Gravatar using a hash of your email address.
   When your profile picture is shown, the viewer's browser requests it from
   Gravatar, which receives the viewer's IP address and that hash.
+- **Email:** messages you send to us or to our EU representative, and
+  our replies, are handled by Proton AG in Switzerland.
 - **Other users and the public:** content and profile information you make
   public, and entries you share through a share link.
 - **GitHub:** public bookmarks are regularly published in the public
@@ -151,6 +153,7 @@ options).]]
 | Keycloak login events | [[30 days]] |
 | Terms acceptance records | Life of the account plus [[3 years]] |
 | Feedback | [[2 years]] |
+| Emails with us | [[2 years]] after the matter is closed |
 | Backups | [[X days]], then overwritten |
 
 Content already published in the public GitHub dataset, or copied by others
@@ -162,8 +165,8 @@ Under the FADP and the GDPR you can ask us to give you a copy of your
 data, correct it, delete it, restrict or object to its use, or give it to
 you in a portable format. You can export your bookmarks and notes
 yourself in Codever. To exercise any right, including deleting your
-account, email [[CONTACT EMAIL]] from your account's email address. We will
-reply within 30 days.
+account, email contact@codever.dev from your account's email
+address. We will reply within 30 days.
 
 You can also complain to a data protection authority. In Switzerland
 this is the Federal Data Protection and Information Commissioner (FDPIC,
@@ -204,4 +207,4 @@ email.
 
 ## 12. Contact
 
-Questions about this policy or your data: [[CONTACT EMAIL]].
+Questions about this policy or your data: contact@codever.dev.

@@ -8,9 +8,10 @@
 
 ## 1. Who we are and what these terms cover
 
-Codever (https://www.codever.dev) is operated by [[NAME]], Bern,
-Switzerland ("we", "us"). You can reach us at [[CONTACT EMAIL]]; our postal
-address is in the [Privacy Policy](/privacy-policy).
+Codever (https://www.codever.dev) is operated by Adrian Matei,
+Schliern bei Köniz, Switzerland ("we", "us"). You can reach us at
+contact@codever.dev; our postal address is in the
+[Privacy Policy](/privacy-policy).
 
 These terms govern your use of the Codever website, the Codever web
 application, the Codever API, the Codever MCP server and the browser
@@ -27,8 +28,8 @@ of the contract you accept.
 - Give accurate information when you register and keep your login details
   secret. You are responsible for what happens under your account,
   including actions taken by apps you connect to it (see section 7).
-- Tell us at [[CONTACT EMAIL]] if you think someone else has access to your
-  account.
+- Tell us at contact@codever.dev if you think someone else has
+  access to your account.
 
 ## 3. Codever is free and provided "as is"
 
@@ -151,4 +152,4 @@ may also bring proceedings in the courts there.
 
 ## 12. Contact
 
-Questions about these terms: [[CONTACT EMAIL]].
+Questions about these terms: contact@codever.dev.
