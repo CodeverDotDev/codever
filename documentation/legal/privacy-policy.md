@@ -24,7 +24,20 @@ Email: [[CONTACT EMAIL]] (the fastest way to reach us).
 We process personal data in line with the Swiss Federal Act on Data
 Protection (FADP) and, for users in the European Union or European
 Economic Area (EU/EEA), the EU General Data Protection Regulation (GDPR).
-[[EU representative under Art. 27 GDPR, if required: name and address.]]
+
+### Our representative in the EU
+
+Because we are based outside the EU, we have appointed a representative in
+the EU under Art. 27 GDPR. EU/EEA users and data protection authorities can
+contact our representative, instead of or in addition to us, about any
+question concerning the processing of personal data by Codever:
+
+[[REPRESENTATIVE NAME]]\
+[[STREET]]\
+[[POSTCODE]] [[CITY]]\
+Romania
+
+Email: [[eu-representative@codever.dev]]
 
 ## 2. What we collect
 
