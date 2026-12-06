@@ -72,6 +72,9 @@ docker-compose up
 
 > Use `-d` to run it in the background
 
+It also starts [Mailpit](https://mailpit.axllent.org/), which catches the emails Keycloak sends (email verification,
+password reset). Read them at [http://localhost:8025](http://localhost:8025); no mail leaves your machine.
+
 #### Install and run (frontend & backend)
 
 > ⚠️ **One-time setup:** the API requires an `env.json` config file (git-ignored) — create it from

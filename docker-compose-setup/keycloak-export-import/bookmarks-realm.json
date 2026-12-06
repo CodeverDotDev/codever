@@ -1444,15 +1444,14 @@
     "strictTransportSecurity" : "max-age=31536000; includeSubDomains"
   },
   "smtpServer" : {
-    "password" : "TF9JX%me",
-    "starttls" : "true",
-    "auth" : "true",
-    "port" : "587",
-    "host" : "smtp.zoho.com",
-    "from" : "codever@codepedia.org",
+    "starttls" : "false",
+    "auth" : "false",
+    "port" : "1025",
+    "host" : "mailpit",
+    "from" : "noreply@codever.dev",
     "fromDisplayName" : "Codever",
-    "ssl" : "false",
-    "user" : "codever@codepedia.org"
+    "replyTo" : "contact@codever.dev",
+    "ssl" : "false"
   },
   "loginTheme" : "codever",
   "accountTheme" : "codever",

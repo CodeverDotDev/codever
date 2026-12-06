@@ -46,9 +46,19 @@ services:
     depends_on:
       postgres:
         condition: service_healthy
+      mailpit:
+        condition: service_started
     volumes:
       - ./docker-compose-setup/keycloak-export-import:/opt/keycloak/data/import:ro
       - ./apps/codever-keycloak-theme/codever/:/opt/keycloak/themes/codever/
+
+  mailpit:
+    container_name: codever-mailpit
+    image: axllent/mailpit:latest
+    networks:
+      - backend
+    ports:
+      - 8025:8025
 
   mongo:
     container_name: codever-mongo

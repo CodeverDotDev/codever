@@ -103,8 +103,13 @@ so `logo=/logo.png` refers to `codever/account/resources/logo.png`.
 
 ## Testing email templates
 
-Email templates are only visible when Keycloak can send mail. Configure the SMTP settings in the `bookmarks` realm
-under **Realm settings > Email**, then trigger an action such as email verification or password reset.
+Locally, Keycloak sends all mail to [Mailpit](https://mailpit.axllent.org/), a mail catcher started by
+`docker-compose up`. Trigger an action such as email verification or password reset, then open the Mailpit inbox at
+[http://localhost:8025](http://localhost:8025). No mail leaves your machine.
+
+The SMTP settings (host `mailpit`, port `1025`, no authentication) come from the realm import. A `bookmarks` realm
+created before this setting existed keeps its old SMTP settings: set them under **Realm settings > Email**, or reset
+with `docker-compose down -v` (which also deletes MongoDB data).
 The HTML templates use Keycloak's standard placeholder variables; preserve those placeholders when editing the text.
 
 ## Troubleshooting
