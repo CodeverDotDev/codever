@@ -8,8 +8,9 @@
 
 ## 1. Who we are and what these terms cover
 
-Codever (https://www.codever.dev) is operated by [[OPERATOR NAME]],
-[[POSTAL ADDRESS]] ("we", "us"). You can reach us at [[CONTACT EMAIL]].
+Codever (https://www.codever.dev) is operated by [[NAME]], Bern,
+Switzerland ("we", "us"). You can reach us at [[CONTACT EMAIL]]; our postal
+address is in the [Privacy Policy](/privacy-policy).
 
 These terms govern your use of the Codever website, the Codever web
 application, the Codever API, the Codever MCP server and the browser
@@ -22,7 +23,7 @@ of the contract you accept.
 
 ## 2. Your account
 
-- You must be at least [[16]] years old to create an account.
+- You must be at least 16 years old to create an account.
 - Give accurate information when you register and keep your login details
   secret. You are responsible for what happens under your account,
   including actions taken by apps you connect to it (see section 7).
@@ -97,13 +98,8 @@ You must not use Codever to:
 - You can stop using Codever at any time and ask us to delete your account
   as described in the Privacy Policy.
 
-## 7. AI features, MCP and connected apps
+## 7. MCP and connected apps
 
-- **AI features.** Some features (for example refining a note or bookmark,
-  or the assistant) send the content you choose to process to a third-party
-  AI provider named in the Privacy Policy. AI output can be wrong,
-  incomplete or inappropriate. Review it before you rely on it or publish
-  it; you are responsible for content you save.
 - **MCP server and API.** If you connect an app or AI client to your
   account (for example through the Codever MCP server), that app acts on
   your behalf with the access you grant it, including reading and changing
@@ -132,7 +128,7 @@ Subject to that:
   including **loss or corruption of data or content**, loss of profit or
   business, or any indirect or consequential loss.
 - Where we are nevertheless liable, our total liability to you is limited
-  to [[EUR 50]].
+  to [[CHF 50]].
 - We exclude all warranties and conditions that are not expressly set out
   in these terms, to the extent the law allows.
 
@@ -147,10 +143,11 @@ effect when published.
 
 ## 11. Governing law
 
-These terms are governed by the laws of [[COUNTRY]]. The courts of
-[[COUNTRY/CITY]] have jurisdiction, but if you are a consumer you may also
-bring proceedings in, and keep the protection of the mandatory laws of,
-the country where you live.
+These terms are governed by Swiss law, excluding the UN Convention on
+Contracts for the International Sale of Goods. The courts of the Canton
+of Bern, Switzerland, have jurisdiction. If you are a consumer, you keep the
+protection of the mandatory laws of the country where you live, and you
+may also bring proceedings in the courts there.
 
 ## 12. Contact
 

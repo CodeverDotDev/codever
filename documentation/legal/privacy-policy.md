@@ -9,9 +9,22 @@
 
 ## 1. Who is responsible
 
-[[OPERATOR NAME]], [[POSTAL ADDRESS]], is the controller of the personal
-data processed through Codever (https://www.codever.dev), its API, its MCP
-server and its browser extensions. Contact: [[CONTACT EMAIL]].
+The controller of the personal data processed through Codever
+(https://www.codever.dev), its API, its MCP server and its browser
+extensions is:
+
+[[NAME]]\
+c/o [[ADDRESS SERVICE]]\
+[[STREET]]\
+[[POSTCODE]] Bern\
+Switzerland
+
+Email: [[CONTACT EMAIL]] (the fastest way to reach us).
+
+We process personal data in line with the Swiss Federal Act on Data
+Protection (FADP) and, for users in the European Union or European
+Economic Area (EU/EEA), the EU General Data Protection Regulation (GDPR).
+[[EU representative under Art. 27 GDPR, if required: name and address.]]
 
 ## 2. What we collect
 
@@ -69,7 +82,6 @@ for 90 days so the removal can be reversed.
 | --- | --- | --- |
 | Create and run your account, store and show your content, provide features you use | Account, profile, content, activity | Contract (Art. 6(1)(b)) |
 | Show public content and public profiles to others, link previews, public dataset on GitHub | Public content, public profile | Contract (Art. 6(1)(b)) |
-| AI features you choose to use | The content you send for processing | Contract (Art. 6(1)(b)) [[and consent for the transfer, see section 5]] |
 | Keep Codever secure, investigate errors and abuse, moderate public content | Technical data, moderation records | Legitimate interests (Art. 6(1)(f)) |
 | Prove that you accepted the Terms | Terms acceptance | Legitimate interests (Art. 6(1)(f)) |
 | Improve Codever from feedback | Feedback | Legitimate interests (Art. 6(1)(f)) |
@@ -80,18 +92,14 @@ We do not sell your data, show ads, or use your data for profiling.
 
 ## 4. Who receives your data
 
-- **Hosting:** our servers and databases run at [[HOSTING PROVIDER]] in
-  [[REGION]].
+- **Hosting:** our servers, databases and identity service (Keycloak),
+  which hold your account data, content and logs, run on Akamai Cloud
+  (Akamai Technologies) in a data centre in Frankfurt, Germany.
 - **Amazon Web Services (S3):** stores profile pictures, in [[AWS REGION]].
 - **Gravatar** (Automattic): until you upload your own profile picture,
   your picture is loaded from Gravatar using a hash of your email address.
   When your profile picture is shown, the viewer's browser requests it from
   Gravatar, which receives the viewer's IP address and that hash.
-- **DeepSeek** (https://www.deepseek.com): when you use an AI feature,
-  the content you ask it to process (for example the text of a note or a
-  bookmark's title, URL and description) is sent to DeepSeek's API.
-  DeepSeek is based in the People's Republic of China. [[Update if the
-  provider changes, e.g. to OpenRouter.]]
 - **Other users and the public:** content and profile information you make
   public, and entries you share through a share link.
 - **GitHub:** public bookmarks are regularly published in the public
@@ -102,12 +110,23 @@ We do not sell your data, show ads, or use your data for profiling.
   the data.
 - **Authorities:** where the law requires it.
 
-## 5. Transfers outside the EU/EEA
+## 5. Transfers abroad
 
-[[Describe the safeguards for each transfer, for example: AWS (EU region,
-or EU-US Data Privacy Framework / Standard Contractual Clauses); DeepSeek
-(China has no adequacy decision: Standard Contractual Clauses, or your
-explicit consent before your first use of an AI feature, Art. 49(1)(a)).]]
+We are based in Switzerland, which the EU recognises as providing an
+adequate level of data protection. Some recipients in section 4 are in
+other countries. Where a country does not provide adequate protection
+under Swiss and EU law, we use recognised safeguards such as the European
+Commission's Standard Contractual Clauses (adapted for Switzerland), or we
+ask for your explicit consent.
+
+Your data is stored in Germany, in the EU, which Switzerland recognises
+as providing adequate protection. Akamai is a US company; [[confirm: Akamai
+data processing agreement and Swiss-US / EU-US Data Privacy Framework
+certification or Standard Contractual Clauses]].
+
+[[Confirm per recipient: AWS (region; Swiss-US / EU-US Data Privacy
+Framework or Standard Contractual Clauses); Gravatar (USA, same
+options).]]
 
 ## 6. How long we keep it
 
@@ -126,15 +145,17 @@ while it was public, may remain there after you delete it.
 
 ## 7. Your rights
 
-Under the GDPR you can ask us to give you a copy of your data, correct it,
-delete it, restrict or object to its use, or give it to you in a portable
-format. You can export your bookmarks and notes yourself in Codever. To
-exercise any right, including deleting your account, email
-[[CONTACT EMAIL]] from your account's email address. We will reply within
-one month.
+Under the FADP and the GDPR you can ask us to give you a copy of your
+data, correct it, delete it, restrict or object to its use, or give it to
+you in a portable format. You can export your bookmarks and notes
+yourself in Codever. To exercise any right, including deleting your
+account, email [[CONTACT EMAIL]] from your account's email address. We will
+reply within 30 days.
 
-You can also complain to a data protection authority, in particular in the
-EU country where you live or work. Our lead authority is [[AUTHORITY]].
+You can also complain to a data protection authority. In Switzerland
+this is the Federal Data Protection and Information Commissioner (FDPIC,
+https://www.edoeb.admin.ch). If you live or work in the EU/EEA, you can
+complain to the data protection authority of that country.
 
 ## 8. Cookies and browser storage
 
@@ -159,7 +180,7 @@ If a breach is likely to put your rights at high risk, we will tell you.
 
 ## 10. Children
 
-Codever is not intended for anyone under [[16]], and they must not create
+Codever is not intended for anyone under 16, and they must not create
 an account.
 
 ## 11. Changes to this policy
