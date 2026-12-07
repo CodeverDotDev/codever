@@ -4,15 +4,11 @@
     >
     <h2>Profile image <i class="fas fa-portrait"></i></h2>
     <div class="profile-image">
-      @if (selectedFileSrc || userDataVar.profile.imageUrl) {
-        <img
-          [src]="selectedFileSrc || userDataVar.profile.imageUrl"
-          height="200"
-          alt="User profile image"
-          />
-      } @else {
-        <div class="generic-profile-image"><i class="fas fa-robot"></i></div>
-      }
+      <img
+        [src]="selectedFileSrc || profileImageOrDefault(userDataVar.profile.imageUrl)"
+        height="200"
+        alt="User profile image"
+        />
       <br />
       <div>
         <input

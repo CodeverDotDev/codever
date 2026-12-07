@@ -6,6 +6,7 @@ import { UserProfileComponent } from './user-profile.component';
 import { UserDataStore } from '../../../core/user/userdata.store';
 import { UserDataService } from '../../../core/user-data.service';
 import { PersonalBookmarksService } from '../../../core/personal-bookmarks.service';
+import { DEFAULT_PROFILE_IMAGE } from '../../../core/user/profile-image';
 
 describe('UserPublicProfileEditComponent', () => {
   let component: UserProfileComponent;
@@ -34,5 +35,12 @@ describe('UserPublicProfileEditComponent', () => {
 
   it('should create', () => {
     expect(component).toBeTruthy();
+  });
+
+  it('shows the Codever default picture when none is uploaded', () => {
+    const img: HTMLImageElement =
+      fixture.nativeElement.querySelector('.profile-image img');
+    expect(img.getAttribute('src')).toBe(DEFAULT_PROFILE_IMAGE);
+    expect(fixture.nativeElement.querySelector('.fa-robot')).toBeNull();
   });
 });

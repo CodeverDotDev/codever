@@ -18,6 +18,7 @@ import { Router } from '@angular/router';
 import { UserDataService } from '../../../core/user-data.service';
 import { PersonalBookmarksService } from '../../../core/personal-bookmarks.service';
 import { AsyncPipe } from '@angular/common';
+import { profileImageOrDefault } from '../../../core/user/profile-image';
 
 @Component({
   selector: 'app-user-profile',
@@ -33,6 +34,7 @@ export class UserProfileComponent implements OnInit {
   uploadImageLabel = 'Choose file (max size 1MB)';
   protected imageFileIsTooBig = false;
   selectedFileSrc: string;
+  readonly profileImageOrDefault = profileImageOrDefault;
 
   formSetup = false;
 
