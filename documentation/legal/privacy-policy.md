@@ -108,10 +108,6 @@ We do not sell your data, show ads, or use your data for profiling.
   which hold your account data, content and logs, run on Akamai Cloud
   (Akamai Technologies) in a data centre in Frankfurt, Germany.
 - **Amazon Web Services (S3):** stores profile pictures, in [[AWS REGION]].
-- **Gravatar** (Automattic): until you upload your own profile picture,
-  your picture is loaded from Gravatar using a hash of your email address.
-  When your profile picture is shown, the viewer's browser requests it from
-  Gravatar, which receives the viewer's IP address and that hash.
 - **Email:** messages you send to us or to our EU representative, and
   our replies, are handled by Proton AG in Switzerland. Proton also sends
   our account emails, such as email verification and password reset.
@@ -139,9 +135,8 @@ as providing adequate protection. Akamai is a US company; [[confirm: Akamai
 data processing agreement and Swiss-US / EU-US Data Privacy Framework
 certification or Standard Contractual Clauses]].
 
-[[Confirm per recipient: AWS (region; Swiss-US / EU-US Data Privacy
-Framework or Standard Contractual Clauses); Gravatar (USA, same
-options).]]
+[[Confirm for AWS: region; Swiss-US / EU-US Data Privacy Framework or
+Standard Contractual Clauses.]]
 
 ## 6. How long we keep it
 

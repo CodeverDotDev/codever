@@ -48,8 +48,7 @@ The new v2.0 Terms of Service and Privacy Policy are drafted in
 - Out of scope (tracked in the legal review notes, kept outside the repo):
   - complete account deletion;
   - access-log and feedback retention;
-  - consent for the DeepSeek transfer;
-  - replacing the Gravatar default avatar.
+  - consent for the DeepSeek transfer.
 
 ## Capabilities
 
