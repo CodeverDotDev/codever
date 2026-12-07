@@ -113,7 +113,8 @@ We do not sell your data, show ads, or use your data for profiling.
   When your profile picture is shown, the viewer's browser requests it from
   Gravatar, which receives the viewer's IP address and that hash.
 - **Email:** messages you send to us or to our EU representative, and
-  our replies, are handled by Proton AG in Switzerland.
+  our replies, are handled by Proton AG in Switzerland. Proton also sends
+  our account emails, such as email verification and password reset.
 - **Other users and the public:** content and profile information you make
   public, and entries you share through a share link.
 - **GitHub:** public bookmarks are regularly published in the public
