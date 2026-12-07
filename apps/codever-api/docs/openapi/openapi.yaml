@@ -14,6 +14,16 @@ info:
     of MCP creation enablement. Legacy entries with more than 13 tags remain readable
     unchanged but must be corrected before an update can be saved; no migration or
     silent truncation is performed.
+
+    **Terms of Service.** Until the user has accepted the current Terms of Service
+    version (`GET /public/terms`), every `POST`, `PUT`, `PATCH` and `DELETE` below
+    `/personal/users/{userId}` is refused with HTTP 403 and
+    `code: TERMS_NOT_ACCEPTED` (see the `TermsNotAcceptedError` response), and
+    changes nothing. `GET` requests keep working. Exceptions: creating the
+    initial user data (`POST /personal/users/{userId}`), deleting it
+    (`DELETE /personal/users/{userId}`) and accepting the Terms
+    (`POST /personal/users/{userId}/terms-acceptance`). The check uses the
+    subject of the access token.
   contact:
     name: Adrian Matei
     url: https://github.com/adirochs
@@ -49,6 +59,8 @@ tags:
   - name: admin
     description: Moderation of public bookmarks and notes (requires the
       ROLE_ADMIN realm role)
+  - name: terms
+    description: Terms of Service version and the user's acceptance
   - name: link-previews
     description: App page with link-preview tags for public notes and
       bookmarks (nginx routes the public page URLs here)
@@ -232,6 +244,21 @@ paths:
             text/plain:
               schema:
                 type: string
+
+  /public/terms:
+    get:
+      summary: Returns the current Terms of Service version and effective date
+      operationId: get-terms-version
+      tags:
+        - terms
+      security: []
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermsVersion'
 
   /public/users/{userId}/profile:
     get:
@@ -1007,7 +1034,7 @@ paths:
         401:
           $ref: '#/components/responses/UnauthorizedError'
         403:
-          $ref: '#/components/responses/ForbiddenError'
+          $ref: '#/components/responses/TermsNotAcceptedError'
         404:
           $ref: '#/components/responses/NotFoundError'
         500:
@@ -1028,6 +1055,72 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         404:
           $ref: '#/components/responses/NotFoundError'
+        500:
+          $ref: '#/components/responses/InternalServerError'
+
+  /personal/users/{userId}/terms-acceptance:
+    get:
+      summary: Returns the user's acceptance status for the current Terms of
+        Service version
+      description: Works whether or not the current version is accepted.
+      operationId: get-terms-acceptance
+      tags:
+        - terms
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermsAcceptanceStatus'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        500:
+          $ref: '#/components/responses/InternalServerError'
+    post:
+      summary: Accepts the current Terms of Service version
+      description: |
+        Records a permanent acceptance (user, version, time). Records cannot be
+        changed or deleted through the API, also not by deleting the user data.
+        Accepting a version the user already accepted records nothing and
+        returns 200.
+      operationId: accept-terms
+      tags:
+        - terms
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required:
+                - version
+              properties:
+                version:
+                  type: string
+                  description: Must be the current version
+                  example: '2.0'
+      responses:
+        201:
+          description: Acceptance recorded
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermsAcceptanceStatus'
+        200:
+          description: The user had already accepted this version
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/TermsAcceptanceStatus'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
         500:
           $ref: '#/components/responses/InternalServerError'
 
@@ -2349,6 +2442,66 @@ components:
         count:
           type: integer
           description: how much many times the tag has been used in the specific context
+    TermsVersion:
+      type: object
+      required:
+        - version
+        - effectiveDate
+      properties:
+        version:
+          type: string
+          example: '2.0'
+        effectiveDate:
+          type: string
+          format: date
+          example: '2027-01-01'
+    TermsAcceptanceStatus:
+      type: object
+      required:
+        - currentVersion
+        - effectiveDate
+        - accepted
+        - acceptedVersion
+        - acceptedAt
+      properties:
+        currentVersion:
+          type: string
+          example: '2.0'
+        effectiveDate:
+          type: string
+          format: date
+        accepted:
+          type: boolean
+          description: true when the user accepted the current version
+        acceptedVersion:
+          type: string
+          nullable: true
+          description: version of the user's latest acceptance, null if never
+        acceptedAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: time of the user's latest acceptance, null if never
+    TermsNotAcceptedErrorModel:
+      type: object
+      required:
+        - httpStatus
+        - code
+        - message
+        - currentVersion
+      properties:
+        httpStatus:
+          type: integer
+          example: 403
+        code:
+          type: string
+          enum:
+            - TERMS_NOT_ACCEPTED
+        message:
+          type: string
+        currentVersion:
+          type: string
+          example: '2.0'
     BasicErrorModel:
       type: object
       required:
@@ -2565,6 +2718,13 @@ components:
         application/json:
           schema:
             $ref: '#/components/schemas/BasicErrorModel'
+    TermsNotAcceptedError:
+      description: The user has not accepted the current Terms of Service
+        version; returned for personal writes (see the API description)
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/TermsNotAcceptedErrorModel'
     ValidationError:
       description: Bad request, validation errors
       content:

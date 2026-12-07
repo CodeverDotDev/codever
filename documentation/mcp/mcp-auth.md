@@ -115,7 +115,10 @@ include the ordinary `bookmarks-api` audience.
 The endpoint requires `mcp:read`; creation also requires `mcp:write`. Resource
 metadata advertises both but grants neither. Missing/invalid/wrong-audience
 tokens receive HTTP 401 with an OAuth challenge. Missing read scope or disabled
-whole-server access receives HTTP 403. Creation-only denial is an MCP error and
+whole-server access receives HTTP 403. After these checks, a user who has not
+accepted the current Codever Terms of Service receives HTTP 403 with a JSON-RPC
+error (`-32000`) asking them to accept the Terms at https://www.codever.dev;
+no tool runs until they do. Creation-only denial is an MCP error and
 does not disable reads. Creation handler failures return `isError: true` without
 stack traces or success links.
 

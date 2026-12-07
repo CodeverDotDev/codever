@@ -2,31 +2,31 @@
 
 ## 1. Current version and acceptance records (codever-api)
 
-- [ ] 1.1 Add `src/common/terms-version.js` exporting `version: '2.0'` and
+- [x] 1.1 Add `src/common/terms-version.js` exporting `version: '2.0'` and
       the effective date, and `GET /api/public/terms` returning them. Verify
       with a Jest test of the public route (200, both fields, no token).
-- [ ] 1.2 Add the `TermsAcceptance` model (`userId`, `version`,
+- [x] 1.2 Add the `TermsAcceptance` model (`userId`, `version`,
       `acceptedAt`, `kind: 'first' | 'update'`, unique index on
       `{ userId, version }`). Verify with a model test of the fields and the
       unique index.
-- [ ] 1.3 Add `terms-acceptance.service.js` with `getStatus(userId)`,
+- [x] 1.3 Add `terms-acceptance.service.js` with `getStatus(userId)`,
       `accept(userId, version)` (400 `ValidationError` for a missing or
       outdated version, `kind` from earlier records, duplicate key treated
       as already accepted) and `hasAcceptedCurrent(userId)` with the
       positive in-memory cache. Verify with unit tests for new user,
       outdated acceptance, accept, accept twice and outdated version.
-- [ ] 1.4 Add `GET` and `POST /api/personal/users/:userId/terms-acceptance`
+- [x] 1.4 Add `GET` and `POST /api/personal/users/:userId/terms-acceptance`
       to `user.router.js` with `keycloak.protect()` and
       `userIdTokenValidator.validateUserId` (201 on first record, 200 when
       already accepted). Verify with router tests including another user's
       `userId` (401).
-- [ ] 1.5 Add `TermsNotAcceptedError` and its `app.js` mapping to 403 with
+- [x] 1.5 Add `TermsNotAcceptedError` and its `app.js` mapping to 403 with
       `code: 'TERMS_NOT_ACCEPTED'` and `currentVersion`. Verify with a test
       of the error handler response body.
 
 ## 2. Enforcement (codever-api)
 
-- [ ] 2.1 Add `terms-acceptance.guard.js` and mount it in `user.router.js`
+- [x] 2.1 Add `terms-acceptance.guard.js` and mount it in `user.router.js`
       before the sub-routers: pass `GET`/`HEAD`/`OPTIONS` and the exempt
       writes (`POST /:userId`, `DELETE /:userId`, `POST
       /:userId/terms-acceptance`); for other writes run
@@ -35,12 +35,12 @@
       allowed, initial user data creation allowed, user data deletion
       allowed and records kept, write allowed after acceptance, an
       `OPTIONS` preflight unaffected.
-- [ ] 2.2 In `mcp.server.js`, refuse `POST /api/mcp` with HTTP 403 and a
+- [x] 2.2 In `mcp.server.js`, refuse `POST /api/mcp` with HTTP 403 and a
       JSON-RPC `-32000` error after the scope and `mcpServer` checks when
       the current version is not accepted. Verify with `mcp.server.test.js`
       cases (refused before acceptance, existing scope error unchanged,
       tools run after acceptance).
-- [ ] 2.3 Document `GET /api/public/terms`, both terms-acceptance
+- [x] 2.3 Document `GET /api/public/terms`, both terms-acceptance
       endpoints and the new 403 in `docs/openapi/openapi.yaml`, and the MCP
       403 in `documentation/mcp/mcp-auth.md`. Verify that `/api/docs` loads
       and shows the new endpoints.

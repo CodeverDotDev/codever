@@ -19,6 +19,10 @@ jest.mock('keycloak-connect', () =>
 jest.mock('../../../common/config', () => ({
   config: () => ({ keycloak: {} }),
 }));
+// these tests are about other checks: the users accepted the Terms
+jest.mock('../terms-acceptance.service', () => ({
+  hasAcceptedCurrent: jest.fn().mockResolvedValue(true),
+}));
 
 require('express-async-errors');
 const express = require('express');
