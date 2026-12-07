@@ -1,5 +1,5 @@
 /** Shown when a user has not uploaded a profile picture. Served by Codever. */
-export const DEFAULT_PROFILE_IMAGE = 'assets/img/user-generic.jpeg';
+export const DEFAULT_PROFILE_IMAGE = 'assets/img/default-profile-picture.svg';
 
 /** Absolute share image for profiles without a picture (crawlers need absolute URLs). */
 export const DEFAULT_PROFILE_SHARE_IMAGE =

@@ -1,0 +1,26 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="400" height="400" viewBox="0 0 400 400" role="img" aria-label="Default profile picture">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f1f3f5"/>
+      <stop offset="1" stop-color="#dee2e6"/>
+    </linearGradient>
+    <linearGradient id="figure" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6c757d"/>
+      <stop offset="1" stop-color="#495057"/>
+    </linearGradient>
+    <clipPath id="frame"><rect width="400" height="400"/></clipPath>
+  </defs>
+  <rect width="400" height="400" fill="url(#bg)"/>
+  <g clip-path="url(#frame)" fill="url(#figure)">
+    <circle cx="200" cy="156" r="78"/>
+    <path d="M58 400c0-86 64-148 142-148s142 62 142 148z"/>
+  </g>
+  <!-- code brackets on the chest -->
+  <g fill="none" stroke="#f8f9fa" stroke-opacity="0.85" stroke-width="10" stroke-linecap="round" stroke-linejoin="round">
+    <path d="M168 318l-24 24 24 24"/>
+    <path d="M232 318l24 24-24 24"/>
+    <path d="M210 312l-20 60"/>
+  </g>
+  <!-- bookmark ribbon, as in the Codever logo -->
+  <path d="M318 0h42v78l-21-17-21 17z" fill="#212529"/>
+</svg>
