@@ -56,13 +56,13 @@ database. The connection values differ by environment:
 
 ## Where backups live
 
-Every backup command in this document writes the archive to a `backups/mongodb/`
-folder, locally and in production:
+Every backup command in this document writes a timestamped archive to a backup
+folder: a fixed one locally, and one you choose in production:
 
 | Environment | Folder | Why there |
 |---|---|---|
 | **Local** | `backups/mongodb/` at the repository root | `mongodump` is run from the repository root, so the path stays short; the folder is git-ignored and never committed |
-| **Production** | `/data/codever/backups/mongodb/` on the host | Sits beside the other `/data/codever/*` host mounts (`docker-compose.prod.yml`); the deploy checkout stays clean |
+| **Production** | `$BACKUP_DIR` on the host, set by the operator | Use the folder your regular backups already go to, outside the deploy checkout and outside the Mongo data directory |
 
 ```text
 codever/                         # repository root (local)
@@ -72,17 +72,12 @@ codever/                         # repository root (local)
 │       └── codever-dev-bookmarks-20261011-083000.archive.gz
 ├── docker-compose.yml
 └── package.json
-
-/data/codever/                   # production host
-├── mongodb/                     # Mongo data dir (bind mount)
-└── backups/
-    └── mongodb/
-        └── codever-dev-bookmarks-20261011-083000.archive.gz
 ```
 
 The archive name already ends with a timestamp
 (`codever-<db>-YYYYMMDD-HHMMSS.archive.gz`), so repeated runs never overwrite
-an earlier backup.
+an earlier backup. If a scheduled job cleans up old files in `$BACKUP_DIR`,
+make sure it does not delete a pre-migration archive you still need.
 
 > **A backup on the same disk is not a real backup.** Copy the archive off the
 > host (or into object storage) before running a destructive migration, and
@@ -190,11 +185,12 @@ read -rsp 'Mongo admin password: ' MONGO_ADMIN_PASSWORD
 printf '\n'
 ```
 
-Then take the backup (into `/data/codever/backups/mongodb/`, outside the deploy
-checkout — see [Where backups live](#where-backups-live)):
+Then choose the backup folder (see [Where backups live](#where-backups-live))
+and take the backup:
 
 ```bash
-mkdir -p /data/codever/backups/mongodb
+export BACKUP_DIR=/path/to/your/mongodb/backups   # adapt to your server
+mkdir -p "$BACKUP_DIR"
 
 docker exec codever-mongo \
   mongodump \
@@ -203,7 +199,9 @@ docker exec codever-mongo \
   --authenticationDatabase admin \
   --db "$MONGODB_DB" \
   --archive --gzip \
-  > "/data/codever/backups/mongodb/codever-${MONGODB_DB}-$(date +%Y%m%d-%H%M%S).archive.gz"
+  > "$BACKUP_DIR/codever-${MONGODB_DB}-$(date +%Y%m%d-%H%M%S).archive.gz"
+
+ls -lh "$BACKUP_DIR" | tail -5   # the new archive should be there and not empty
 ```
 
 ### 2. Run the migration
