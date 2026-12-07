@@ -9,6 +9,7 @@ import { UserDataProfile } from '../../../core/model/user-data-profile';
 import { Observable } from 'rxjs';
 import { RouterLink } from '@angular/router';
 import { AsyncPipe } from '@angular/common';
+import { profileImageOrDefault } from '../../../core/user/profile-image';
 
 @Component({
   selector: 'app-following',
@@ -20,6 +21,8 @@ import { AsyncPipe } from '@angular/common';
 export class FollowingComponent implements OnInit {
   @Input()
   userId: string;
+
+  readonly profileImageOrDefault = profileImageOrDefault;
 
   followedUsers$: Observable<UserDataProfile[]>;
 

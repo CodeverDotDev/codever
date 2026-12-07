@@ -2,10 +2,7 @@
   <div>
     <div class="public-profile-header">
       <img
-      src="{{
-        userPublicData.publicProfile.imageUrl ||
-          'https://gravatar.com/avatar?s=400'
-      }}"
+        [src]="profileImageOrDefault(userPublicData.publicProfile.imageUrl)"
         alt="User profile picture"
         />
       <div class="public-user-info">

@@ -26,7 +26,6 @@ import {
   RatingActionType,
 } from '../model/rate-bookmark.request';
 import { NotifyStoresService } from './notify-stores.service';
-import { Md5 } from 'ts-md5/dist/md5';
 import { UserDataHistoryStore } from './userdata.history.store';
 import { PersonalBookmarksService } from '../personal-bookmarks.service';
 import { environment } from '../../../environments/environment';
@@ -69,11 +68,7 @@ export class UserDataStore {
     private localStorageService: LocalStorageService
   ) {}
 
-  public loadInitialUserDataFromDb(
-    userId: string,
-    userFirstName: string,
-    email: string
-  ) {
+  public loadInitialUserDataFromDb(userId: string, userFirstName: string) {
     this.userId = userId;
     this.userFirstName = userFirstName;
     this.userService.getUserData(userId).subscribe(
@@ -108,16 +103,15 @@ export class UserDataStore {
           errorResponse.error.message ===
             `User data NOT_FOUND for userId: ${this.userId}`;
         if (userDataNotCreated) {
-          this.createInitialUserData(email, userId);
+          this.createInitialUserData(userId);
         }
       }
     );
   }
 
-  private createInitialUserData(email: string, userId: string) {
+  private createInitialUserData(userId: string) {
     const profile: Profile = {
       displayName: this.userFirstName,
-      imageUrl: this.getGravatarImageUrl(email),
     };
     const following: Following = {
       users: [],
@@ -147,14 +141,6 @@ export class UserDataStore {
         this.userData = data;
         this._userData.next(data);
       });
-  }
-
-  private getGravatarImageUrl(email: string): string {
-    const md5 = new Md5();
-    md5.appendStr(email);
-    const response = `https://gravatar.com/avatar/${md5.end()}?s=340`;
-
-    return response;
   }
 
   getUserData$(): Observable<UserData> {

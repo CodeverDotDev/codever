@@ -18,6 +18,10 @@ import { TagFollowingBaseComponent } from '../../shared/tag-following-base-compo
 import { LoginDialogHelperService } from '../../core/login-dialog-helper.service';
 import { AsyncBookmarkListComponent } from '../../shared/async-bookmark-list/async-bookmark-list.component';
 import { AsyncPipe } from '@angular/common';
+import {
+  DEFAULT_PROFILE_SHARE_IMAGE,
+  profileImageOrDefault,
+} from '../../core/user/profile-image';
 
 @Component({
   selector: 'app-user-public-profile',
@@ -35,6 +39,7 @@ export class UserPublicProfileComponent
   userData$: Observable<UserData>;
   userId: string;
   userIsLoggedIn = false;
+  readonly profileImageOrDefault = profileImageOrDefault;
 
   constructor(
     private userPublicService: UserPublicService,
@@ -72,7 +77,8 @@ export class UserPublicProfileComponent
       });
       this.meta.updateTag({
         name: 'og:image',
-        content: publicData.publicProfile.imageUrl,
+        content:
+          publicData.publicProfile.imageUrl || DEFAULT_PROFILE_SHARE_IMAGE,
       });
       this.meta.updateTag({
         name: 'og:description',

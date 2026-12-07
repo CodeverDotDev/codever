@@ -11,7 +11,7 @@
             >
             <img
               class="card-img-top"
-              src="{{ follower.profile.imageUrl }}"
+              [src]="profileImageOrDefault(follower.profile.imageUrl)"
               alt="User profile image"
               />
             <div class="card-body">

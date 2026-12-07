@@ -1,5 +1,6 @@
 import { TestBed } from '@angular/core/testing';
-import { Subject, of } from 'rxjs';
+import { Subject, of, throwError } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
 import { LocalStorageService } from '../cache/local-storage.service';
 import { PersonalBookmarksService } from '../personal-bookmarks.service';
 import { UserFavoriteMutation, UserData } from '../model/user-data';
@@ -58,7 +59,7 @@ describe('UserDataStore favorites', () => {
       ],
     });
     store = TestBed.inject(UserDataStore);
-    store.loadInitialUserDataFromDb('owner', 'Owner', 'owner@example.com');
+    store.loadInitialUserDataFromDb('owner', 'Owner');
   });
 
   it('updates bookmark favorites only after a successful response', () => {
@@ -175,5 +176,43 @@ describe('UserDataStore favorites', () => {
     expect(notifyStoresService.deleteBookmark).toHaveBeenCalledWith(
       expect.objectContaining({ _id: 'bookmark-existing' })
     );
+  });
+});
+
+describe('UserDataStore initial user data', () => {
+  it('creates the profile without a picture on first sign-in', () => {
+    const userService = {
+      getUserData: vi.fn().mockReturnValue(
+        throwError(
+          () =>
+            new HttpErrorResponse({
+              status: 404,
+              error: { message: 'User data NOT_FOUND for userId: new-user' },
+            })
+        )
+      ),
+      createInitialUserData: vi
+        .fn()
+        .mockImplementation((data: UserData) => of(data)),
+    };
+    TestBed.configureTestingModule({
+      providers: [
+        UserDataStore,
+        { provide: UserDataService, useValue: userService },
+        { provide: NotifyStoresService, useValue: {} },
+        { provide: UserDataHistoryStore, useValue: {} },
+        { provide: PersonalBookmarksService, useValue: {} },
+        { provide: LocalStorageService, useValue: {} },
+      ],
+    });
+    const store = TestBed.inject(UserDataStore);
+
+    store.loadInitialUserDataFromDb('new-user', 'Ada');
+
+    expect(userService.createInitialUserData).toHaveBeenCalledTimes(1);
+    const created: UserData =
+      userService.createInitialUserData.mock.calls[0][0];
+    expect(created.profile).toEqual({ displayName: 'Ada' });
+    expect(created.profile).not.toHaveProperty('imageUrl');
   });
 });

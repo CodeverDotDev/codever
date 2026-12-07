@@ -9,7 +9,7 @@
             >
             <img
               class="card-img-top"
-              src="{{ followedUser.profile.imageUrl }}"
+              [src]="profileImageOrDefault(followedUser.profile.imageUrl)"
               alt="User profile image"
               />
             <div class="card-body">

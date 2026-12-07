@@ -150,8 +150,7 @@ export class AppComponent implements OnInit, OnDestroy {
           // unreliable — this runs deterministically after Keycloak init.)
           this.userDataStore.loadInitialUserDataFromDb(
             userInfo.sub,
-            userInfo.given_name,
-            userInfo.email
+            userInfo.given_name
           );
           this.latestVisitedResources$ = this.userDataHistoryStore.getHistory$(
             this.userId,
