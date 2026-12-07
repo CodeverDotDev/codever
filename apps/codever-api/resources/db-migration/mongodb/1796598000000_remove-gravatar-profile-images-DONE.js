@@ -15,11 +15,11 @@
 //   docker exec -i codever-mongo \
 //     mongosh --quiet --username mongoadmin --password secret \
 //     --authenticationDatabase admin dev-bookmarks \
-//     < apps/codever-api/resources/db-migration/mongodb/1796598000000_remove-gravatar-profile-images.js
+//     < apps/codever-api/resources/db-migration/mongodb/1796598000000_remove-gravatar-profile-images-DONE.js
 //
 // and to apply, prepend the flag to the script on stdin:
 //   (echo 'REMOVE_GRAVATAR_APPLY = true;'; \
-//    cat apps/codever-api/resources/db-migration/mongodb/1796598000000_remove-gravatar-profile-images.js) \
+//    cat apps/codever-api/resources/db-migration/mongodb/1796598000000_remove-gravatar-profile-images-DONE.js) \
 //   | docker exec -i codever-mongo \
 //     mongosh --quiet --username mongoadmin --password secret \
 //     --authenticationDatabase admin dev-bookmarks

@@ -2,7 +2,7 @@ const mongoose = require('mongoose');
 const {
   removeGravatarProfileImages,
   REMOVE_GRAVATAR_BACKUP_COLLECTION,
-} = require('../../resources/db-migration/mongodb/1796598000000_remove-gravatar-profile-images');
+} = require('../../resources/db-migration/mongodb/1796598000000_remove-gravatar-profile-images-DONE');
 
 const databaseName = `remove_gravatar_test_${process.pid}_${Date.now()}`;
 const s3Url =
@@ -46,7 +46,7 @@ afterAll(async () => {
   await mongoose.disconnect();
 });
 
-describe('1796598000000_remove-gravatar-profile-images', () => {
+describe('1796598000000_remove-gravatar-profile-images-DONE', () => {
   test('dry run counts the Gravatar URLs and changes nothing', async () => {
     const result = await removeGravatarProfileImages(mongoose.connection.db);
 
