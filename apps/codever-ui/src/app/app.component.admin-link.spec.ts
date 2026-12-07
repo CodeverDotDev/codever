@@ -1,4 +1,4 @@
-import { NO_ERRORS_SCHEMA, provideZoneChangeDetection } from '@angular/core';
+import { NO_ERRORS_SCHEMA, provideZoneChangeDetection, signal } from '@angular/core';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter, RouterLink } from '@angular/router';
 import { AsyncPipe } from '@angular/common';
@@ -10,6 +10,7 @@ import Keycloak from 'keycloak-js';
 import { describe, expect, it } from 'vitest';
 
 import { AppComponent } from './app.component';
+import { TermsAcceptanceService } from './core/legal/terms-acceptance.service';
 import { UserInfoStore } from './core/user/user-info.store';
 import { UserDataStore } from './core/user/userdata.store';
 import { UserDataHistoryStore } from './core/user/userdata.history.store';
@@ -49,6 +50,13 @@ const renderSidebar = (keycloak: Partial<Keycloak>) => {
       { provide: MatDialog, useValue: { open: () => undefined } },
       { provide: LoginDialogHelperService, useValue: {} },
       { provide: ScrollStrategyOptions, useValue: { noop: () => ({}) } },
+      {
+        provide: TermsAcceptanceService,
+        useValue: {
+          accepted: signal(true),
+          checkAfterSignIn: () => Promise.resolve(),
+        },
+      },
       {
         provide: SwUpdate,
         useValue: {

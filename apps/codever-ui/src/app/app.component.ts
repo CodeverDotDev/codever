@@ -43,6 +43,7 @@ import { updateSharedReferrerPolicy } from './core/privacy/shared-referrer-polic
 import { EditorProtectionRegistry } from './core/editor-protection/editor-protection.registry';
 import { DraftService } from './core/cache/draft.service';
 import { ReadingLayoutService } from './core/layout/reading-layout.service';
+import { TermsAcceptanceService } from './core/legal/terms-acceptance.service';
 
 @Component({
   selector: 'app-root',
@@ -101,6 +102,9 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly draftService = inject(DraftService);
   /** Wide note reading hides the sidebar; bound on the shell wrapper. */
   protected readonly readingLayout = inject(ReadingLayoutService);
+  private readonly termsAcceptance = inject(TermsAcceptanceService);
+  /** The welcome message waits until the Terms of Service are accepted. */
+  readonly termsAccepted = this.termsAcceptance.accepted;
 
   constructor(
     private keycloak: Keycloak,
@@ -154,6 +158,10 @@ export class AppComponent implements OnInit, OnDestroy {
           this.userDataStore.loadInitialUserDataFromDb(
             userInfo.sub,
             userInfo.given_name
+          );
+          // Ask for the current Terms of Service if not accepted yet.
+          this.termsAcceptance.checkAfterSignIn().catch((error) =>
+            console.error('Could not check the Terms of Service status', error)
           );
           this.latestVisitedResources$ = this.userDataHistoryStore.getHistory$(
             this.userId,

@@ -129,8 +129,9 @@ https://www.codever.dev, before building the server.
   (no localStorage caching), and `prompt()` which opens at most one dialog.
 - `shared/dialog/terms-acceptance-dialog`: standalone dialog opened with
   `disableClose: true` and `closeOnNavigation: false`. Headline depends on
-  `acceptedVersion` being `null`. Decline shows the deletion hint (iziToast,
-  as elsewhere) and calls the existing Keycloak logout.
+  `acceptedVersion` being `null`. The dialog shows the deletion hint next
+  to the buttons (a toast would disappear with the logout redirect);
+  Decline calls the existing logout steps, moved to a `SignOutService`.
 - `AppComponent`, after user data is loaded, calls `getStatus()` and
   `prompt()` if not accepted. The welcome message condition adds "terms
   accepted".

@@ -1,0 +1,69 @@
+<h2 mat-dialog-title>
+  {{ isUpdate ? "We've updated our Terms of Service" : 'Welcome to Codever' }}
+</h2>
+
+<mat-dialog-content>
+  <p>
+    @if (isUpdate) {
+      Please read and accept the new version of our Terms of Service to keep
+      using your account.
+    } @else {
+      Before you start, please read and accept our Terms of Service.
+    }
+  </p>
+  <p class="terms-version">
+    Terms of Service version {{ data.currentVersion }}, effective
+    {{ data.effectiveDate }}
+  </p>
+  <p>
+    <a href="/terms-and-conditions" target="_blank" rel="noopener"
+      >Terms of Service</a
+    >
+    &middot;
+    <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>
+  </p>
+
+  <div class="form-check">
+    <input
+      class="form-check-input"
+      type="checkbox"
+      id="terms-agree"
+      [checked]="agreed()"
+      (change)="onAgreedChange($event)"
+    />
+    <label class="form-check-label" for="terms-agree">
+      I have read and agree to the Terms of Service
+    </label>
+  </div>
+  <p class="mt-2 mb-0 text-muted">
+    Our Privacy Policy explains how we handle your data.
+  </p>
+
+  <p class="mt-2 mb-0 small decline-hint">
+    If you decline, you will be signed out. To have your account deleted,
+    write to <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>.
+  </p>
+
+  @if (errorMessage()) {
+    <p class="mt-2 mb-0 text-danger" role="alert">{{ errorMessage() }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions class="app-dialog-actions">
+  <button
+    type="button"
+    class="btn btn-primary btn-sm me-2"
+    [disabled]="!agreed() || saving()"
+    (click)="accept()"
+  >
+    Accept and continue
+  </button>
+  <button
+    type="button"
+    class="btn btn-outline-secondary btn-sm"
+    [disabled]="saving()"
+    (click)="decline()"
+  >
+    Decline and sign out
+  </button>
+</mat-dialog-actions>

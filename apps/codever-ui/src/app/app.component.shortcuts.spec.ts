@@ -1,4 +1,4 @@
-import { provideZoneChangeDetection } from '@angular/core';
+import { provideZoneChangeDetection, signal } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
@@ -7,6 +7,7 @@ import { SwUpdate } from '@angular/service-worker';
 import { NEVER, of } from 'rxjs';
 import Keycloak from 'keycloak-js';
 import { AppComponent } from './app.component';
+import { TermsAcceptanceService } from './core/legal/terms-acceptance.service';
 import { UserInfoStore } from './core/user/user-info.store';
 import { UserDataStore } from './core/user/userdata.store';
 import { UserDataHistoryStore } from './core/user/userdata.history.store';
@@ -88,6 +89,13 @@ describe('AppComponent quick-access shortcuts', () => {
           useValue: { loginDialogConfig: () => ({}) },
         },
         { provide: ScrollStrategyOptions, useValue: { noop: () => ({}) } },
+        {
+          provide: TermsAcceptanceService,
+          useValue: {
+            accepted: signal(true),
+            checkAfterSignIn: () => Promise.resolve(),
+          },
+        },
         {
           provide: SwUpdate,
           useValue: {

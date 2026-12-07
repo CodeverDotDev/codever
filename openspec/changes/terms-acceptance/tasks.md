@@ -47,24 +47,24 @@
 
 ## 3. Acceptance dialog (codever-ui)
 
-- [ ] 3.1 Add `core/legal/terms-version.ts` and
+- [x] 3.1 Add `core/legal/terms-version.ts` and
       `core/legal/terms-acceptance.service.ts` (`getStatus`, `accept`,
       `prompt` opening at most one dialog, no localStorage caching), and a
       codever-api Jest test that fails if the UI version or effective date
       differ from `terms-version.js`. Verify with Vitest for the service and
       the Jest cross-check.
-- [ ] 3.2 Add the standalone `terms-acceptance-dialog` in `shared/dialog`
+- [x] 3.2 Add the standalone `terms-acceptance-dialog` in `shared/dialog`
       (both headings, version and date, links opening in a new tab,
       unticked checkbox, privacy sentence, "Accept and continue" disabled
       until ticked, "Decline and sign out" with the deletion hint and
       logout), opened with `disableClose: true` and
       `closeOnNavigation: false`. Verify with Vitest for each dialog
       scenario in the spec, including Escape and outside clicks.
-- [ ] 3.3 In `AppComponent`, check the status after user data loads and
+- [x] 3.3 In `AppComponent`, check the status after user data loads and
       prompt when not accepted; show the welcome message only after
       acceptance. Verify with Vitest: new user, outdated version, accepted
       user (no dialog).
-- [ ] 3.4 Add an HTTP interceptor that calls `prompt()` on a 403 with
+- [x] 3.4 Add an HTTP interceptor that calls `prompt()` on a 403 with
       `code: 'TERMS_NOT_ACCEPTED'` and rethrows. Verify with a Vitest case
       for that 403 and one for an unrelated 403.
 

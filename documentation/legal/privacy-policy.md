@@ -67,8 +67,7 @@ home tab and feed settings, and which notices you have dismissed.
 
 ### Terms acceptance
 
-Which version of the Terms of Service you accepted and when. [[Only once
-the acceptance flow is built.]]
+Which version of the Terms of Service you accepted and when.
 
 ### Feedback
 
