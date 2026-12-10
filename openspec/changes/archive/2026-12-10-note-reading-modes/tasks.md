@@ -57,7 +57,7 @@
 ## 5. Verification
 
 - [x] 5.1 `npm test` and `npm run lint` in `apps/codever-ui`
-- [ ] 5.2 Manual check on 1366px, 1920px and a large screen: details page
+- [x] 5.2 Manual check on 1366px, 1920px and a large screen: details page
       with and without a table of contents, a notebook note, a note in a
       list, a shared-link note; wide on/off, fullscreen on/off with Esc,
       wide -> fullscreen -> back, navigating to another note while wide
