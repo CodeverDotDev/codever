@@ -56,6 +56,10 @@ export class NoteContentComponent implements AfterViewInit, AfterViewChecked {
   @Input()
   contentFontSize = 100;
 
+  /** Zoom of code blocks; below `contentFontSize` in wide mode and fullscreen. */
+  @Input()
+  codeFontSize = 100;
+
   // When true (owner viewing their own note), task-list checkboxes can be
   // toggled inline and the change is persisted; otherwise they are read-only.
   @Input()

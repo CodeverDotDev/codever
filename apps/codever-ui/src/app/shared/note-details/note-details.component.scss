@@ -98,6 +98,19 @@
   padding: 0 0 0.4rem 0;
 }
 
+.zoom-divider {
+  margin: 0 0.5rem;
+  color: #adb5bd;
+  user-select: none;
+}
+
+// Wide mode needs room to grow; below 1000px the page is already full width.
+@media (max-width: 999.98px) {
+  .wide-toggle {
+    display: none !important;
+  }
+}
+
 .title-content-separator {
   margin-bottom: 0.1rem;
 }
@@ -107,8 +120,24 @@
   align-items: center;
   gap: 0.15rem;
 
-  .zoom-btn {
-    padding: 0.1rem;
+  .zoom-btn,
+  .view-toggle {
+    padding: 0.1rem 0.25rem;
+  }
+
+  .view-toggle {
+    border: 0;
+    background: transparent;
+    color: inherit;
+
+    &[aria-pressed='true'] {
+      color: #0d6efd;
+    }
+
+    &:disabled {
+      opacity: 0.4;
+      cursor: default;
+    }
   }
 
   .zoom-indicator {
@@ -119,4 +148,10 @@
     cursor: default;
     color: #666;
   }
+}
+
+// Wide mode: the container already uses almost the whole page, so keep the
+// table of contents inside it instead of pushing it into the right gutter.
+:host-context(#wrapper.note-wide) .note-details-wrapper.has-toc {
+  margin-right: 0;
 }

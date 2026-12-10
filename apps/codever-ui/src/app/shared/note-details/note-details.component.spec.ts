@@ -25,6 +25,7 @@ import { EditShortcutService } from '../../core/shortcut/edit-shortcut.service';
 import { ErrorService } from '../../core/error/error.service';
 import { By } from '@angular/platform-browser';
 import { EntryCopyableInfoComponent } from '../copyable-fields/entry-copyable-info.component';
+import { ReadingLayoutService } from '../../core/layout/reading-layout.service';
 
 describe('NoteDetailsComponent favorites', () => {
   let authService: Mocked<Pick<AuthenticationService, 'isLoggedIn'>>;
@@ -544,6 +545,24 @@ describe('NoteDetailsComponent favorites', () => {
       expect(fixture.nativeElement.textContent).not.toContain('Note content');
     });
 
+    it('opens the next note in normal mode at the previous zoom', async () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      fixture.detectChanges();
+      const component = fixture.componentInstance;
+      const layout = TestBed.inject(ReadingLayoutService);
+      component.toggleWide(fixture.nativeElement.querySelector('.card'));
+      component.contentFontSize = 150;
+      expect(layout.wide()).toBe(true);
+
+      paramMap$.next(convertToParamMap({ id: 'note-2' }));
+      fixture.detectChanges();
+
+      expect(component.isWide).toBe(false);
+      expect(layout.wide()).toBe(false);
+      expect(component.contentFontSize).toBe(100);
+      expect(component.codeFontSize).toBe(100);
+    });
+
     it('does not show a router-state note that belongs to the previous id', () => {
       window.history.replaceState({ note }, '');
       const fixture = TestBed.createComponent(NoteDetailsComponent);
@@ -914,6 +933,208 @@ describe('NoteDetailsComponent favorites', () => {
         `${note.title}.ipynb`,
       ]);
       expect(saved[0].blob.type).toBe('application/x-ipynb+json');
+    });
+  });
+
+  describe('reading modes', () => {
+    let cardWidth: number;
+    let activeFullscreen: Element | null;
+    const docProps = ['fullscreenEnabled', 'fullscreenElement'] as const;
+
+    const render = async (inputs: Record<string, unknown> = {}) => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      fixture.componentRef.setInput('note$', of(note));
+      Object.entries(inputs).forEach(([name, value]) =>
+        fixture.componentRef.setInput(name, value)
+      );
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+      const card = fixture.nativeElement.querySelector('.card') as HTMLElement;
+      Object.defineProperty(card, 'clientWidth', { get: () => cardWidth });
+      (card as unknown as { requestFullscreen: () => Promise<void> }).requestFullscreen =
+        () => {
+          activeFullscreen = card;
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        };
+      return fixture;
+    };
+    const settle = async (fixture: {
+      detectChanges(): void;
+      whenStable(): Promise<unknown>;
+    }) => {
+      fixture.detectChanges();
+      await fixture.whenStable();
+      fixture.detectChanges();
+    };
+    const button = (fixture: { nativeElement: HTMLElement }, test: string) =>
+      fixture.nativeElement.querySelector(
+        `[data-test="${test}"]`
+      ) as HTMLButtonElement;
+    const exitFullscreen = () => {
+      activeFullscreen = null;
+      document.dispatchEvent(new Event('fullscreenchange'));
+    };
+
+    beforeEach(() => {
+      cardWidth = 1000;
+      activeFullscreen = null;
+      Object.defineProperty(document, 'fullscreenEnabled', {
+        configurable: true,
+        get: () => true,
+      });
+      Object.defineProperty(document, 'fullscreenElement', {
+        configurable: true,
+        get: () => activeFullscreen,
+      });
+      Object.defineProperty(document, 'exitFullscreen', {
+        configurable: true,
+        value: () => {
+          exitFullscreen();
+          return Promise.resolve();
+        },
+      });
+    });
+    afterEach(() => {
+      docProps.forEach((prop) => delete (document as unknown as Record<string, unknown>)[prop]);
+      delete (document as unknown as Record<string, unknown>)['exitFullscreen'];
+      TestBed.inject(ReadingLayoutService).setWide(false);
+    });
+
+    it('groups zoom and view toggles below the title', async () => {
+      const fixture = await render();
+      const bar = fixture.nativeElement.querySelector('.zoom-bar') as HTMLElement;
+
+      expect(bar.querySelector('.zoom-divider')?.getAttribute('aria-hidden')).toBe('true');
+      expect(bar.querySelector('[data-test="wide-toggle"]')).not.toBeNull();
+      expect(bar.querySelector('[data-test="fullscreen-toggle"]')).not.toBeNull();
+      expect(
+        fixture.nativeElement.querySelector('.header-wrapper .fa-expand')
+      ).toBeNull();
+    });
+
+    it('offers no wide toggle in lists or search results', async () => {
+      expect(button(await render({ partOfList: true }), 'wide-toggle')).toBeNull();
+      expect(button(await render({ inSearchResults: true }), 'wide-toggle')).toBeNull();
+      expect(
+        button(await render({ partOfList: true }), 'fullscreen-toggle')
+      ).not.toBeNull();
+    });
+
+    it('offers wide mode on shared-link notes', async () => {
+      expect(button(await render({ isSharedView: true }), 'wide-toggle')).not.toBeNull();
+    });
+
+    it('widens the layout and fits the zoom to the new width', async () => {
+      const fixture = await render();
+      const layout = TestBed.inject(ReadingLayoutService);
+
+      button(fixture, 'wide-toggle').click();
+      cardWidth = 1480;
+      await settle(fixture);
+
+      expect(layout.wide()).toBe(true);
+      expect(fixture.componentInstance.contentFontSize).toBe(150);
+      // code gets half of the 50% boost, rounded down to 10%
+      expect(fixture.componentInstance.codeFontSize).toBe(120);
+      const content = fixture.nativeElement.querySelector(
+        '.note-zoomable-content'
+      ) as HTMLElement;
+      expect(content.style.getPropertyValue('--code-scale')).toBe('0.8');
+      expect(content.getAttribute('data-content-font-size')).toBe('120');
+      expect(button(fixture, 'wide-toggle').getAttribute('aria-pressed')).toBe('true');
+      expect(fixture.nativeElement.querySelector('.note-reading-cap')).not.toBeNull();
+    });
+
+    it('restores the exact previous zoom when wide mode ends', async () => {
+      const fixture = await render();
+      const component = fixture.componentInstance;
+      component.zoomIn();
+      button(fixture, 'wide-toggle').click();
+      cardWidth = 1500;
+      await settle(fixture);
+      expect([component.contentFontSize, component.codeFontSize]).toEqual([150, 130]);
+      component.zoomIn();
+      component.zoomIn();
+      expect([component.contentFontSize, component.codeFontSize]).toEqual([170, 150]);
+
+      button(fixture, 'wide-toggle').click();
+      await settle(fixture);
+
+      expect(component.contentFontSize).toBe(110);
+      expect(component.codeFontSize).toBe(110);
+      expect(TestBed.inject(ReadingLayoutService).wide()).toBe(false);
+      expect(fixture.nativeElement.querySelector('.note-reading-cap')).toBeNull();
+    });
+
+    it('raises the zoom with the fullscreen width, capped at 200%', async () => {
+      const fixture = await render();
+      const component = fixture.componentInstance;
+      const card = fixture.nativeElement.querySelector('.card') as HTMLElement;
+      (card as unknown as { requestFullscreen: () => Promise<void> }).requestFullscreen =
+        () => {
+          activeFullscreen = card;
+          cardWidth = 3500;
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        };
+
+      button(fixture, 'fullscreen-toggle').click();
+      await settle(fixture);
+      expect(component.contentFontSize).toBe(200);
+      expect(component.codeFontSize).toBe(150);
+      expect(button(fixture, 'wide-toggle').disabled).toBe(true);
+
+      // Esc: the browser ends fullscreen without the toggle
+      exitFullscreen();
+      await settle(fixture);
+      expect(component.isFullScreen).toBe(false);
+      expect(component.contentFontSize).toBe(100);
+      expect(component.codeFontSize).toBe(100);
+    });
+
+    it('returns from fullscreen to wide mode, then to the original zoom', async () => {
+      const fixture = await render();
+      const component = fixture.componentInstance;
+      const card = fixture.nativeElement.querySelector('.card') as HTMLElement;
+      (card as unknown as { requestFullscreen: () => Promise<void> }).requestFullscreen =
+        () => {
+          activeFullscreen = card;
+          cardWidth = 1920;
+          document.dispatchEvent(new Event('fullscreenchange'));
+          return Promise.resolve();
+        };
+
+      button(fixture, 'wide-toggle').click();
+      cardWidth = 1500;
+      await settle(fixture);
+      expect([component.contentFontSize, component.codeFontSize]).toEqual([150, 120]);
+
+      button(fixture, 'fullscreen-toggle').click();
+      await settle(fixture);
+      // text 150 -> 190; code gets half of the 40% boost: 120 -> 140
+      expect([component.contentFontSize, component.codeFontSize]).toEqual([190, 140]);
+
+      exitFullscreen();
+      await settle(fixture);
+      expect(component.isWide).toBe(true);
+      expect([component.contentFontSize, component.codeFontSize]).toEqual([150, 120]);
+
+      button(fixture, 'wide-toggle').click();
+      await settle(fixture);
+      expect([component.contentFontSize, component.codeFontSize]).toEqual([100, 100]);
+    });
+
+    it('leaves wide mode when the page is left', async () => {
+      const fixture = await render();
+      button(fixture, 'wide-toggle').click();
+      await settle(fixture);
+      expect(TestBed.inject(ReadingLayoutService).wide()).toBe(true);
+
+      fixture.destroy();
+
+      expect(TestBed.inject(ReadingLayoutService).wide()).toBe(false);
     });
   });
 });

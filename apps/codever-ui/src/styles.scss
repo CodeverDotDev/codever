@@ -173,6 +173,17 @@ pre {
   font-size: 0.8125em;
 }
 
+// Wide mode and fullscreen zoom code less than text (--code-scale < 1), so
+// long lines keep more columns. Notebook code cells scale as a whole, so
+// their source and outputs are not scaled twice.
+.note-zoomable-content :is(.note-markdown, .notebook-markdown-cell) pre {
+  font-size: calc(0.8125em * var(--code-scale, 1));
+}
+
+.note-zoomable-content .notebook-code-cell {
+  font-size: calc(1em * var(--code-scale, 1));
+}
+
 // Remove the light grey background/border when the code block uses highlight.js dark theme
 pre:has(code.hljs) {
   background-color: transparent;
@@ -366,6 +377,31 @@ label {
 
 .title-content-separator {
   margin: 0 0 0.5rem 0;
+}
+
+// Wide note reading mode: hide the sidebar and widen the main container.
+#wrapper.note-wide {
+  #sidebar-wrapper {
+    display: none;
+  }
+
+  .container {
+    max-width: min(1600px, calc(100vw - 4rem));
+  }
+}
+
+// Wide mode and fullscreen: cap prose at about 110 characters at the current
+// zoom and centre it. One width for all text (based on rem and the zoom, not
+// each element's own font size) keeps headings and paragraphs aligned. Code
+// blocks, tables, images and notebook outputs keep the full width.
+.note-reading-cap {
+  .note-markdown,
+  .notebook-markdown-cell {
+    > :is(p, ul, ol, dl, h1, h2, h3, h4, h5, h6, blockquote) {
+      max-width: calc(55rem * var(--note-zoom, 1));
+      margin-inline: auto;
+    }
+  }
 }
 
 .scrollable-div-fullscreen {

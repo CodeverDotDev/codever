@@ -42,6 +42,7 @@ import { AsyncPipe } from '@angular/common';
 import { updateSharedReferrerPolicy } from './core/privacy/shared-referrer-policy';
 import { EditorProtectionRegistry } from './core/editor-protection/editor-protection.registry';
 import { DraftService } from './core/cache/draft.service';
+import { ReadingLayoutService } from './core/layout/reading-layout.service';
 
 @Component({
   selector: 'app-root',
@@ -98,6 +99,8 @@ export class AppComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
   private readonly editorProtection = inject(EditorProtectionRegistry);
   private readonly draftService = inject(DraftService);
+  /** Wide note reading hides the sidebar; bound on the shell wrapper. */
+  protected readonly readingLayout = inject(ReadingLayoutService);
 
   constructor(
     private keycloak: Keycloak,

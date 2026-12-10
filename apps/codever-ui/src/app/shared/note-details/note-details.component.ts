@@ -56,6 +56,8 @@ import {
   EditShortcutContext,
   EditShortcutService,
 } from '../../core/shortcut/edit-shortcut.service';
+import { ReadingLayoutService } from '../../core/layout/reading-layout.service';
+import { fitZoom } from './fit-zoom';
 
 type NoteDetailsResource =
   | Note
@@ -118,7 +120,24 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   readonly ZOOM_MIN = 50;
   readonly ZOOM_MAX = 200;
   readonly ZOOM_DEFAULT = 100;
+  /** Highest zoom wide mode sets on its own; the user can still zoom further. */
+  readonly WIDE_ZOOM_MAX = 150;
   contentFontSize = this.ZOOM_DEFAULT;
+
+  /** Wide mode: sidebar hidden, wider note, larger zoom. Never remembered. */
+  isWide = false;
+  /**
+   * How far code is zoomed below the text: wide mode and fullscreen give
+   * code only half of the zoom they add to the text, so code keeps more
+   * columns. 0 in normal mode.
+   */
+  private codeZoomOffset = 0;
+  /** Zoom (and code offset) to restore when wide mode or fullscreen ends. */
+  private zoomBeforeWide: number | null = null;
+  private zoomBeforeFullscreen: number | null = null;
+  private codeOffsetBeforeWide = 0;
+  private codeOffsetBeforeFullscreen = 0;
+  private widthBeforeFullscreen = 0;
 
   tocHeadings: TocHeading[] = [];
   scrollStrategy: ScrollStrategy;
@@ -127,6 +146,7 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   private readonly injector = inject(Injector);
   private readonly editShortcutService = inject(EditShortcutService);
   private readonly errorService = inject(ErrorService);
+  private readonly readingLayout = inject(ReadingLayoutService);
 
   /** Latest displayed note and user id, for the details page's `e` shortcut. */
   private currentNote: NoteDetailsResource | null = null;
@@ -230,6 +250,7 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
     this.note$ = this.withTableOfContents(this.note$);
 
     if (isNoteChange) {
+      this.exitWide();
       this.tocHeadings = [];
       this.markdownCopied = false;
       this.changeDetectorRef.markForCheck();
@@ -238,6 +259,7 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   }
 
   ngOnDestroy(): void {
+    this.exitWide();
     this.routeIdSubscription?.unsubscribe();
     this.userIdSubscription?.unsubscribe();
     this.editShortcutService.unregister(this.editShortcutContext);
@@ -246,6 +268,82 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   /** A single note's own page, not a list, search result or shared link. */
   protected isDetailsPage(): boolean {
     return !this.partOfList && !this.inSearchResults && !this.isSharedView;
+  }
+
+  /** Wide mode is offered on a single note's page, shared links included. */
+  protected canWiden(): boolean {
+    return !this.partOfList && !this.inSearchResults;
+  }
+
+  /** Line length is capped while the note is wider than normal. */
+  protected get isReadingCapped(): boolean {
+    return this.isWide || this.isFullScreen;
+  }
+
+  /** Zoom of code blocks and notebook code cells. */
+  get codeFontSize(): number {
+    return Math.max(this.ZOOM_MIN, this.contentFontSize - this.codeZoomOffset);
+  }
+
+  /**
+   * Applies a reading mode's fitted zoom to the text and half of the added
+   * zoom (rounded down to 10%) to code.
+   */
+  private applyModeZoom(zoomBefore: number, fittedZoom: number): void {
+    const boost = fittedZoom - zoomBefore;
+    const codeBoost = Math.floor(boost / 2 / 10) * 10;
+    this.codeZoomOffset += boost - codeBoost;
+    this.contentFontSize = fittedZoom;
+  }
+
+  toggleWide(card: HTMLElement): void {
+    if (this.isFullScreen) {
+      return;
+    }
+    if (this.isWide) {
+      this.exitWide();
+      return;
+    }
+    const oldWidth = card.clientWidth;
+    this.zoomBeforeWide = this.contentFontSize;
+    this.codeOffsetBeforeWide = this.codeZoomOffset;
+    this.isWide = true;
+    this.readingLayout.setWide(true);
+    // Measure once the shell has hidden the sidebar and widened the page.
+    afterNextRender(
+      {
+        read: () => {
+          if (!this.isWide || this.zoomBeforeWide === null) {
+            return;
+          }
+          this.applyModeZoom(
+            this.contentFontSize,
+            fitZoom(
+              this.contentFontSize,
+              oldWidth,
+              card.clientWidth,
+              this.WIDE_ZOOM_MAX
+            )
+          );
+          this.changeDetectorRef.markForCheck();
+        },
+      },
+      { injector: this.injector }
+    );
+  }
+
+  /** Leaves wide mode, restoring the sidebar and the exact previous zoom. */
+  private exitWide(): void {
+    if (!this.isWide) {
+      return;
+    }
+    this.isWide = false;
+    this.readingLayout.setWide(false);
+    if (this.zoomBeforeWide !== null) {
+      this.contentFontSize = this.zoomBeforeWide;
+      this.codeZoomOffset = this.codeOffsetBeforeWide;
+    }
+    this.zoomBeforeWide = null;
   }
 
   /** Same condition as the Edit button: the signed-in owner. */
@@ -596,6 +694,7 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
         this.exitNativeFullscreen();
       } else {
         this.fullscreenEl = part;
+        this.widthBeforeFullscreen = part.clientWidth;
         this.requestNativeFullscreen(part);
       }
     }
@@ -605,13 +704,49 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   @HostListener('document:webkitfullscreenchange', ['$event'])
   fullscreenChangeHandler(event: Event) {
     if (this.isNativeFullscreenEnabled()) {
+      const wasFullScreen = this.isFullScreen;
+      const element = this.fullscreenEl;
       this.isFullScreen =
         !!this.getActiveFullscreenElement() &&
         this.getActiveFullscreenElement() === this.fullscreenEl;
       if (!this.getActiveFullscreenElement()) {
         this.fullscreenEl = null;
       }
+      if (!wasFullScreen && this.isFullScreen && element) {
+        this.zoomBeforeFullscreen = this.contentFontSize;
+        this.codeOffsetBeforeFullscreen = this.codeZoomOffset;
+        this.fitFullscreenZoom(element, true);
+      } else if (wasFullScreen && !this.isFullScreen) {
+        // Toggle and Esc both end here: restore the exact previous zoom.
+        if (this.zoomBeforeFullscreen !== null) {
+          this.contentFontSize = this.zoomBeforeFullscreen;
+          this.codeZoomOffset = this.codeOffsetBeforeFullscreen;
+        }
+        this.zoomBeforeFullscreen = null;
+      }
     }
+  }
+
+  private fitFullscreenZoom(element: HTMLElement, retry: boolean): void {
+    if (!this.isFullScreen || this.zoomBeforeFullscreen === null) {
+      return;
+    }
+    const width = element.clientWidth;
+    if (retry && width <= this.widthBeforeFullscreen) {
+      // Some browsers report the change before the new layout.
+      requestAnimationFrame(() => this.fitFullscreenZoom(element, false));
+      return;
+    }
+    this.applyModeZoom(
+      this.zoomBeforeFullscreen,
+      fitZoom(
+        this.zoomBeforeFullscreen,
+        this.widthBeforeFullscreen,
+        width,
+        this.ZOOM_MAX
+      )
+    );
+    this.changeDetectorRef.markForCheck();
   }
 
   zoomIn() {

@@ -2,7 +2,9 @@
 
 <div #noteContentDiv class="note-zoomable-content" appMarkedImageWidth appCopyCodeButton appFullscreenCodeButton
   [style.fontSize.%]="contentFontSize"
-  [attr.data-content-font-size]="contentFontSize">
+  [style.--note-zoom]="contentFontSize / 100"
+  [style.--code-scale]="codeFontSize / contentFontSize"
+  [attr.data-content-font-size]="codeFontSize">
   <div #noteContent [ngClass]="{
     more_text: showMoreText || !partOfList || isFullScreen,
     less_text_note: partOfList && viewHeight > maxNoteHeightInList && !isFullScreen && !showMoreText
@@ -10,7 +12,7 @@
     @if (note.contentType === 'notebook') {
       <app-notebook-renderer [ipynbJson]="note.notebookContent" />
     } @else {
-      <p [innerHtml]="note.content | stripFrontMatter | md2html"></p>
+      <p class="note-markdown" [innerHtml]="note.content | stripFrontMatter | md2html"></p>
     }
     <app-entry-copyable-info [fields]="note.copyableFields" [origin]="note.origin"
       [sourceFileName]="note.sourceFileName"

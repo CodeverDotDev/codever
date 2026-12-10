@@ -132,32 +132,51 @@
                 <i class="fas fa-file-download fa-lg"></i>
               </span>
               }
-              <span class="note-action-btn" title="Toggle Fullscreen" (click)="toggleFullScreen(noteEntry)">
-              @if (!isFullScreen) {
-                <i class="fas fa-expand fa-lg"></i>
-              }
-                @if (isFullScreen) {
-                  <i class="fas fa-compress fa-lg"></i>
-                }
-            </span>
             </div>
           </div>
           <hr class="title-content-separator" />
           <div class="zoom-bar">
-          <span class="zoom-group">
-            <span class="note-action-btn zoom-btn" title="Zoom out" (click)="zoomOut()">
-              <i class="fas fa-search-minus"></i>
+            <span class="zoom-group">
+              <span class="note-action-btn zoom-btn" title="Zoom out" (click)="zoomOut()">
+                <i class="fas fa-search-minus"></i>
+              </span>
+              <span class="zoom-indicator" title="Zoom level">{{ contentFontSize }}%</span>
+              <span class="note-action-btn zoom-btn" title="Zoom in" (click)="zoomIn()">
+                <i class="fas fa-search-plus"></i>
+              </span>
             </span>
-            <span class="zoom-indicator" title="Zoom level">{{ contentFontSize }}%</span>
-            <span class="note-action-btn zoom-btn" title="Zoom in" (click)="zoomIn()">
-              <i class="fas fa-search-plus"></i>
+            <span class="zoom-divider" aria-hidden="true">|</span>
+            <span class="zoom-group view-group">
+              @if (canWiden()) {
+                <button
+                  type="button"
+                  class="note-action-btn view-toggle wide-toggle"
+                  data-test="wide-toggle"
+                  [attr.aria-pressed]="isWide"
+                  [disabled]="isFullScreen"
+                  [title]="isWide ? 'Exit wide mode' : 'Wide mode'"
+                  (click)="toggleWide(noteEntry)"
+                >
+                  <i [ngClass]="isWide ? 'fas fa-compress-alt' : 'fas fa-arrows-alt-h'"></i>
+                </button>
+              }
+              <button
+                type="button"
+                class="note-action-btn view-toggle"
+                data-test="fullscreen-toggle"
+                [attr.aria-pressed]="isFullScreen"
+                [title]="isFullScreen ? 'Exit fullscreen' : 'Fullscreen'"
+                (click)="toggleFullScreen(noteEntry)"
+              >
+                <i [ngClass]="isFullScreen ? 'fas fa-compress' : 'fas fa-expand'"></i>
+              </button>
             </span>
-          </span>
           </div>
-          <div [ngClass]="{'scrollable-div-fullscreen': isFullScreen}">
+          <div [ngClass]="{'scrollable-div-fullscreen': isFullScreen, 'note-reading-cap': isReadingCapped}">
             <app-note-content [note]="note" [queryText]="queryText" [partOfList]="partOfList"
                               [showMoreText]="showMoreText" [isFullScreen]="isFullScreen"
                               [contentFontSize]="contentFontSize"
+                              [codeFontSize]="codeFontSize"
                               [editable]="!isSharedView && (userId$ | async) === note.userId"
                               [reorderableFields]="isDetailsPage() && (userId$ | async) === note.userId"
                               (copyableFieldsReordered)="onCopyableFieldsReordered(note, $event)" />

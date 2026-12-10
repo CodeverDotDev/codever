@@ -15,6 +15,7 @@ import { UserDataStore } from './core/user/userdata.store';
 import { UserDataHistoryStore } from './core/user/userdata.history.store';
 import { UserDataPinnedStore } from './core/user/userdata.pinned.store';
 import { LoginDialogHelperService } from './core/login-dialog-helper.service';
+import { ReadingLayoutService } from './core/layout/reading-layout.service';
 
 /**
  * The sidebar shows an Admin link right under Dashboard, only for users with
@@ -103,5 +104,22 @@ describe('AppComponent sidebar admin link', () => {
     const sidebar = renderSidebar({ authenticated: false });
 
     expect(sidebar.querySelector('a.sidebar-admin-link')).toBeNull();
+  });
+});
+
+describe('AppComponent wide note layout', () => {
+  it('marks the shell wrapper while wide note reading is on', () => {
+    const sidebar = renderSidebar({ authenticated: false });
+    const wrapper = sidebar.closest('#wrapper');
+    const layout = TestBed.inject(ReadingLayoutService);
+    expect(wrapper.classList).not.toContain('note-wide');
+
+    layout.setWide(true);
+    TestBed.tick();
+    expect(wrapper.classList).toContain('note-wide');
+
+    layout.setWide(false);
+    TestBed.tick();
+    expect(wrapper.classList).not.toContain('note-wide');
   });
 });
