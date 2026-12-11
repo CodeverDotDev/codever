@@ -1126,6 +1126,139 @@ describe('NoteDetailsComponent favorites', () => {
       expect([component.contentFontSize, component.codeFontSize]).toEqual([100, 100]);
     });
 
+    describe('keyboard', () => {
+      const press = (
+        key: string,
+        init: KeyboardEventInit = {},
+        target: EventTarget = window
+      ) => {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true,
+          ...init,
+        });
+        target.dispatchEvent(event);
+        return event;
+      };
+
+      it('toggles wide mode with w and restores the zoom', async () => {
+        const fixture = await render();
+        const component = fixture.componentInstance;
+
+        const event = press('w');
+        cardWidth = 1500;
+        await settle(fixture);
+        expect(event.defaultPrevented).toBe(true);
+        expect(component.isWide).toBe(true);
+        expect(component.contentFontSize).toBe(150);
+
+        press('w');
+        await settle(fixture);
+        expect(component.isWide).toBe(false);
+        expect(component.contentFontSize).toBe(100);
+      });
+
+      it('leaves wide mode with Esc', async () => {
+        const fixture = await render();
+        const component = fixture.componentInstance;
+        press('w');
+        await settle(fixture);
+
+        press('Escape');
+        await settle(fixture);
+
+        expect(component.isWide).toBe(false);
+        expect(TestBed.inject(ReadingLayoutService).wide()).toBe(false);
+      });
+
+      it('ignores Esc when wide mode is off or the key was handled', async () => {
+        const fixture = await render();
+        const component = fixture.componentInstance;
+        expect(press('Escape').defaultPrevented).toBe(false);
+
+        press('w');
+        await settle(fixture);
+        const handled = new KeyboardEvent('keydown', {
+          key: 'Escape',
+          cancelable: true,
+        });
+        handled.preventDefault();
+        window.dispatchEvent(handled);
+
+        expect(component.isWide).toBe(true);
+      });
+
+      it('ignores the keys while typing, with modifiers or on repeat', async () => {
+        const fixture = await render();
+        const component = fixture.componentInstance;
+        const input = document.createElement('input');
+        document.body.appendChild(input);
+
+        press('w', {}, input);
+        press('w', { ctrlKey: true });
+        press('w', { metaKey: true });
+        press('w', { repeat: true });
+        input.remove();
+
+        expect(component.isWide).toBe(false);
+      });
+
+      it('ignores the keys while a dialog is open or in fullscreen', async () => {
+        const fixture = await render();
+        const component = fixture.componentInstance;
+        dialog.openDialogs = [{}];
+        press('w');
+        expect(component.isWide).toBe(false);
+        dialog.openDialogs = [];
+
+        button(fixture, 'fullscreen-toggle').click();
+        await settle(fixture);
+        press('w');
+        expect(component.isWide).toBe(false);
+      });
+
+      it('lets Esc close a code block fullscreen view without leaving wide mode', async () => {
+        note = { ...note, content: '```\nconst a = 1;\n```' };
+        const fixture = await render();
+        press('w');
+        await settle(fixture);
+        const codeButton = fixture.nativeElement.querySelector(
+          '.fullscreen-code-btn'
+        ) as HTMLButtonElement;
+        codeButton.click();
+        expect(document.querySelector('.fullscreen-code-overlay')).not.toBeNull();
+
+        press('Escape', {}, document);
+
+        expect(document.querySelector('.fullscreen-code-overlay')).toBeNull();
+        expect(fixture.componentInstance.isWide).toBe(true);
+      });
+
+      it('ignores w in lists and on narrow screens', async () => {
+        const list = await render({ partOfList: true });
+        press('w');
+        expect(list.componentInstance.isWide).toBe(false);
+        list.destroy();
+
+        const fixture = await render();
+        const width = window.innerWidth;
+        Object.defineProperty(window, 'innerWidth', {
+          configurable: true,
+          value: 800,
+        });
+        try {
+          press('w');
+          expect(fixture.componentInstance.isWide).toBe(false);
+        } finally {
+          Object.defineProperty(window, 'innerWidth', {
+            configurable: true,
+            value: width,
+          });
+        }
+      });
+    });
+
     it('leaves wide mode when the page is left', async () => {
       const fixture = await render();
       button(fixture, 'wide-toggle').click();

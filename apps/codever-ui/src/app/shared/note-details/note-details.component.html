@@ -154,7 +154,7 @@
                   data-test="wide-toggle"
                   [attr.aria-pressed]="isWide"
                   [disabled]="isFullScreen"
-                  [title]="isWide ? 'Exit wide mode' : 'Wide mode'"
+                  [title]="isWide ? 'Exit wide mode (w or Esc)' : 'Wide mode (w)'"
                   (click)="toggleWide(noteEntry)"
                 >
                   <i [ngClass]="isWide ? 'fas fa-compress-alt' : 'fas fa-arrows-alt-h'"></i>

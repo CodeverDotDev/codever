@@ -12,6 +12,7 @@ import {
   OnInit,
   ChangeDetectionStrategy,
   Output,
+  ViewChild,
 } from '@angular/core';
 import { Note } from '../../core/model/note';
 import {
@@ -58,6 +59,10 @@ import {
 } from '../../core/shortcut/edit-shortcut.service';
 import { ReadingLayoutService } from '../../core/layout/reading-layout.service';
 import { fitZoom } from './fit-zoom';
+import {
+  hasCommandModifier,
+  isEditableTarget,
+} from '../../core/shortcut/keyboard-guard.util';
 
 type NoteDetailsResource =
   | Note
@@ -123,6 +128,11 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   /** Highest zoom wide mode sets on its own; the user can still zoom further. */
   readonly WIDE_ZOOM_MAX = 150;
   contentFontSize = this.ZOOM_DEFAULT;
+
+  @ViewChild('noteEntry') private noteEntryRef?: ElementRef<HTMLElement>;
+
+  /** Narrowest viewport that shows the wide toggle (see the component styles). */
+  private static readonly WIDE_MIN_VIEWPORT = 1000;
 
   /** Wide mode: sidebar hidden, wider note, larger zoom. Never remembered. */
   isWide = false;
@@ -330,6 +340,41 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
       },
       { injector: this.injector }
     );
+  }
+
+  /**
+   * `w` toggles wide mode and Esc leaves it. Listens on window so that
+   * document-level handlers (a code block's fullscreen view) and focused
+   * controls (the search box) see the key first and can mark it handled.
+   */
+  @HostListener('window:keydown', ['$event'])
+  onWideModeKey(event: KeyboardEvent): void {
+    const isW = event.key === 'w' || event.key === 'W';
+    const isEscape = event.key === 'Escape';
+    if (
+      (!isW && !isEscape) ||
+      (isEscape && !this.isWide) ||
+      !this.canWiden() ||
+      this.isFullScreen ||
+      event.repeat ||
+      event.defaultPrevented ||
+      hasCommandModifier(event) ||
+      isEditableTarget(event.target) ||
+      this.noteShareDialog.openDialogs.length > 0 ||
+      window.innerWidth < NoteDetailsComponent.WIDE_MIN_VIEWPORT
+    ) {
+      return;
+    }
+    const card = this.noteEntryRef?.nativeElement;
+    if (!card) {
+      return;
+    }
+    event.preventDefault();
+    if (isEscape) {
+      this.exitWide();
+    } else {
+      this.toggleWide(card);
+    }
   }
 
   /** Leaves wide mode, restoring the sidebar and the exact previous zoom. */

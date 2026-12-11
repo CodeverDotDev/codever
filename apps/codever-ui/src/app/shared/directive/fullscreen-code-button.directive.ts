@@ -138,6 +138,8 @@ export class FullscreenCodeButtonDirective implements AfterViewChecked {
 
         const escHandler = (e: KeyboardEvent) => {
           if (e.key === 'Escape') {
+            // Handled here: page-level Escape (wide mode) must not also act.
+            e.preventDefault();
             closeOverlay();
           }
         };
