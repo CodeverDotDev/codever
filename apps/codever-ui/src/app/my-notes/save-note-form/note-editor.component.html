@@ -254,6 +254,9 @@
                   >
                 </textarea>
               }
+              <small class="text-body-secondary float-start mt-1" data-test="sensitive-data-hint">
+                Notes aren't meant for passwords, secrets or other sensitive data.
+              </small>
               <div class="description-chars-counter">
                 {{ content.value ? content.value.length : 0 }} / {{maxNumberOfCharacters}}
               </div>
