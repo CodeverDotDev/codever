@@ -5,6 +5,10 @@
  * that uses the app's database connection (the test file required app.js).
  * Suites with their own database and a mocked Keycloak mock the acceptance
  * check instead.
+ *
+ * The app's database is also the local development database, so the
+ * acceptances recorded here are deleted after the suite; acceptances that
+ * already existed (e.g. given in the browser) are left alone.
  */
 const mongoose = require('mongoose');
 const path = require('path');
@@ -17,12 +21,16 @@ const realmUsersFile = path.resolve(
   '../../../../../docker-compose-setup/keycloak-export-import/bookmarks-users-0.json'
 );
 
+/* ids of the acceptances this suite created */
+let createdIds = [];
+
 beforeAll(async () => {
+  createdIds = [];
   if (mongoose.connection.readyState === 0) {
     return;
   }
   const { users } = JSON.parse(fs.readFileSync(realmUsersFile, 'utf8'));
-  await Promise.all(
+  const results = await Promise.all(
     users.map((user) =>
       TermsAcceptance.updateOne(
         { userId: user.id, version: termsVersion.version },
@@ -38,4 +46,16 @@ beforeAll(async () => {
       )
     )
   );
+  createdIds = results
+    .map((result) => result.upsertedId)
+    .filter((id) => id != null);
+});
+
+// registered before the suite's own afterAll, so it runs while connected
+afterAll(async () => {
+  if (createdIds.length === 0 || mongoose.connection.readyState !== 1) {
+    return;
+  }
+  await TermsAcceptance.deleteMany({ _id: { $in: createdIds } });
+  createdIds = [];
 });
