@@ -3,6 +3,9 @@ var cheerio = require('cheerio');
 
 const HttpStatus = require('http-status-codes/index');
 const { fetchPublicPage } = require('../../common/outbound/fetch-public-page');
+const {
+  validStackoverflowQuestionId,
+} = require('../../common/validation/outbound-path-ids');
 
 /* scrape URL for data:
   - title
@@ -73,10 +76,9 @@ let getYoutubeVideoData = async (youtubeVideoId) => {
 };
 
 let getStackoverflowQuestionData = async (stackoverflowQuestionId) => {
+  const questionId = validStackoverflowQuestionId(stackoverflowQuestionId);
   const response = await request
-    .get(
-      `https://api.stackexchange.com/2.2/questions/${stackoverflowQuestionId}`
-    )
+    .get(`https://api.stackexchange.com/2.2/questions/${questionId}`)
     .query({ site: 'stackoverflow' })
     .query({
       key:

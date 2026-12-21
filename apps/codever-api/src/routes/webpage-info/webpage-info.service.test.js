@@ -134,3 +134,41 @@ describe('WebpageInfoService.getScrapedDataForLocation', () => {
     ).resolves.toBeUndefined();
   });
 });
+
+describe('WebpageInfoService.getStackoverflowQuestionData', () => {
+  afterEach(() => jest.resetAllMocks());
+
+  it('rejects a question id that is not a number without sending a request', async () => {
+    await expect(
+      WebpageInfoService.getStackoverflowQuestionData('123/answers')
+    ).rejects.toThrow(ValidationError);
+    expect(request.get).not.toHaveBeenCalled();
+  });
+
+  it('requests the question by its numeric id', async () => {
+    const query = jest.fn(() => chain);
+    const chain = {
+      query,
+      then: (resolve) =>
+        resolve({
+          body: {
+            items: [{ tags: ['js'], title: 'Q', creation_date: 1700000000 }],
+          },
+        }),
+    };
+    request.get.mockReturnValue(chain);
+
+    const info = await WebpageInfoService.getStackoverflowQuestionData(
+      '11227809'
+    );
+
+    expect(request.get).toHaveBeenCalledWith(
+      'https://api.stackexchange.com/2.2/questions/11227809'
+    );
+    expect(info).toEqual({
+      title: 'Q',
+      tags: ['js'],
+      publishedOn: '2023-11-14',
+    });
+  });
+});

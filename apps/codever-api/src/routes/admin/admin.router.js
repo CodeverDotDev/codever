@@ -8,6 +8,9 @@ const bookmarkRequestMapper = require('../../common/mappers/bookmark-request.map
 const common = require('../../common/config');
 const config = common.config();
 const AdminService = require('./admin.service');
+const {
+  validKeycloakUserId,
+} = require('../../common/validation/outbound-path-ids');
 const AdminModerationService = require('./admin-moderation.service');
 const AdminAuditService = require('./admin-audit.service');
 const AdminOverviewService = require('./admin-overview.service');
@@ -374,10 +377,12 @@ adminRouter.delete(
   '/users/:userId',
   keycloak.protect('realm:KEYCLOAK_REALM_ADMIN'),
   async (request, response) => {
-    const userId = request.params.userId;
+    const userId = validKeycloakUserId(request.params.userId);
     const userDeletedResponse = await superagent
       .delete(
-        `${process.env.KEYCLOAK_SERVER_URL}/admin/realms/${process.env.KEYCLOAK_REALM}/users/${userId}`
+        `${process.env.KEYCLOAK_SERVER_URL}/admin/realms/${
+          process.env.KEYCLOAK_REALM
+        }/users/${encodeURIComponent(userId)}`
       )
       .set('Authorization', request.headers.authorization);
 
