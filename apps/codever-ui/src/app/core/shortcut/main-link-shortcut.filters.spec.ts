@@ -79,6 +79,7 @@ describe('QuickAccessResourcesComponent Enter handler', () => {
       {} as never,
       shortcut,
       { getUserId$: () => ({ subscribe: () => undefined }) } as never,
+      {} as never,
       {} as never
     );
   });
@@ -133,6 +134,8 @@ describe('HotKeysDialogComponent Enter handler', () => {
       dialogRef as never,
       {} as never,
       shortcut,
+      {} as never,
+      {} as never,
       {
         resources$: { subscribe: () => ({ unsubscribe: () => undefined }) },
         title: 'Pinned',

@@ -60,9 +60,9 @@
               [class.my-notes-last-search]="isPrivateResource(resource) && isNote(resource)"
               [class.public-notes-last-search]="isPublicResource(resource) && isNote(resource)"
               [class.collection-last-search]="isCollection(resource)"
-              (click)="navigateToDetails(resource)"
-              (auxclick)="isBookmark(resource) && goToMainLink($event, resource)"
-              target="_blank"
+              [href]="detailsHref(resource)"
+              (click)="onEntryClick($event, resource)"
+              (auxclick)="onEntryAuxClick($event, resource)"
               matTooltip="{{ getTooltip(resource) }}"
               [matTooltipPosition]="'right'"
               >
@@ -79,6 +79,7 @@
                 <span
                   class="jump-to-main-link-icon"
                   (click)="goToMainLink($event, resource)"
+                  (auxclick)="onMainLinkAuxClick($event, resource)"
                   title="Jump to main link"
                   >
                   <i class="fas fa-external-link-alt"></i>
@@ -88,6 +89,7 @@
                 <span
                   class="collection-contents-icon"
                   (click)="openCollectionContents($event, resource)"
+                  (auxclick)="stopOuterLink($event)"
                   title="Show collection contents"
                   >
                   <i class="fas fa-folder-open"></i>
@@ -115,9 +117,9 @@
               [class.my-notes-last-search]="isPrivateResource(resource) && isNote(resource)"
               [class.public-notes-last-search]="isPublicResource(resource) && isNote(resource)"
               [class.collection-last-search]="isCollection(resource)"
-              (click)="navigateToDetails(resource)"
-              (auxclick)="isBookmark(resource) && goToMainLink($event, resource)"
-              target="_blank"
+              [href]="detailsHref(resource)"
+              (click)="onEntryClick($event, resource)"
+              (auxclick)="onEntryAuxClick($event, resource)"
               matTooltip="{{ getTooltip(resource) }}"
               [matTooltipPosition]="'right'"
               >
@@ -134,6 +136,7 @@
                 <span
                   class="jump-to-main-link-icon"
                   (click)="goToMainLink($event, resource)"
+                  (auxclick)="onMainLinkAuxClick($event, resource)"
                   title="Jump to main link"
                   >
                   <i class="fas fa-external-link-alt"></i>
