@@ -18,3 +18,24 @@
 ::ng-deep .mat-mdc-dialog-container {
   overflow-y: hidden !important;
 }
+
+// "Open in new tab" next to note and collection titles: shown on hover and
+// keyboard focus, always on touch-only devices. Hidden with opacity, not
+// display, so it stays reachable with Tab.
+.open-new-tab {
+  margin-left: 0.4rem;
+  font-size: 0.75rem;
+  opacity: 0;
+}
+
+.mat-expansion-panel-header:hover .open-new-tab,
+.mat-expansion-panel-header:focus-within .open-new-tab,
+.open-new-tab:focus {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .open-new-tab {
+    opacity: 1;
+  }
+}

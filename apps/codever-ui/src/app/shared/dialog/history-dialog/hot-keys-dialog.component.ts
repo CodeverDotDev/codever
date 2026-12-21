@@ -10,7 +10,6 @@ import {
   MatDialogRef,
   MatDialogTitle,
   MatDialogContent,
-  MatDialogClose,
 } from '@angular/material/dialog';
 import { Observable, Subscription } from 'rxjs';
 import { UserDataResource } from '../../../core/model/user-data-resource.type';
@@ -36,10 +35,10 @@ import {
   MatExpansionPanelHeader,
   MatExpansionPanelContent,
 } from '@angular/material/expansion';
-import { RouterLink } from '@angular/router';
+import { Router, RouterLink } from '@angular/router';
 import { NoteContentComponent } from '../../note-details/note-card-body/note-content.component';
 import { BookmarkTextComponent } from '../../bookmark-text/bookmark-text.component';
-import { AsyncPipe, SlicePipe, DatePipe } from '@angular/common';
+import { AsyncPipe, SlicePipe, DatePipe, Location } from '@angular/common';
 import { HighLightHtmlPipe } from '../../pipe/highlight.no-html-tags.pipe';
 import { ResourceTitleFilterPipe } from '../../pipe/resource-title-filter.pipe';
 
@@ -57,7 +56,6 @@ import { ResourceTitleFilterPipe } from '../../pipe/resource-title-filter.pipe';
     MatExpansionPanel,
     MatExpansionPanelHeader,
     RouterLink,
-    MatDialogClose,
     MatExpansionPanelContent,
     NoteContentComponent,
     BookmarkTextComponent,
@@ -72,6 +70,9 @@ export class HotKeysDialogComponent implements OnInit, OnDestroy {
   userDataResources$: Observable<UserDataResource[]>;
   title: string;
   filterText: '';
+
+  /** Tooltip of note and collection titles. */
+  readonly newTabHint = 'Ctrl/Cmd+click to open in a new tab';
 
   /** Resource types the focused dialog filter can activate with Enter. */
   readonly activatableTypes: ActivatableType[] = [
@@ -95,6 +96,8 @@ export class HotKeysDialogComponent implements OnInit, OnDestroy {
     private dialogRef: MatDialogRef<HotKeysDialogComponent>,
     public addToHistoryService: AddToHistoryService,
     private mainLinkShortcutService: MainLinkShortcutService,
+    private router: Router,
+    private location: Location,
     @Inject(MAT_DIALOG_DATA) data
   ) {
     this.userDataResources$ = data.resources$;
@@ -130,6 +133,27 @@ export class HotKeysDialogComponent implements OnInit, OnDestroy {
 
   collectionDetailsLink(resource: UserDataResource): string {
     return `/my-collections/${resource._id}`;
+  }
+
+  /**
+   * A plain primary click on a note or collection title navigates in the
+   * current tab (RouterLink) and closes the dialog. Ctrl/Cmd, Shift or Alt
+   * clicks are left to the browser (new tab or window), so the dialog stays
+   * open; they do not toggle the panel either.
+   */
+  onTitleClick(event: MouseEvent): void {
+    if (isPlainPrimaryClick(event)) {
+      this.dialogRef.close(true);
+    } else {
+      event.stopPropagation();
+    }
+  }
+
+  /** Absolute href of an in-app link, base href included, for new tabs. */
+  newTabHref(link: string): string {
+    return this.location.prepareExternalUrl(
+      this.router.serializeUrl(this.router.parseUrl(link))
+    );
   }
 
   /**
@@ -178,3 +202,10 @@ export class HotKeysDialogComponent implements OnInit, OnDestroy {
     return this.titleFilter.transform(this.resources, this.filterText);
   }
 }
+
+const isPlainPrimaryClick = (event: MouseEvent): boolean =>
+  event.button === 0 &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  !event.shiftKey &&
+  !event.altKey;

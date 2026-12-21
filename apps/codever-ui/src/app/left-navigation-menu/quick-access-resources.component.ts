@@ -27,10 +27,19 @@ import {
 } from '../core/shortcut/resource-activation.util';
 import { FormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
-import { NgClass } from '@angular/common';
+import { Location, NgClass } from '@angular/common';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { UserInfoStore } from '../core/user/user-info.store';
 import { CollectionContentsDialogComponent } from '../shared/dialog/collection-contents-dialog/collection-contents-dialog.component';
+
+const NEW_TAB_HINT = 'Ctrl/Cmd+click to open in a new tab';
+
+const isPlainPrimaryClick = (event: MouseEvent): boolean =>
+  event.button === 0 &&
+  !event.ctrlKey &&
+  !event.metaKey &&
+  !event.shiftKey &&
+  !event.altKey;
 
 @Component({
   selector: 'app-quick-access-resources',
@@ -73,7 +82,8 @@ export class QuickAccessResourcesComponent {
     private userDataPinnedStore: UserDataPinnedStore,
     private mainLinkShortcutService: MainLinkShortcutService,
     private userInfoStore: UserInfoStore,
-    private collectionContentsDialog: MatDialog
+    private collectionContentsDialog: MatDialog,
+    private location: Location
   ) {
     this.userInfoStore
       .getUserId$()
@@ -151,8 +161,15 @@ export class QuickAccessResourcesComponent {
     return activationHintLabel(this.singleFilteredResource);
   }
 
-  /** Tooltip: collection name, note title, or bookmark "name - location". */
+  /**
+   * Tooltip: collection name, note title, or bookmark "name - location",
+   * followed by the new-tab hint.
+   */
   getTooltip(resource: UserDataResource): string {
+    return `${this.getTooltipLabel(resource)} (${NEW_TAB_HINT})`;
+  }
+
+  private getTooltipLabel(resource: UserDataResource): string {
     if (this.isCollection(resource)) {
       return `${(resource as PinnedCollection).name} (collection)`;
     }
@@ -163,9 +180,74 @@ export class QuickAccessResourcesComponent {
     return `${bookmark.name} - ${bookmark.location}`;
   }
 
+  /**
+   * Absolute path of the entry's Codever page: the collection, the note's or
+   * the bookmark's details page. Absolute, because this component is rendered
+   * in the root app.component (see navigateToDetails).
+   */
+  detailsLink(resource: UserDataResource): string {
+    if (this.isCollection(resource)) {
+      return `/my-collections/${resource._id}`;
+    }
+    const entry = resource as Bookmark | Note;
+    const section = this.isNote(resource) ? 'notes' : 'bookmarks';
+    return entry.public
+      ? `/${section}/${entry._id}/details`
+      : `/my-${section}/${entry._id}/details`;
+  }
+
+  /** href of the entry's link, base href included. */
+  detailsHref(resource: UserDataResource): string {
+    return this.location.prepareExternalUrl(this.detailsLink(resource));
+  }
+
+  /**
+   * A plain primary click navigates in the app, with the entry in router
+   * state. Ctrl/Cmd, Shift or Alt clicks are left to the browser, which opens
+   * the link in a new tab or window; bookmarks are still recorded in history.
+   */
+  onEntryClick(event: MouseEvent, resource: UserDataResource): void {
+    if (isPlainPrimaryClick(event)) {
+      event.preventDefault();
+      this.navigateToDetails(resource);
+      return;
+    }
+    this.promoteBookmarkInHistory(resource);
+  }
+
+  /** Middle-click: the browser opens the link in a new tab. */
+  onEntryAuxClick(event: MouseEvent, resource: UserDataResource): void {
+    if (event.button === 1) {
+      this.promoteBookmarkInHistory(resource);
+    }
+  }
+
+  /** Middle-click on "Jump to main link" opens the URL, not the details. */
+  onMainLinkAuxClick(event: MouseEvent, resource: UserDataResource): void {
+    this.stopOuterLink(event);
+    if (event.button === 1) {
+      this.goToMainLink(event, resource);
+    }
+  }
+
+  /** Keeps a click on an icon inside the entry from following its link. */
+  stopOuterLink(event: Event): void {
+    event.preventDefault();
+    event.stopPropagation();
+  }
+
+  private promoteBookmarkInHistory(resource: UserDataResource): void {
+    if (this.isBookmark(resource)) {
+      this.addToHistoryService.promoteInHistoryIfLoggedIn(
+        true,
+        resource as Bookmark
+      );
+    }
+  }
+
   navigateToDetails(resource: UserDataResource): void {
     if (this.isCollection(resource)) {
-      this.router.navigate(['/my-collections', resource._id]);
+      this.router.navigate([this.detailsLink(resource)]);
       return;
     }
     if (this.isNote(resource)) {
@@ -175,9 +257,7 @@ export class QuickAccessResourcesComponent {
       // collides with the `notes/:id` → `/notes/:id/details` redirect and
       // triggers an NG04016 infinite-redirect loop.
       const note = resource as Note;
-      const link = note.public
-        ? [`/notes/${note._id}/details`]
-        : [`/my-notes/${note._id}/details`];
+      const link = [this.detailsLink(note)];
       this.router.navigate(link, {
         state: { note },
       });
@@ -189,10 +269,7 @@ export class QuickAccessResourcesComponent {
 
   navigateToBookmarkDetails(bookmark: Bookmark): void {
     // Absolute paths (see navigateToDetails) to avoid route-relative resolution.
-    let link = [`/my-bookmarks/${bookmark._id}/details`];
-    if (bookmark.public) {
-      link = [`/bookmarks/${bookmark._id}/details`];
-    }
+    const link = [this.detailsLink(bookmark)];
     this.router.navigate(link, {
       state: { bookmark: bookmark },
     });
@@ -200,7 +277,7 @@ export class QuickAccessResourcesComponent {
   }
 
   goToMainLink(event: Event, resource: UserDataResource): void {
-    event.stopPropagation();
+    this.stopOuterLink(event);
     const bookmark = resource as Bookmark;
     this.addToHistoryService.promoteInHistoryIfLoggedIn(true, bookmark);
     window.open(bookmark.location, '_blank');
@@ -211,7 +288,7 @@ export class QuickAccessResourcesComponent {
    * sidebar entry. Stops propagation so the enclosing link is not followed.
    */
   openCollectionContents(event: Event, resource: UserDataResource): void {
-    event.stopPropagation();
+    this.stopOuterLink(event);
     const dialogConfig = new MatDialogConfig();
     dialogConfig.autoFocus = true;
     dialogConfig.width = '800px';

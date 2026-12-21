@@ -45,7 +45,8 @@
             <i class="fa fa-sticky-note fa-xs me-2 anthracite-gray"></i>
             <a
               [routerLink]="noteDetailsLink(userDataResource)"
-              [mat-dialog-close]="true"
+              [title]="newTabHint"
+              (click)="onTitleClick($event)"
               [innerHTML]="
                 userDataResource.title
                   | slice : 0 : 100
@@ -54,6 +55,18 @@
             >
               {{ 'see innerhtml' }}
             </a>
+            <a
+              class="open-new-tab"
+              [href]="newTabHref(noteDetailsLink(userDataResource))"
+              target="_blank"
+              rel="noopener"
+              title="Open in new tab"
+              [attr.aria-label]="'Open ' + userDataResource.title + ' in new tab'"
+              (click)="$event.stopPropagation()"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+              ><i class="fas fa-external-link-alt" aria-hidden="true"></i
+            ></a>
           </h5>
           <h6 class="card-subtitle mb-2 text-body-secondary url-under-title">
             <i class="far fa-calendar-alt"></i>
@@ -64,7 +77,8 @@
             <i class="fa fa-folder fa-xs me-2 anthracite-gray"></i>
             <a
               [routerLink]="collectionDetailsLink(userDataResource)"
-              [mat-dialog-close]="true"
+              [title]="newTabHint"
+              (click)="onTitleClick($event)"
               [innerHTML]="
                 userDataResource.name
                   | slice : 0 : 100
@@ -73,6 +87,18 @@
             >
               {{ 'see innerhtml' }}
             </a>
+            <a
+              class="open-new-tab"
+              [href]="newTabHref(collectionDetailsLink(userDataResource))"
+              target="_blank"
+              rel="noopener"
+              title="Open in new tab"
+              [attr.aria-label]="'Open ' + userDataResource.name + ' in new tab'"
+              (click)="$event.stopPropagation()"
+              (keydown.enter)="$event.stopPropagation()"
+              (keydown.space)="$event.stopPropagation()"
+              ><i class="fas fa-external-link-alt" aria-hidden="true"></i
+            ></a>
           </h5>
           <h6 class="card-subtitle mb-2 text-body-secondary url-under-title">
             Collection
