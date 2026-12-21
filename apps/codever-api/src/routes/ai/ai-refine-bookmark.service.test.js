@@ -2,7 +2,12 @@ jest.mock('superagent', () => ({
   get: jest.fn(),
   post: jest.fn(),
 }));
+jest.mock('../../common/outbound/fetch-public-page', () => ({
+  fetchPublicPage: jest.fn(),
+}));
 const request = require('superagent');
+const { fetchPublicPage } = require('../../common/outbound/fetch-public-page');
+const ValidationError = require('../../error/validation.error');
 const { refineBookmark } = require('./ai-refine-bookmark.service');
 
 describe.each([true, false])('bookmark refinement, pageReachable=%s', (pageReachable) => {
@@ -11,10 +16,11 @@ describe.each([true, false])('bookmark refinement, pageReachable=%s', (pageReach
   beforeEach(() => {
     originalKey = process.env.DEEPSEEK_API_KEY;
     process.env.DEEPSEEK_API_KEY = 'test-key';
-    const timeout = pageReachable
-      ? jest.fn().mockResolvedValue({ statusCode: 200, text: '<html><title>Page</title><body>Text</body></html>' })
-      : jest.fn().mockRejectedValue(new Error('unreachable'));
-    request.get.mockReturnValue({ timeout });
+    if (pageReachable) {
+      fetchPublicPage.mockResolvedValue({ statusCode: 200, text: '<html><title>Page</title><body>Text</body></html>' });
+    } else {
+      fetchPublicPage.mockRejectedValue(new Error('unreachable'));
+    }
     send = jest.fn();
     request.post.mockReturnValue({ set: jest.fn().mockReturnThis(), timeout: jest.fn().mockReturnThis(), send });
   });
@@ -46,5 +52,39 @@ describe.each([true, false])('bookmark refinement, pageReachable=%s', (pageReach
       expect(result.suggestedTags).toEqual(tags);
       expect(result.pageReachable).toBe(pageReachable);
     });
+  });
+});
+
+describe('bookmark refinement of a non-public location', () => {
+  let originalKey;
+  beforeEach(() => {
+    originalKey = process.env.DEEPSEEK_API_KEY;
+    process.env.DEEPSEEK_API_KEY = 'test-key';
+  });
+  afterEach(() => {
+    if (originalKey === undefined) delete process.env.DEEPSEEK_API_KEY;
+    else process.env.DEEPSEEK_API_KEY = originalKey;
+    jest.clearAllMocks();
+  });
+
+  test('fetches through the public-only fetch and falls back to refinement mode when refused', async () => {
+    fetchPublicPage.mockRejectedValue(
+      new ValidationError('Invalid location', ['http://169.254.169.254/: the address is not public'])
+    );
+    const send = jest.fn().mockResolvedValue({
+      statusCode: 200,
+      body: { choices: [{ message: { content: JSON.stringify({
+        refinedName: 'Name', refinedDescription: 'Description', suggestedTags: ['tag'],
+      }) } }] },
+    });
+    request.post.mockReturnValue({ set: jest.fn().mockReturnThis(), timeout: jest.fn().mockReturnThis(), send });
+
+    const result = await refineBookmark('owner', {
+      name: 'Name', location: 'http://169.254.169.254/', description: 'Description', tags: ['tag'],
+    });
+
+    expect(fetchPublicPage).toHaveBeenCalledWith('http://169.254.169.254/', expect.anything());
+    expect(request.get).not.toHaveBeenCalled();
+    expect(result.pageReachable).toBe(false);
   });
 });

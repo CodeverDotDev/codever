@@ -2,6 +2,10 @@ var request = require('superagent');
 var cheerio = require('cheerio');
 
 const HttpStatus = require('http-status-codes/index');
+const { fetchPublicPage } = require('../../common/outbound/fetch-public-page');
+const {
+  validStackoverflowQuestionId,
+} = require('../../common/validation/outbound-path-ids');
 
 /* scrape URL for data:
   - title
@@ -10,9 +14,12 @@ const HttpStatus = require('http-status-codes/index');
   - published date
 * */
 let getScrapedDataForLocation = async (location) => {
-  const response = await request.get(location);
+  const response = await fetchPublicPage(location);
 
-  if (response.statusCode == HttpStatus.OK) {
+  if (
+    response.statusCode == HttpStatus.OK &&
+    typeof response.text === 'string'
+  ) {
     const $ = cheerio.load(response.text);
     const webpageTitle = $('title').text();
     const metaDescription = $('meta[name=description]').attr('content');
@@ -69,10 +76,9 @@ let getYoutubeVideoData = async (youtubeVideoId) => {
 };
 
 let getStackoverflowQuestionData = async (stackoverflowQuestionId) => {
+  const questionId = validStackoverflowQuestionId(stackoverflowQuestionId);
   const response = await request
-    .get(
-      `https://api.stackexchange.com/2.2/questions/${stackoverflowQuestionId}`
-    )
+    .get(`https://api.stackexchange.com/2.2/questions/${questionId}`)
     .query({ site: 'stackoverflow' })
     .query({
       key:
