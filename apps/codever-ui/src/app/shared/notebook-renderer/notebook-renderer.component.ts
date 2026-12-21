@@ -75,7 +75,9 @@ export class NotebookRendererComponent implements OnChanges {
           type: 'error',
           executionCount: null,
           sourceHtml: this.trustHtml(
-            `<pre class="notebook-error">Failed to parse notebook: ${e.message}</pre>`
+            `<pre class="notebook-error">Failed to parse notebook: ${this.escapeHtml(
+              String(e?.message ?? e)
+            )}</pre>`
           ),
           outputs: [],
         },
@@ -213,39 +215,13 @@ export class NotebookRendererComponent implements OnChanges {
         return {
           type: 'html',
           html: this.trustHtml(
-            katex.renderToString(latex, {
-              displayMode: true,
-              throwOnError: false,
-              trust: true,
-            })
-          ),
-        };
-      } catch (_e) {
-        return {
-          type: 'text',
-          html: this.trustHtml(
-            `<pre class="notebook-output-text">${this.escapeHtml(
-              this.joinSource(data['text/latex'])
-            )}</pre>`
-          ),
-        };
-      }
-    }
-    // text/latex — rendered by SymPy, Sage, etc.
-    if (data['text/latex']) {
-      const latex = this.joinSource(data['text/latex'])
-        .replace(/^\$\$([\s\S]*)\$\$$/, '$1') // strip outer $$ if present
-        .replace(/^\$([\s\S]*)\$$/, '$1') // strip outer $ if present
-        .trim();
-      try {
-        return {
-          type: 'html',
-          html: this.trustHtml(
-            katex.renderToString(latex, {
-              displayMode: true,
-              throwOnError: false,
-              trust: true,
-            })
+            this.sanitizeWithKatex(
+              katex.renderToString(latex, {
+                displayMode: true,
+                throwOnError: false,
+                trust: isTrustedKatexCommand,
+              })
+            )
           ),
         };
       } catch (_e) {
@@ -292,11 +268,14 @@ export class NotebookRendererComponent implements OnChanges {
 
   /**
    * Join base64 image data that may be a string or an array of strings (split across lines).
-   * Strips all whitespace/newlines so the data URI is valid.
+   * Strips all whitespace/newlines so the data URI is valid. Anything that is
+   * not base64 is dropped: the result goes into an attribute of trusted HTML,
+   * so a quote in it could otherwise add attributes such as onerror.
    */
   private joinBase64(data: string | string[]): string {
     const raw = Array.isArray(data) ? data.join('') : data || '';
-    return raw.replace(/\s/g, '');
+    const base64 = String(raw).replace(/\s/g, '');
+    return BASE64_PATTERN.test(base64) ? base64 : '';
   }
 
   /** Strip ANSI escape codes (used in error tracebacks) */
@@ -310,7 +289,8 @@ export class NotebookRendererComponent implements OnChanges {
       .replace(/&/g, '&amp;')
       .replace(/</g, '&lt;')
       .replace(/>/g, '&gt;')
-      .replace(/"/g, '&quot;');
+      .replace(/"/g, '&quot;')
+      .replace(/'/g, '&#39;');
   }
 
   /**
@@ -362,12 +342,29 @@ export class NotebookRendererComponent implements OnChanges {
 
   /**
    * Bypass Angular's built-in sanitizer for HTML that has already been
-   * sanitized by DOMPurify.  Angular's [innerHTML] binding strips inline
-   * `style` attributes, which KaTeX needs for proper math layout.
+   * sanitized by DOMPurify or built here from escaped text.  Angular's
+   * [innerHTML] binding strips inline `style` attributes, which KaTeX needs
+   * for proper math layout.  Never pass notebook content to this unescaped.
    */
   private trustHtml(html: string): SafeHtml {
     return this.sanitizer.bypassSecurityTrustHtml(html);
   }
+}
+
+const BASE64_PATTERN = /^[A-Za-z0-9+/]*={0,2}$/;
+
+/**
+ * KaTeX `trust` option: allow only links to web and mail addresses, so
+ * notebook LaTeX can't produce javascript: links or raw HTML attributes.
+ */
+function isTrustedKatexCommand(context: {
+  command: string;
+  protocol?: string;
+}): boolean {
+  return (
+    (context.command === '\\href' || context.command === '\\url') &&
+    ['http', 'https', 'mailto'].includes(context.protocol ?? '')
+  );
 }
 
 // ---------------------------------------------------------------------------
