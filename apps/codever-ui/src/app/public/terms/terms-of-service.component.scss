@@ -1,5 +1,33 @@
-.bookmarks-context {
-  display: flex;
-  justify-content: center;
-  margin-top: 2rem;
+.legal-page {
+  max-width: 55rem;
+
+  h2 {
+    margin-top: 2rem;
+    font-size: 1.5rem;
+  }
+
+  h3 {
+    margin-top: 1.25rem;
+    font-size: 1.2rem;
+  }
+}
+
+.legal-version {
+  color: #6c757d;
+}
+
+// sections only, inside a dialog's scroll pane
+.legal-page-embedded {
+  h2 {
+    margin-top: 1.5rem;
+    font-size: 1.15rem;
+
+    &:first-child {
+      margin-top: 0;
+    }
+  }
+
+  h3 {
+    font-size: 1rem;
+  }
 }

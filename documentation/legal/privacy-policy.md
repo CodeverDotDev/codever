@@ -1,11 +1,7 @@
 # Codever Privacy Policy
 
-**Version:** 2.0 (draft)
-**Effective date:** [[EFFECTIVE DATE]]
-
-> DRAFT for legal review. Text in `[[DOUBLE BRACKETS]]` must be filled in
-> or confirmed. See the legal review notes for open questions and for the
-> places where the code does not yet do what this policy says.
+**Version:** 2.0
+**Effective date:** 1 January 2027
 
 ## 1. Who is responsible
 
@@ -107,7 +103,8 @@ We do not sell your data, show ads, or use your data for profiling.
 - **Hosting:** our servers, databases and identity service (Keycloak),
   which hold your account data, content and logs, run on Akamai Cloud
   (Akamai Technologies) in a data centre in Frankfurt, Germany.
-- **Amazon Web Services (S3):** stores profile pictures, in [[AWS REGION]].
+- **Amazon Web Services (S3):** stores profile pictures, in a data centre
+  in Frankfurt, Germany.
 - **Email:** messages you send to us or to our EU representative, and
   our replies, are handled by Proton AG in Switzerland. Proton also sends
   our account emails, such as email verification and password reset.
@@ -130,13 +127,11 @@ under Swiss and EU law, we use recognised safeguards such as the European
 Commission's Standard Contractual Clauses (adapted for Switzerland), or we
 ask for your explicit consent.
 
-Your data is stored in Germany, in the EU, which Switzerland recognises
-as providing adequate protection. Akamai is a US company; [[confirm: Akamai
-data processing agreement and Swiss-US / EU-US Data Privacy Framework
-certification or Standard Contractual Clauses]].
-
-[[Confirm for AWS: region; Swiss-US / EU-US Data Privacy Framework or
-Standard Contractual Clauses.]]
+Your data is stored in Frankfurt, Germany, in the EU, which Switzerland
+recognises as providing adequate protection. Akamai and Amazon Web Services
+are US companies; we have data processing agreements with both, which
+include the Standard Contractual Clauses (adapted for Switzerland), as
+safeguards for any access from outside the EU.
 
 ## 6. How long we keep it
 
@@ -149,7 +144,7 @@ Standard Contractual Clauses.]]
 | Terms acceptance records | Life of the account plus 3 years |
 | Feedback | 2 years |
 | Emails with us | 2 years after the matter is closed |
-| Backups | [[X days]], then overwritten |
+| Backups | 30 days, then overwritten |
 
 Content already published in the public GitHub dataset, or copied by others
 while it was public, may remain there after you delete it.

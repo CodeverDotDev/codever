@@ -1,10 +1,7 @@
 # Codever Terms of Service
 
-**Version:** 2.0 (draft)
-**Effective date:** [[EFFECTIVE DATE]]
-
-> DRAFT for legal review. Text in `[[DOUBLE BRACKETS]]` must be filled in
-> or confirmed. See the legal review notes for open questions.
+**Version:** 2.0
+**Effective date:** 1 January 2027
 
 ## 1. Who we are and what these terms cover
 
@@ -64,11 +61,12 @@ fields, profile information and anything else you add to Codever.
 - **Share links** let anyone who has the link view the shared entry until
   you revoke the link. Treat them like the content itself.
 - To run Codever you give us a worldwide, non-exclusive, royalty-free
-  licence to host, store, copy, display and process your content, for as
-  long as it is in Codever. For **public** content, the licence also lets
-  us show it to other users, include it in public feeds and search, show
-  link previews of it, and publish it in the public Codever bookmarks
-  dataset on GitHub (https://github.com/CodeverDotDev/bookmarks)
+  licence to host, store, copy, display and process your content, only as
+  needed to provide Codever to you and to the people you share it with,
+  for as long as it is in Codever. For **public** content, the licence
+  also lets us show it to other users, include it in public feeds and
+  search, show link previews of it, and publish it in the public Codever
+  bookmarks dataset on GitHub (https://github.com/CodeverDotDev/bookmarks)
   under the CC0 1.0 public domain dedication. This licence ends when you
   delete the content, except for copies already published in that
   dataset.

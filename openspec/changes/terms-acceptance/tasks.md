@@ -70,15 +70,15 @@
 
 ## 4. Legal pages (codever-ui)
 
-- [ ] 4.1 Prerequisite, done by the owner: fill every `[[...]]` placeholder
+- [x] 4.1 Prerequisite, done by the owner: fill every `[[...]]` placeholder
       in `documentation/legal/terms-of-service.md` and `privacy-policy.md`,
       remove the DRAFT notices, and have the text reviewed. Verify with
       `grep -n '\[\[\|DRAFT' documentation/legal/*.md` returning nothing.
-- [ ] 4.2 Replace `terms-of-service.component.html` with the v2.0 Terms,
+- [x] 4.2 Replace `terms-of-service.component.html` with the v2.0 Terms,
       with version and effective date from `terms-version.ts` at the top.
       Verify with a Vitest spec for the version line and for no `[[`,
       `]]` or "DRAFT".
-- [ ] 4.3 Replace `privacy-policy.component.html` with the v2.0 Privacy
+- [x] 4.3 Replace `privacy-policy.component.html` with the v2.0 Privacy
       Policy, with version and effective date at the top. Verify with the
       matching Vitest spec in `privacy-policy.component.spec.ts`.
 
