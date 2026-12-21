@@ -25,7 +25,11 @@ or error shown.
   scope.
 - **codever-ui:** the notes export dialog opens at once, fetches the notes
   itself, and shows a loading state and an error message. This applies on
-  the dashboard and on `/dashboard/notes`. The exported file is unchanged.
+  the dashboard and on `/dashboard/notes`. The exported content is
+  unchanged.
+- **codever-ui:** the export files are named
+  `codever_bookmarks_<time>.json`, `codever_bookmarks_<time>.html` and
+  `codever_notes_<time>.json`, so their source is clear.
 - **codever-ui:** the Terms of Service acceptance dialog offers "Export
   bookmarks" and "Export notes", so users can take their data before they
   accept or decline. A user's right to a copy of their data does not

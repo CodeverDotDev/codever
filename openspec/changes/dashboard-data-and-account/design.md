@@ -12,7 +12,8 @@
   (`PersonalNotesService.getAllMyNotes`, no localStorage cache), builds a
   JSON blob and only then opens `BackupBookmarksDialogComponent` with the
   blob URL. That dialog is used only for notes; the file is named
-  `notes_<ISO time>.json`.
+  `notes_<ISO time>.json`; the bookmarks JSON export is
+  `bookmarks_<ISO time>.json`.
 - The Terms acceptance status, the Terms and Privacy Policy pages and
   `LEGAL_CONTACT_EMAIL` come from the `terms-acceptance` change (see
   proposal.md - Impact).
@@ -53,13 +54,22 @@ Replace `BackupBookmarksDialogComponent` with `ExportNotesDialogComponent`
 in `shared/dialog`, opened with `{ userId }`. On open it calls
 `getAllMyNotes(userId)` and keeps a state of `loading`, `ready` (blob URL)
 or `error`. "Download" and "View in browser" are disabled until `ready`;
-the error text matches the bookmark export dialog's. File name and JSON
-content stay as today; the notebook notice moves over unchanged. The blob
+the error text matches the bookmark export dialog's. The JSON content
+stays as today; the notebook notice moves over unchanged. The blob
 URL is revoked when the dialog closes.
 
 Alternative: keep the old dialog and pass an observable (rejected: the old
 dialog has no other user, so a clear name and one responsibility is
 simpler).
+
+### Export file names start with `codever_`
+
+The notes file becomes `codever_notes_<ISO time>.json`, the bookmarks
+JSON file `codever_bookmarks_<ISO time>.json` and the browser HTML export
+`codever_bookmarks_<ISO time>.html` (was `codever-bookmarks_`), so a
+downloaded file shows where it came from. Underscores separate source,
+type and time; the ISO time keeps its own hyphens. Only the names change;
+the import reads the content, not the name.
 
 ### Tile layout: a 2 x 2 grid
 

@@ -12,9 +12,12 @@ The "Your data & account" group on `/dashboard` SHALL offer "Export
 bookmarks", "Export notes" and "Import bookmarks". Each SHALL open its
 dialog on the dashboard without leaving the page. "Export bookmarks" and
 "Import bookmarks" SHALL offer the same choices and produce the same
-results as the export and import on the bookmarks section page. After an
-import that created bookmarks, the user's history and latest bookmarks
-SHALL include them, as after an import on the bookmarks section page.
+results as the export and import on the bookmarks section page. The
+Codever JSON export of bookmarks, from either place, SHALL be named
+`codever_bookmarks_<ISO time>.json` and the browser HTML export
+`codever_bookmarks_<ISO time>.html`. After an import that created
+bookmarks, the user's history and latest bookmarks SHALL include them,
+as after an import on the bookmarks section page.
 
 #### Scenario: Export bookmarks from the dashboard
 - **WHEN** a signed-in user clicks "Export bookmarks" on `/dashboard`
@@ -38,11 +41,11 @@ SHALL include them, as after an import on the bookmarks section page.
 notes export dialog immediately, before the notes are loaded. While the
 notes load, the dialog SHALL show that the export is being prepared, and
 "Download" and "View in browser" SHALL be unavailable. When loading
-succeeds, both SHALL become available and produce the same JSON file, with
-the same file name, as before this change. When loading fails, the dialog
-SHALL show an error message and stay open. The notice that Jupyter
-notebook notes are exported without their raw `.ipynb` content SHALL
-remain.
+succeeds, both SHALL become available and produce the same JSON content as
+before this change, in a file named `codever_notes_<ISO time>.json`. When
+loading fails, the dialog SHALL show an error message and stay open. The
+notice that Jupyter notebook notes are exported without their raw
+`.ipynb` content SHALL remain.
 
 #### Scenario: Notes load
 - **WHEN** a signed-in user clicks "Export notes"
@@ -117,8 +120,10 @@ open a confirmation dialog that states:
 - that the account, profile, bookmarks, notes, collections and share links
   will be deleted and the user will no longer be able to sign in;
 - what is kept: Terms acceptance records (life of the account plus 3
-  years), backups (up to 30 days), and public content already published
-  in the public bookmarks dataset or copied by others;
+  years), backups (up to 30 days), the user's emails with Codever,
+  including the request (2 years after it is handled), access logs and
+  login records (up to 30 days), and public content already published in
+  the public bookmarks dataset or copied by others;
 - that the request is answered within 30 days;
 - that exporting bookmarks and notes first is recommended, with a way to
   do so.
