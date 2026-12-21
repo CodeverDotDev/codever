@@ -1,0 +1,77 @@
+<h2 mat-dialog-title>Delete my account</h2>
+
+<!--
+  Keep the "what is kept" texts in line with the Privacy Policy, section 6
+  "How long we keep it", and section 7 "Your rights" (contact, 30 days).
+-->
+<mat-dialog-content>
+  <p>
+    We delete accounts on request. Send the request by email from your
+    account's email address to
+    <strong class="contact-email">{{ contactEmail }}</strong>
+    <button
+      type="button"
+      class="btn btn-link btn-sm p-0 ms-1 align-baseline copy-address"
+      (click)="copyAddress()"
+    >
+      {{ copyLabel() }}</button
+    >. We answer within 30 days.
+  </p>
+
+  <h3 class="h6">What will be deleted</h3>
+  <p>
+    Your account, profile, bookmarks, notes, collections and share links.
+    You will no longer be able to sign in.
+  </p>
+
+  <h3 class="h6">What is kept</h3>
+  <ul>
+    <li>Records of your Terms of Service acceptances, for 3 years.</li>
+    <li>Backups, for up to 30 days, after which they are overwritten.</li>
+    <li>
+      Your emails with us, including this request, for 2 years after it is
+      handled.
+    </li>
+    <li>Access logs and login records, for up to 30 days.</li>
+    <li>
+      Public content already published in the public Codever bookmarks
+      dataset, or copied by others while it was public.
+    </li>
+  </ul>
+
+  <p class="mb-2">We recommend exporting your data first:</p>
+  <div class="d-flex flex-wrap gap-2">
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm export-bookmarks"
+      (click)="exportBookmarks()"
+    >
+      <i class="fas fa-file-download" aria-hidden="true"></i> Export bookmarks
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm export-notes"
+      (click)="exportNotes()"
+    >
+      <i class="fas fa-file-download" aria-hidden="true"></i> Export notes
+    </button>
+  </div>
+
+  <p class="small text-body-secondary mt-3 mb-0">
+    No email program? Write to the address above with the subject
+    “{{ subject }}”.
+  </p>
+</mat-dialog-content>
+
+<mat-dialog-actions class="app-dialog-actions">
+  <a
+    class="btn btn-danger btn-sm me-2 send-request"
+    [href]="mailtoUrl"
+    (click)="onSendRequest()"
+  >
+    <i class="fas fa-envelope" aria-hidden="true"></i> Send request
+  </a>
+  <button type="button" class="btn btn-secondary btn-sm cancel" (click)="cancel()">
+    Cancel
+  </button>
+</mat-dialog-actions>

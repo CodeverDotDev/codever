@@ -38,6 +38,9 @@ export interface TermsAcceptanceDialogData {
   existingUser: boolean;
   accept: (version: string) => Observable<unknown>;
   decline: () => void;
+  /** Open the export dialogs on top of this one (reads work before acceptance). */
+  exportBookmarks: () => void;
+  exportNotes: () => void;
 }
 
 /**

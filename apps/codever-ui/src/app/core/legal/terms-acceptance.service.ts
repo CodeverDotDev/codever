@@ -1,4 +1,4 @@
-import { Injectable, inject, signal } from '@angular/core';
+import { Injectable, Injector, inject, signal } from '@angular/core';
 import { HttpClient } from '@angular/common/http';
 import { MatDialog, MatDialogRef } from '@angular/material/dialog';
 import Keycloak from 'keycloak-js';
@@ -10,6 +10,7 @@ import {
   TermsAcceptanceDialogData,
 } from '../../shared/dialog/terms-acceptance-dialog/terms-acceptance-dialog.component';
 import { SignOutService } from '../auth/sign-out.service';
+import { DataPortabilityService } from '../user/data-portability.service';
 
 /** Response of GET/POST /personal/users/:userId/terms-acceptance. */
 export interface TermsAcceptanceStatus {
@@ -33,6 +34,9 @@ export class TermsAcceptanceService {
   private readonly dialog = inject(MatDialog);
   private readonly keycloak = inject(Keycloak);
   private readonly signOutService = inject(SignOutService);
+  // resolved on use: the HTTP interceptor depends on this service, and
+  // DataPortabilityService depends on stores that use HttpClient
+  private readonly injector = inject(Injector);
 
   /** True once the user is known to have accepted the current version. */
   readonly accepted = signal(false);
@@ -88,6 +92,10 @@ export class TermsAcceptanceService {
         existingUser: current.existingUser,
         accept: (version) => this.accept(version),
         decline: () => this.decline(),
+        exportBookmarks: () =>
+          this.dataPortability().openBookmarksExport(this.keycloak.subject),
+        exportNotes: () =>
+          this.dataPortability().openNotesExport(this.keycloak.subject),
       };
       this.dialogRef = this.dialog.open(TermsAcceptanceDialogComponent, {
         data,
@@ -102,6 +110,10 @@ export class TermsAcceptanceService {
       this.dialogRef = null;
       throw error;
     }
+  }
+
+  private dataPortability(): DataPortabilityService {
+    return this.injector.get(DataPortabilityService);
   }
 
   /** The dialog already told the user how to request account deletion. */

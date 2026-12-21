@@ -4,7 +4,7 @@
     Choose a section to manage your content, searches, and connections.
   </p>
 
-  <div class="row row-cols-1 row-cols-lg-3 g-3">
+  <div class="row row-cols-1 row-cols-md-2 g-3">
     <div class="col">
       <section class="card h-100" aria-labelledby="dashboard-content-title">
         <div class="card-body">
@@ -101,6 +101,80 @@
               >
             </a>
           </div>
+        </div>
+      </section>
+    </div>
+
+    <div class="col">
+      <section class="card h-100" aria-labelledby="dashboard-data-title">
+        <div class="card-body">
+          <h2 id="dashboard-data-title" class="h4">Your data &amp; account</h2>
+
+          <section aria-labelledby="dashboard-export-title">
+            <h3 id="dashboard-export-title" class="h6 mt-3">
+              Export &amp; import
+            </h3>
+            <p class="text-muted small mb-2">
+              Download a copy of your bookmarks and notes, or bring bookmarks
+              in from a Codever export or your browser.
+            </p>
+            <div class="d-flex flex-wrap gap-2">
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm data-export-bookmarks"
+                [disabled]="!userInfo()"
+                (click)="exportBookmarks()"
+              >
+                <i class="fas fa-file-download" aria-hidden="true"></i>
+                Export bookmarks
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm data-export-notes"
+                [disabled]="!userInfo()"
+                (click)="exportNotes()"
+              >
+                <i class="fas fa-file-download" aria-hidden="true"></i>
+                Export notes
+              </button>
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm data-import-bookmarks"
+                [disabled]="!userInfo()"
+                (click)="importBookmarks()"
+              >
+                <i class="fas fa-file-upload" aria-hidden="true"></i>
+                Import bookmarks
+              </button>
+            </div>
+          </section>
+
+          <hr />
+
+          <section aria-labelledby="dashboard-account-title">
+            <h3 id="dashboard-account-title" class="h6">Account</h3>
+            @if (termsStatus()?.acceptedAt; as acceptedAt) {
+              <p class="small mb-1 terms-status">
+                Terms of Service version
+                {{ termsStatus().acceptedVersion }}, accepted on
+                {{ acceptedAt | date : 'd MMMM y' }}
+              </p>
+            }
+            <p class="small mb-2">
+              <a routerLink="/terms-and-conditions">Terms of Service</a>
+              &middot;
+              <a routerLink="/privacy-policy">Privacy Policy</a>
+            </p>
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm delete-account"
+              [disabled]="!userInfo()"
+              (click)="requestAccountDeletion()"
+            >
+              <i class="fas fa-user-times" aria-hidden="true"></i>
+              Delete my account…
+            </button>
+          </section>
         </div>
       </section>
     </div>

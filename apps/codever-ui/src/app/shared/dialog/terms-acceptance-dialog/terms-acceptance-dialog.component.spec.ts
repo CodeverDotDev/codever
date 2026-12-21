@@ -22,6 +22,8 @@ const render = (overrides: Partial<TermsAcceptanceDialogData> = {}) => {
     existingUser: false,
     accept: vi.fn(() => of({})),
     decline: vi.fn(),
+    exportBookmarks: vi.fn(),
+    exportNotes: vi.fn(),
     ...overrides,
   };
   TestBed.configureTestingModule({
@@ -124,6 +126,20 @@ describe('TermsAcceptanceDialogComponent', () => {
     );
   });
 
+  it('offers exporting bookmarks and notes before accepting, but no import', () => {
+    const { element, data, close } = render();
+
+    (element.querySelector('.export-bookmarks') as HTMLButtonElement).click();
+    (element.querySelector('.export-notes') as HTMLButtonElement).click();
+
+    expect(data.exportBookmarks).toHaveBeenCalled();
+    expect(data.exportNotes).toHaveBeenCalled();
+    expect(close).not.toHaveBeenCalled();
+    expect(element.textContent).toContain('export your data first');
+    const buttons = Array.from(element.querySelectorAll('button, a.btn'));
+    expect(buttons.some((b) => /import/i.test(b.textContent))).toBe(false);
+  });
+
   it('enables Accept once ticked, records the version and closes', () => {
     const { button, tick, data, close } = render();
 
@@ -175,6 +191,8 @@ describe('TermsAcceptanceDialogComponent opened with MatDialog', () => {
         existingUser: false,
         accept: () => of({}),
         decline: () => undefined,
+        exportBookmarks: () => undefined,
+        exportNotes: () => undefined,
       },
       disableClose,
       closeOnNavigation: false,

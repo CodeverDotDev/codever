@@ -7,8 +7,7 @@ import {
 import { Observable } from 'rxjs';
 import { Note } from '../../../core/model/note';
 import { PersonalNotesService } from '../../../core/personal-notes.service';
-import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
-import { BackupBookmarksDialogComponent } from '../../../shared/dialog/backup-bookmarks-dialog/backup-bookmarks-dialog.component';
+import { DataPortabilityService } from '../../../core/user/data-portability.service';
 import { PaginationNotificationService } from '../../../core/pagination-notification.service';
 import { environment } from '../../../../environments/environment';
 import { AsyncNoteListComponent } from '../../../shared/async-note-list/async-note-list.component';
@@ -33,7 +32,7 @@ export class MyNotesComponent implements OnChanges {
 
   constructor(
     private personalNotesService: PersonalNotesService,
-    private backupDialog: MatDialog,
+    private dataPortabilityService: DataPortabilityService,
     private paginationNotificationService: PaginationNotificationService
   ) {}
 
@@ -62,23 +61,6 @@ export class MyNotesComponent implements OnChanges {
   }
 
   exportMyNotes() {
-    this.personalNotesService
-      .getAllMyNotes(this.userId)
-      .subscribe((data) => this.downloadFile(data));
-  }
-
-  private downloadFile(data: Note[]) {
-    const blob = new Blob([JSON.stringify(data, null, 2)], {
-      type: 'application/json',
-    });
-    const dialogConfig = new MatDialogConfig();
-
-    dialogConfig.autoFocus = true;
-    dialogConfig.data = {
-      blobUrl: window.URL.createObjectURL(blob),
-      backupType: 'notes',
-    };
-
-    this.backupDialog.open(BackupBookmarksDialogComponent, dialogConfig);
+    this.dataPortabilityService.openNotesExport(this.userId);
   }
 }

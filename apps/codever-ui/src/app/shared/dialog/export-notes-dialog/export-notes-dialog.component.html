@@ -1,0 +1,45 @@
+<h2 mat-dialog-title>Export personal notes</h2>
+
+<mat-dialog-content>
+  <p class="small text-body-secondary notebook-export-notice">
+    Jupyter notebook notes are included without their raw
+    <code>.ipynb</code> content. Download an individual notebook from its
+    details page to get the original file.
+  </p>
+
+  @switch (state()) {
+    @case ('loading') {
+      <p class="small mb-0 export-preparing" role="status">
+        <i class="fas fa-spinner fa-spin me-1" aria-hidden="true"></i>
+        Preparing your notes…
+      </p>
+    }
+    @case ('error') {
+      <div class="alert alert-danger small mb-0 export-error" role="alert">
+        There was a problem preparing the export. Please try again later.
+      </div>
+    }
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions class="app-dialog-actions">
+  <button
+    type="button"
+    class="btn btn-primary btn-sm me-2 export-download"
+    [disabled]="state() !== 'ready'"
+    (click)="download()"
+  >
+    <i class="fas fa-download"></i> Download
+  </button>
+  <button
+    type="button"
+    class="btn btn-primary btn-sm me-2 export-view"
+    [disabled]="state() !== 'ready'"
+    (click)="viewInBrowser()"
+  >
+    <i class="fas fa-eye"></i> View in browser
+  </button>
+  <button type="button" class="btn btn-secondary btn-sm" (click)="close()">
+    Close <i class="fas fa-window-close"></i>
+  </button>
+</mat-dialog-actions>

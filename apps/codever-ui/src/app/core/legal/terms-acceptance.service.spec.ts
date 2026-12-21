@@ -13,6 +13,7 @@ import {
   TermsAcceptanceStatus,
 } from './terms-acceptance.service';
 import { SignOutService } from '../auth/sign-out.service';
+import { DataPortabilityService } from '../user/data-portability.service';
 import { TermsAcceptanceDialogComponent } from '../../shared/dialog/terms-acceptance-dialog/terms-acceptance-dialog.component';
 import { environment } from '../../../environments/environment';
 
@@ -37,8 +38,13 @@ describe('TermsAcceptanceService', () => {
   let dialog: { open: ReturnType<typeof vi.fn> };
   let signOut: ReturnType<typeof vi.fn>;
   let setItemSpy: ReturnType<typeof vi.spyOn>;
+  let portability: {
+    openBookmarksExport: ReturnType<typeof vi.fn>;
+    openNotesExport: ReturnType<typeof vi.fn>;
+  };
 
   beforeEach(() => {
+    portability = { openBookmarksExport: vi.fn(), openNotesExport: vi.fn() };
     afterClosed = new Subject();
     dialog = {
       open: vi.fn(() => ({ afterClosed: () => afterClosed })),
@@ -51,6 +57,7 @@ describe('TermsAcceptanceService', () => {
         { provide: MatDialog, useValue: dialog },
         { provide: Keycloak, useValue: { subject: 'owner' } },
         { provide: SignOutService, useValue: { signOut } },
+        { provide: DataPortabilityService, useValue: portability },
       ],
     });
     service = TestBed.inject(TermsAcceptanceService);
@@ -153,5 +160,18 @@ describe('TermsAcceptanceService', () => {
     dialog.open.mock.calls[0][1].data.decline();
 
     expect(signOut).toHaveBeenCalled();
+  });
+
+  it('lets the dialog open the exports for the signed-in user', async () => {
+    const check = service.checkAfterSignIn();
+    http.expectOne(url).flush(status());
+    await check;
+    const data = dialog.open.mock.calls[0][1].data;
+
+    data.exportBookmarks();
+    data.exportNotes();
+
+    expect(portability.openBookmarksExport).toHaveBeenCalledWith('owner');
+    expect(portability.openNotesExport).toHaveBeenCalledWith('owner');
   });
 });

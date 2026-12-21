@@ -8,15 +8,8 @@ import { Observable } from 'rxjs';
 import { Bookmark } from '../../../core/model/bookmark';
 import { UserData } from '../../../core/model/user-data';
 import { PersonalBookmarksService } from '../../../core/personal-bookmarks.service';
-import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
-import {
-  ExportBookmarksDialogComponent,
-  ExportBookmarksDialogData,
-} from '../../../shared/dialog/export-bookmarks-dialog/export-bookmarks-dialog.component';
-import { ImportBookmarksDialogComponent } from '../../../shared/dialog/import-bookmarks-dialog/import-bookmarks-dialog.component';
 import { UserDataHistoryStore } from '../../../core/user/userdata.history.store';
-import { UserDataStore } from '../../../core/user/userdata.store';
-import { MyBookmarksStore } from '../../../core/user/my-bookmarks.store';
+import { DataPortabilityService } from '../../../core/user/data-portability.service';
 import { PaginationNotificationService } from '../../../core/pagination-notification.service';
 import { environment } from '../../../../environments/environment';
 import { NgClass, AsyncPipe } from '@angular/common';
@@ -44,12 +37,9 @@ export class UserBookmarksComponent implements OnChanges {
   userId: string;
 
   constructor(
-    private myBookmarksStore: MyBookmarksStore,
     private personalBookmarksService: PersonalBookmarksService,
     private userDataHistoryStore: UserDataHistoryStore,
-    private userDataStore: UserDataStore,
-    private importBookmarksDialog: MatDialog,
-    private backupBookmarksDialog: MatDialog,
+    private dataPortabilityService: DataPortabilityService,
     private paginationNotificationService: PaginationNotificationService
   ) {}
 
@@ -95,39 +85,10 @@ export class UserBookmarksComponent implements OnChanges {
   }
 
   exportMyBookmarks() {
-    const dialogConfig = new MatDialogConfig<ExportBookmarksDialogData>();
-
-    dialogConfig.autoFocus = true;
-    dialogConfig.data = { userId: this.userId };
-
-    this.backupBookmarksDialog.open(
-      ExportBookmarksDialogComponent,
-      dialogConfig
-    );
+    this.dataPortabilityService.openBookmarksExport(this.userId);
   }
 
   public importBookmarks() {
-    const dialogConfig = new MatDialogConfig();
-
-    dialogConfig.autoFocus = true;
-    dialogConfig.data = {
-      userId: this.userId,
-    };
-
-    const dialogRef = this.backupBookmarksDialog.open(
-      ImportBookmarksDialogComponent,
-      dialogConfig
-    );
-    dialogRef.afterClosed().subscribe((result) => {
-      if (!result?.created?.length) {
-        // closed without importing, or nothing new was created
-        return;
-      }
-      const addToHistory = result.created.sort((a, b) =>
-        a.createdAt > b.createdAt ? -1 : b.createdAt > a.createdAt ? 1 : 0
-      );
-      this.userDataStore.updateUserDataHistoryBulk$(addToHistory.slice(0, 50));
-      this.myBookmarksStore.addToLastCreatedBulk(addToHistory.slice(0, 30));
-    });
+    this.dataPortabilityService.openBookmarksImport(this.userId);
   }
 }
