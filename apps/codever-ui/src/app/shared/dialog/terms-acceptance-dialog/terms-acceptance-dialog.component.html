@@ -1,12 +1,18 @@
 <h2 mat-dialog-title>
-  {{ isUpdate ? "We've updated our Terms of Service" : 'Welcome to Codever' }}
+  {{
+    isUpdate
+      ? "We've updated our Terms of Service and Privacy Policy"
+      : 'Welcome to Codever'
+  }}
 </h2>
 
 <mat-dialog-content>
   <p>
     @if (isUpdate) {
-      Please read and accept the new version of our Terms of Service to keep
-      using your account.
+      We've rewritten them to be clearer and in line with data protection
+      law, including the EU GDPR and the Swiss Federal Act on Data Protection
+      (FADP). Please read and accept the new Terms of Service to keep using
+      your account.
     } @else {
       Before you start, please read and accept our Terms of Service.
     }
@@ -15,13 +21,27 @@
     Terms of Service version {{ data.currentVersion }}, effective
     {{ data.effectiveDate }}
   </p>
-  <p>
-    <a href="/terms-and-conditions" target="_blank" rel="noopener"
-      >Terms of Service</a
-    >
-    &middot;
-    <a href="/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>
-  </p>
+
+  <div class="nav nav-tabs legal-tabs" role="tablist">
+    <button type="button" class="nav-link" role="tab" id="legal-tab-terms"
+      aria-controls="legal-document" [class.active]="document() === 'terms'"
+      [attr.aria-selected]="document() === 'terms'" (click)="show('terms')">
+      Terms of Service
+    </button>
+    <button type="button" class="nav-link" role="tab" id="legal-tab-privacy"
+      aria-controls="legal-document" [class.active]="document() === 'privacy'"
+      [attr.aria-selected]="document() === 'privacy'" (click)="show('privacy')">
+      Privacy Policy
+    </button>
+  </div>
+  <div #legalDocument class="legal-document" id="legal-document" role="tabpanel"
+    tabindex="0" [attr.aria-labelledby]="'legal-tab-' + document()">
+    @if (document() === 'terms') {
+      <app-terms-of-service [embedded]="true" />
+    } @else {
+      <app-privacy-policy [embedded]="true" />
+    }
+  </div>
 
   <div class="form-check">
     <input

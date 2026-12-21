@@ -25,9 +25,11 @@ with `{ "version": "<version>", "effectiveDate": "<YYYY-MM-DD>" }`.
 
 `GET /api/personal/users/:userId/terms-acceptance` SHALL return HTTP 200
 with `currentVersion`, `effectiveDate`, `accepted` (true when the user has
-accepted the current version), and `acceptedVersion` and `acceptedAt` of
-the user's latest acceptance, which are `null` if the user has never
-accepted. It SHALL require a valid access token for that user: no token
+accepted the current version), `acceptedVersion` and `acceptedAt` of the
+user's latest acceptance, which are `null` if the user has never accepted,
+and `existingUser`, which is true when the user accepted an earlier version
+or their account data was created before acceptances were recorded (or has
+no creation time). It SHALL require a valid access token for that user: no token
 gives HTTP 401, and a token for another user gives HTTP 401
 (`UseridValidationError`). It SHALL work whether or not the current
 version is accepted.
@@ -35,8 +37,15 @@ version is accepted.
 #### Scenario: New user
 
 - **WHEN** a user who has never accepted the Terms reads their status
-- **THEN** `accepted` is `false` and `acceptedVersion` and `acceptedAt`
-  are `null`
+- **THEN** `accepted` is `false`, `acceptedVersion` and `acceptedAt`
+  are `null`, and `existingUser` is `false`
+
+#### Scenario: User from before acceptances were recorded
+
+- **WHEN** a user whose account data was created before acceptances were
+  recorded, and who has never accepted, reads their status
+- **THEN** `accepted` is `false`, `acceptedVersion` is `null` and
+  `existingUser` is `true`
 
 #### Scenario: Version changed since acceptance
 
@@ -159,12 +168,14 @@ After sign-in, if the user has not accepted the current version, the web
 app SHALL show a dialog that cannot be closed with Escape, a click outside,
 or navigation. It SHALL contain:
 
-- a heading: "Welcome to Codever" for a user who has never accepted, or
-  "We've updated our Terms of Service" for a user who accepted an older
-  version;
+- a heading: "Welcome to Codever" for a new user, or "We've updated our
+  Terms of Service and Privacy Policy" for an existing user
+  (`existingUser`), with a sentence saying they were rewritten to be
+  clearer and in line with data protection law (GDPR, FADP);
 - the version and effective date;
-- links to `/terms-and-conditions` and `/privacy-policy` that open in a
-  new tab;
+- the Terms of Service and the Privacy Policy, shown inside the dialog in
+  two tabs with a scrollable area, so the user does not leave the dialog to
+  read them; a link from one document to the other switches the tab;
 - an unticked checkbox "I have read and agree to the Terms of Service";
 - the sentence "Our Privacy Policy explains how we handle your data.";
 - an "Accept and continue" button, disabled until the checkbox is ticked;
@@ -187,6 +198,13 @@ welcome message SHALL appear only after the Terms are accepted.
 - **THEN** the acceptance is recorded, the dialog closes, and the user can
   use Codever
 
+#### Scenario: Read the documents in the dialog
+
+- **WHEN** the dialog is open and the user clicks the "Privacy Policy" tab
+  or a link to the Privacy Policy in the Terms
+- **THEN** the Privacy Policy is shown in the dialog, which stays open, and
+  the page behind it does not change
+
 #### Scenario: Escape does not close the dialog
 
 - **WHEN** the dialog is open and the user presses Escape or clicks outside
@@ -202,7 +220,7 @@ welcome message SHALL appear only after the Terms are accepted.
 #### Scenario: Existing user after a version change
 
 - **WHEN** a user who accepted `2.0` signs in and `2.1` is current
-- **THEN** the dialog with the "We've updated our Terms of Service" heading
+- **THEN** the dialog with the "We've updated our Terms of Service and Privacy Policy" heading
   and version `2.1` is shown
 
 #### Scenario: Accepted user

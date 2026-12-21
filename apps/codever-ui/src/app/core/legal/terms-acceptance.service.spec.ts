@@ -26,6 +26,7 @@ const status = (
   accepted: false,
   acceptedVersion: null,
   acceptedAt: null,
+  existingUser: false,
   ...overrides,
 });
 
@@ -97,7 +98,7 @@ describe('TermsAcceptanceService', () => {
     expect(config).toMatchObject({
       disableClose: true,
       closeOnNavigation: false,
-      data: { currentVersion: '2.0', acceptedVersion: null },
+      data: { currentVersion: '2.0', acceptedVersion: null, existingUser: false },
     });
   });
 
@@ -105,12 +106,15 @@ describe('TermsAcceptanceService', () => {
     const check = service.checkAfterSignIn();
     http
       .expectOne(url)
-      .flush(status({ currentVersion: '2.1', acceptedVersion: '2.0' }));
+      .flush(
+        status({ currentVersion: '2.1', acceptedVersion: '2.0', existingUser: true })
+      );
     await check;
 
     expect(dialog.open.mock.calls[0][1].data).toMatchObject({
       currentVersion: '2.1',
       acceptedVersion: '2.0',
+      existingUser: true,
     });
   });
 

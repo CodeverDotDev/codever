@@ -6,6 +6,7 @@ import {
   MatDialogRef,
   MatDialogState,
 } from '@angular/material/dialog';
+import { Router, provideRouter } from '@angular/router';
 import { firstValueFrom, of, throwError } from 'rxjs';
 import {
   TermsAcceptanceDialogComponent,
@@ -18,6 +19,7 @@ const render = (overrides: Partial<TermsAcceptanceDialogData> = {}) => {
     currentVersion: '2.0',
     effectiveDate: '2027-01-01',
     acceptedVersion: null,
+    existingUser: false,
     accept: vi.fn(() => of({})),
     decline: vi.fn(),
     ...overrides,
@@ -27,6 +29,7 @@ const render = (overrides: Partial<TermsAcceptanceDialogData> = {}) => {
     providers: [
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: { close } },
+      provideRouter([]),
     ],
   });
   const fixture = TestBed.createComponent(TermsAcceptanceDialogComponent);
@@ -62,20 +65,63 @@ describe('TermsAcceptanceDialogComponent', () => {
     expect(checkbox.checked).toBe(false);
     expect(button('Accept and continue').disabled).toBe(true);
 
-    const links = Array.from(element.querySelectorAll('a[target=_blank]'));
-    expect(links.map((a) => a.getAttribute('href'))).toEqual([
-      '/terms-and-conditions',
-      '/privacy-policy',
-    ]);
+    // the Terms are shown in the dialog; nothing opens a new tab
+    expect(element.querySelector('.legal-document').textContent).toContain(
+      '1. Who we are and what these terms cover'
+    );
+    expect(element.querySelector('.legal-document h1')).toBeNull();
+    expect(element.querySelector('a[href="/terms-and-conditions"]')).toBeNull();
+  });
+
+  it('switches to the Privacy Policy tab', () => {
+    const { element, fixture, button } = render();
+
+    button('Privacy Policy').click();
+    fixture.detectChanges();
+
+    expect(button('Privacy Policy').getAttribute('aria-selected')).toBe('true');
+    expect(element.querySelector('.legal-document').textContent).toContain(
+      '1. Who is responsible'
+    );
+  });
+
+  it('opens the Privacy Policy tab from a link in the Terms without navigating', () => {
+    const { element, fixture } = render();
+    const navigate = vi.spyOn(TestBed.inject(Router), 'navigateByUrl');
+
+    (
+      element.querySelector(
+        '.legal-document a[href="/privacy-policy"]'
+      ) as HTMLAnchorElement
+    ).click();
+    fixture.detectChanges();
+
+    expect(navigate).not.toHaveBeenCalled();
+    expect(element.querySelector('.legal-document').textContent).toContain(
+      '1. Who is responsible'
+    );
   });
 
   it('tells an existing user that the Terms were updated', () => {
-    const { element } = render({ currentVersion: '2.1', acceptedVersion: '2.0' });
+    const { element } = render({
+      currentVersion: '2.1',
+      acceptedVersion: '2.0',
+      existingUser: true,
+    });
 
     expect(element.querySelector('h2').textContent).toContain(
-      "We've updated our Terms of Service"
+      "We've updated our Terms of Service and Privacy Policy"
     );
+    expect(element.textContent).toContain('GDPR');
     expect(element.textContent).toContain('version 2.1');
+  });
+
+  it('tells a user from before acceptances that the Terms were updated', () => {
+    const { element } = render({ acceptedVersion: null, existingUser: true });
+
+    expect(element.querySelector('h2').textContent).toContain(
+      "We've updated our Terms of Service and Privacy Policy"
+    );
   });
 
   it('enables Accept once ticked, records the version and closes', () => {
@@ -117,12 +163,16 @@ describe('TermsAcceptanceDialogComponent', () => {
 describe('TermsAcceptanceDialogComponent opened with MatDialog', () => {
   const open = async (disableClose: boolean) => {
     TestBed.resetTestingModule();
-    TestBed.configureTestingModule({ imports: [TermsAcceptanceDialogComponent] });
+    TestBed.configureTestingModule({
+      imports: [TermsAcceptanceDialogComponent],
+      providers: [provideRouter([])],
+    });
     const ref = TestBed.inject(MatDialog).open(TermsAcceptanceDialogComponent, {
       data: {
         currentVersion: '2.0',
         effectiveDate: '2027-01-01',
         acceptedVersion: null,
+        existingUser: false,
         accept: () => of({}),
         decline: () => undefined,
       },

@@ -18,6 +18,8 @@ export interface TermsAcceptanceStatus {
   accepted: boolean;
   acceptedVersion: string | null;
   acceptedAt: string | null;
+  /** true if the user used Codever before (asked for updated Terms) */
+  existingUser: boolean;
 }
 
 /**
@@ -83,6 +85,7 @@ export class TermsAcceptanceService {
         currentVersion: current.currentVersion,
         effectiveDate: current.effectiveDate,
         acceptedVersion: current.acceptedVersion,
+        existingUser: current.existingUser,
         accept: (version) => this.accept(version),
         decline: () => this.decline(),
       };
@@ -90,7 +93,7 @@ export class TermsAcceptanceService {
         data,
         disableClose: true,
         closeOnNavigation: false,
-        width: '560px',
+        width: '760px',
         maxWidth: '95vw',
         autoFocus: 'first-tabbable',
       });
