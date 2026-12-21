@@ -2,6 +2,7 @@ const request = require('superagent');
 const cheerio = require('cheerio');
 const HttpStatus = require('http-status-codes/index');
 const { AI_TAG_GUIDANCE } = require('../../common/validation/tag-policy');
+const { fetchPublicPage } = require('../../common/outbound/fetch-public-page');
 
 const DEEPSEEK_API_URL = 'https://api.deepseek.com/v1/chat/completions';
 const DEEPSEEK_MODEL = 'deepseek-chat'; // DeepSeek V4 Flash
@@ -34,11 +35,16 @@ const refineBookmark = async function (userId, bookmarkData) {
   let pageReachable = false;
 
   try {
-    const scrapeResponse = await request
-      .get(bookmarkData.location)
-      .timeout(8000);
+    // Only public addresses are fetched; a blocked or unreachable location
+    // falls back to refinement mode below
+    const scrapeResponse = await fetchPublicPage(bookmarkData.location, {
+      timeout: { response: 8000, deadline: 8000 },
+    });
 
-    if (scrapeResponse.statusCode === HttpStatus.OK) {
+    if (
+      scrapeResponse.statusCode === HttpStatus.OK &&
+      typeof scrapeResponse.text === 'string'
+    ) {
       const $ = cheerio.load(scrapeResponse.text);
 
       // Remove script/style tags before extracting text
