@@ -1,6 +1,16 @@
 const TermsAcceptance = require('../../model/terms-acceptance');
+const User = require('../../model/user');
 const ValidationError = require('../../error/validation.error');
 const termsVersion = require('../../common/terms-version');
+
+/*
+ * Acceptances are recorded from this time on. Users whose account data is
+ * older were using Codever before, so they are asked to accept *updated*
+ * Terms rather than welcomed as new users. Set it to the day the
+ * acceptance feature is deployed, at the latest the effective date of the
+ * first recorded version.
+ */
+const ACCEPTANCE_INTRODUCED_AT = new Date('2027-01-01T00:00:00Z');
 
 /*
  * User IDs that accepted the current version. Records are never deleted and
@@ -9,22 +19,46 @@ const termsVersion = require('../../common/terms-version');
  */
 const acceptedCurrent = new Set();
 
-const toStatus = (latest) => ({
+const toStatus = (latest, existingUser) => ({
   currentVersion: termsVersion.version,
   effectiveDate: termsVersion.effectiveDate,
   accepted: !!latest && latest.version === termsVersion.version,
   acceptedVersion: latest ? latest.version : null,
   acceptedAt: latest ? latest.acceptedAt : null,
+  existingUser,
 });
 
 const findLatest = (userId) =>
   TermsAcceptance.findOne({ userId: userId }).sort({ acceptedAt: -1 }).lean();
 
+/*
+ * Whether the user used Codever before: they accepted an earlier version,
+ * or their account data predates acceptances. Account data without
+ * createdAt was created before timestamps were added, so it is older.
+ */
+const isExistingUser = async (userId, latest) => {
+  if (latest) {
+    return true;
+  }
+  const userData = await User.findOne({ userId: userId })
+    .select('createdAt')
+    .lean();
+  return (
+    !!userData &&
+    (!userData.createdAt || userData.createdAt < ACCEPTANCE_INTRODUCED_AT)
+  );
+};
+
+const statusOf = async (userId) => {
+  const latest = await findLatest(userId);
+  return toStatus(latest, await isExistingUser(userId, latest));
+};
+
 /**
  * The user's acceptance status for the current Terms of Service version.
  */
 const getStatus = async (userId) => {
-  const status = toStatus(await findLatest(userId));
+  const status = await statusOf(userId);
   if (status.accepted) {
     acceptedCurrent.add(userId);
   }
@@ -47,13 +81,13 @@ const accept = async (userId, version) => {
   let created = false;
   const alreadyAccepted = await TermsAcceptance.exists({ userId, version });
   if (!alreadyAccepted) {
-    const hasEarlierRecords = await TermsAcceptance.exists({ userId });
+    const existingUser = await isExistingUser(userId, await findLatest(userId));
     try {
       await TermsAcceptance.create({
         userId,
         version,
         acceptedAt: new Date(),
-        kind: hasEarlierRecords ? 'update' : 'first',
+        kind: existingUser ? 'update' : 'first',
       });
       created = true;
     } catch (error) {
@@ -65,7 +99,7 @@ const accept = async (userId, version) => {
   }
 
   acceptedCurrent.add(userId);
-  return { created, status: toStatus(await findLatest(userId)) };
+  return { created, status: await statusOf(userId) };
 };
 
 /**
@@ -89,6 +123,7 @@ const hasAcceptedCurrent = async (userId) => {
 const clearCache = () => acceptedCurrent.clear();
 
 module.exports = {
+  ACCEPTANCE_INTRODUCED_AT,
   getStatus,
   accept,
   hasAcceptedCurrent,

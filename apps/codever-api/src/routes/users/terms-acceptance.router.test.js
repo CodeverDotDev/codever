@@ -30,6 +30,10 @@ jest.mock('../../model/terms-acceptance', () => ({
   deleteOne: jest.fn(),
   deleteMany: jest.fn(),
 }));
+// no account data: a new user
+jest.mock('../../model/user', () => ({
+  findOne: jest.fn(() => ({ select: () => ({ lean: async () => null }) })),
+}));
 jest.mock('./user-data.service', () => ({
   createUserData: jest.fn(),
   deleteUserData: jest.fn(),
@@ -122,6 +126,7 @@ describe('GET /:userId/terms-acceptance', () => {
       accepted: false,
       acceptedVersion: null,
       acceptedAt: null,
+      existingUser: false,
     });
   });
 

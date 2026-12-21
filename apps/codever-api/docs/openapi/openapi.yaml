@@ -2463,6 +2463,7 @@ components:
         - accepted
         - acceptedVersion
         - acceptedAt
+        - existingUser
       properties:
         currentVersion:
           type: string
@@ -2482,6 +2483,11 @@ components:
           format: date-time
           nullable: true
           description: time of the user's latest acceptance, null if never
+        existingUser:
+          type: boolean
+          description: >-
+            true if the user used Codever before: they accepted an earlier
+            version, or their account data predates recorded acceptances
     TermsNotAcceptedErrorModel:
       type: object
       required:
