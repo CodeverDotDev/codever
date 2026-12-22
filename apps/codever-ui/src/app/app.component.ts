@@ -203,7 +203,7 @@ export class AppComponent implements OnInit, OnDestroy {
    * Codever is a lazy-loaded SPA: each feature (notes, search, ...) is a separate
    * chunk with a content-hash filename that changes on every deploy. A browser
    * still running an older build references chunk names that the deploy removed,
-   * so navigating to a not-yet-loaded route fails with `ChunkLoadError` (the
+   * so navigating to a not-yet-loaded route fails to import its chunk (the
    * navigation appears to "stall"). Angular does not auto-swap versions
    * mid-session — the service worker deliberately keeps a running tab
    * version-consistent — so this must be handled explicitly.
@@ -225,7 +225,7 @@ export class AppComponent implements OnInit, OnDestroy {
    *   instead, shown once in the visible tab and coordinated across tabs via
    *   `localStorage` so the user is never asked in multiple tabs.
    *
-   * The `ChunkLoadErrorHandler` (registered globally in `app.module.ts`) remains
+   * The `ChunkLoadErrorHandler` (registered globally in `main.ts`) remains
    * the last-resort safety net: if the user keeps working on a stale build and
    * hits a missing chunk before reloading, it reloads them onto the new build.
    */
