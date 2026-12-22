@@ -51,7 +51,9 @@ domain dropdown and the "add to search query" dropdown SHALL no longer be
 shown. Focusing the input by clicking it, pressing ArrowUp or ArrowDown in
 it, or pressing Ctrl/Cmd+K SHALL open a panel under it with the scope chip
 row above the recent searches for the selected domain. The automatic focus
-the input receives when a page loads SHALL NOT open the panel. While the
+the input receives when a page loads, or gets back when the user returns to
+the browser tab or window, SHALL NOT open the panel. Ctrl/Cmd+K SHALL open
+the panel also when the input already has focus. While the
 input has focus and the panel is closed, any change to the search text
 (typing, deleting or pasting) SHALL open the panel; keys that do not change
 the text SHALL NOT open it. The panel SHALL stay open while the user clicks
@@ -71,6 +73,18 @@ search.
   receives focus automatically
 - **THEN** the cursor is in the input and no panel is shown
 
+#### Scenario: Returning to the tab keeps the panel closed
+
+- **WHEN** the header search has focus on a desktop screen, the user
+  switches to another browser tab or app and then comes back
+- **THEN** the cursor is in the input and no panel is shown
+
+#### Scenario: Ctrl/Cmd+K opens the panel when the input has focus
+
+- **WHEN** the header search has focus from page load or from returning
+  to the tab and the user presses Ctrl/Cmd+K
+- **THEN** the panel opens with the search text selected
+
 #### Scenario: Typing after page load opens the panel
 
 - **WHEN** a signed-in user loads a page on a desktop screen and, without
@@ -87,7 +101,8 @@ search.
 #### Scenario: Shortcut keys do not open the panel
 
 - **WHEN** the header search has focus from page load and the user presses
-  a key combination that does not change the search text
+  a key combination, other than Ctrl/Cmd+K, that does not change the search
+  text
 - **THEN** no panel is shown
 
 #### Scenario: Chips keep the panel open
