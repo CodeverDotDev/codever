@@ -118,6 +118,8 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
   readonly panelListId = 'search-panel-list';
 
   private suppressFocusOpen = false;
+  /** The search box had the focus when the window lost it. */
+  private focusRestoredOnReturn = false;
 
   private ngUnsubscribe = new Subject<void>();
 
@@ -469,6 +471,9 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
       input.focus();
       input.select();
     }
+    // The box may already have the focus (autofocus, tab return), so focusing
+    // it again doesn't fire a focus event.
+    this.openPanel();
   }
 
   private switchToPersonalSearchDomain() {
@@ -512,9 +517,26 @@ export class SearchbarComponent implements OnInit, OnDestroy, AfterViewInit {
 
   onSearchBoxFocus() {
     this.isFocusOnSearchControl = true;
+    // Returning to the tab or window gives the focus back to the search box;
+    // only opening it on purpose (click, typing, arrows, Ctrl/Cmd+K) shows the panel.
+    if (this.focusRestoredOnReturn) {
+      this.focusRestoredOnReturn = false;
+      return;
+    }
     if (!this.suppressFocusOpen) {
       this.openPanel();
     }
+  }
+
+  /**
+   * Runs when the user switches to another tab or app. The search box keeps the
+   * focus meanwhile, and the browser focuses it again on return; remember that,
+   * so `onSearchBoxFocus` can tell that returning focus from a deliberate one.
+   */
+  @HostListener('window:blur')
+  onWindowBlur() {
+    this.focusRestoredOnReturn =
+      document.activeElement === this.searchBoxField?.nativeElement;
   }
 
   // Panel clicks don't take the focus, so a blur means the focus left.
