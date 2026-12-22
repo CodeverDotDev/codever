@@ -181,6 +181,53 @@ describe('SearchbarComponent', () => {
       expect(panel()).toBeNull();
     });
 
+    it('stays closed when the focus comes back after switching tabs', () => {
+      const { fixture, input } = render(true);
+      expect(document.activeElement).toBe(input);
+
+      window.dispatchEvent(new Event('blur'));
+      input.blur();
+      input.focus();
+      fixture.detectChanges();
+
+      expect(panel()).toBeNull();
+    });
+
+    it('opens on click after returning to the tab', () => {
+      const { fixture, input } = render(true);
+      window.dispatchEvent(new Event('blur'));
+      input.blur();
+      input.focus();
+
+      input.click();
+      fixture.detectChanges();
+
+      expect(panel()).not.toBeNull();
+    });
+
+    it('opens with Ctrl+K while the box already has the focus', () => {
+      const { fixture, input } = render(true);
+      expect(document.activeElement).toBe(input);
+
+      window.dispatchEvent(
+        new KeyboardEvent('keydown', { key: 'k', ctrlKey: true })
+      );
+      fixture.detectChanges();
+
+      expect(panel()).not.toBeNull();
+    });
+
+    it('still opens on a later focus after returning to the tab', () => {
+      const { fixture, input } = render(true);
+      window.dispatchEvent(new Event('blur'));
+      input.blur();
+      input.focus();
+
+      openPanel(fixture, input);
+
+      expect(panel()).not.toBeNull();
+    });
+
     it('opens on focus even without recent searches', () => {
       const { fixture, input } = render(true);
 
