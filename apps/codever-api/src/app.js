@@ -73,13 +73,18 @@ mongoose.connect(mongoUrl);
 // sets port 3000 to default or unless otherwise specified in the environment
 app.set('port', process.env.PORT || 3000);
 
+const ACCESS_LOG_RETENTION_DAYS = 30;
+
 let setUpLogging = function () {
   const logDirectory = (process.env.CONTAINER_HOME || '.') + '/log';
   // ensure log directory exists
   fs.existsSync(logDirectory) || fs.mkdirSync(logDirectory);
   // create a rotating write stream
+  // Access logs hold client IP addresses; the Privacy Policy keeps them for
+  // 30 days, so only the last 30 daily files are kept.
   let accessLogStream = rfs('access.log', {
     interval: '1d', // rotate daily
+    maxFiles: ACCESS_LOG_RETENTION_DAYS,
     path: logDirectory,
   });
   const accessLogFormat =
