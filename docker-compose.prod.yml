@@ -35,6 +35,14 @@ services:
       - /data/codever/ui-dist/browser:/usr/share/nginx/html:ro # Angular 19 browser build
       - /etc/letsencrypt:/etc/letsencrypt:ro               # certs (shared with certbot)
       - /data/codever/certbot-webroot:/var/www/certbot:ro  # ACME http-01 webroot
+      # Access logs (client IPs): rotated daily and kept 30 days by logrotate
+      # on the host, see nginx/logrotate/codever-nginx
+      - /data/codever/logs/nginx:/var/log/nginx/codever
+    logging:
+      # stdout/stderr now only carry error messages; cap them so they can't
+      # fill the disk
+      driver: json-file
+      options: { max-size: "50m", max-file: "5" }
     healthcheck:
       # no -f: until the UI is deployed (Part 6) the root returns 403 — any HTTP
       # response over TLS proves nginx + cert are working

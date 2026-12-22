@@ -32,6 +32,7 @@ const UseridValidationError = require('./routes/users/userid-validation.error');
 
 const fs = require('fs-extra');
 const rfs = require('rotating-file-stream/index');
+const { TRUSTED_PROXIES } = require('./common/trusted-proxies');
 const redactShareCredentials = require('./common/share-credential-redactor');
 
 const HttpStatus = require('http-status-codes/index');
@@ -72,13 +73,18 @@ mongoose.connect(mongoUrl);
 // sets port 3000 to default or unless otherwise specified in the environment
 app.set('port', process.env.PORT || 3000);
 
+const ACCESS_LOG_RETENTION_DAYS = 30;
+
 let setUpLogging = function () {
   const logDirectory = (process.env.CONTAINER_HOME || '.') + '/log';
   // ensure log directory exists
   fs.existsSync(logDirectory) || fs.mkdirSync(logDirectory);
   // create a rotating write stream
+  // Access logs hold client IP addresses; the Privacy Policy keeps them for
+  // 30 days, so only the last 30 daily files are kept.
   let accessLogStream = rfs('access.log', {
     interval: '1d', // rotate daily
+    maxFiles: ACCESS_LOG_RETENTION_DAYS,
     path: logDirectory,
   });
   const accessLogFormat =
@@ -100,7 +106,7 @@ app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument)); //swagg
 app.use(bodyParser.json({ limit: '6mb' }));
 app.use(bodyParser.urlencoded({ limit: '6mb', extended: false }));
 
-app.set('trust proxy', 'loopback');
+app.set('trust proxy', TRUSTED_PROXIES);
 
 //add CORS support
 app.use(function (req, res, next) {
