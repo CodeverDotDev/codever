@@ -22,7 +22,7 @@ const status = (
   overrides: Partial<TermsAcceptanceStatus> = {}
 ): TermsAcceptanceStatus => ({
   currentVersion: '2.0',
-  effectiveDate: '2027-01-01',
+  effectiveDate: '2026-12-22',
   accepted: false,
   acceptedVersion: null,
   acceptedAt: null,

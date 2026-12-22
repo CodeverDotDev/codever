@@ -21,7 +21,7 @@ jest.mock('../../common/config', () => ({
 }));
 jest.mock('../../common/terms-version', () => ({
   version: '2.0',
-  effectiveDate: '2027-01-01',
+  effectiveDate: '2026-12-22',
 }));
 jest.mock('../../model/terms-acceptance', () => ({
   findOne: jest.fn(),
@@ -122,7 +122,7 @@ describe('GET /:userId/terms-acceptance', () => {
     expect(response.status).toBe(200);
     expect(response.body).toEqual({
       currentVersion: '2.0',
-      effectiveDate: '2027-01-01',
+      effectiveDate: '2026-12-22',
       accepted: false,
       acceptedVersion: null,
       acceptedAt: null,

@@ -2454,7 +2454,7 @@ components:
         effectiveDate:
           type: string
           format: date
-          example: '2027-01-01'
+          example: '2026-12-22'
     TermsAcceptanceStatus:
       type: object
       required:

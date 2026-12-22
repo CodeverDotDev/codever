@@ -17,7 +17,7 @@ const render = (overrides: Partial<TermsAcceptanceDialogData> = {}) => {
   const close = vi.fn();
   const data: TermsAcceptanceDialogData = {
     currentVersion: '2.0',
-    effectiveDate: '2027-01-01',
+    effectiveDate: '2026-12-22',
     acceptedVersion: null,
     existingUser: false,
     accept: vi.fn(() => of({})),
@@ -58,7 +58,7 @@ describe('TermsAcceptanceDialogComponent', () => {
 
     expect(element.querySelector('h2').textContent).toContain('Welcome to Codever');
     expect(text).toContain('version 2.0');
-    expect(text).toContain('2027-01-01');
+    expect(text).toContain('2026-12-22');
     expect(text).toContain('I have read and agree to the Terms of Service');
     expect(text).toContain('Our Privacy Policy explains how we handle your data.');
     expect(text).toContain('contact@codever.dev');
@@ -170,7 +170,7 @@ describe('TermsAcceptanceDialogComponent opened with MatDialog', () => {
     const ref = TestBed.inject(MatDialog).open(TermsAcceptanceDialogComponent, {
       data: {
         currentVersion: '2.0',
-        effectiveDate: '2027-01-01',
+        effectiveDate: '2026-12-22',
         acceptedVersion: null,
         existingUser: false,
         accept: () => of({}),

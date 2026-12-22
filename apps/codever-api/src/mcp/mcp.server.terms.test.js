@@ -38,7 +38,7 @@ jest.mock('../common/config', () => ({
 jest.mock('../routes/users/terms-acceptance.service', () => ({
   hasAcceptedCurrent: jest.fn(),
 }));
-jest.mock('../common/terms-version', () => ({ version: '2.0', effectiveDate: '2027-01-01' }));
+jest.mock('../common/terms-version', () => ({ version: '2.0', effectiveDate: '2026-12-22' }));
 
 const express = require('express');
 const request = require('supertest');

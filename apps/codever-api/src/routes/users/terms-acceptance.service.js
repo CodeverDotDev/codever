@@ -10,7 +10,7 @@ const termsVersion = require('../../common/terms-version');
  * acceptance feature is deployed, at the latest the effective date of the
  * first recorded version.
  */
-const ACCEPTANCE_INTRODUCED_AT = new Date('2027-01-01T00:00:00Z');
+const ACCEPTANCE_INTRODUCED_AT = new Date('2026-12-22T00:00:00Z');
 
 /*
  * User IDs that accepted the current version. Records are never deleted and

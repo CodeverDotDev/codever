@@ -23,7 +23,7 @@ describe('PrivacyPolicyComponent', () => {
     expect(el.querySelector('h1')?.textContent).toBe('Codever Privacy Policy');
     const version = el.querySelector('.legal-version')?.textContent ?? '';
     expect(version.replace(/\s+/g, ' ').trim()).toBe(
-      'Version 2.0 — effective 1 January 2027'
+      'Version 2.0 — effective 22 December 2026'
     );
     expect(PRIVACY_POLICY_VERSION.version).toBe('2.0');
   });

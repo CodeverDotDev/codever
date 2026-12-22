@@ -1,7 +1,7 @@
 # Codever Terms of Service
 
 **Version:** 2.0
-**Effective date:** 1 January 2027
+**Effective date:** 22 December 2026
 
 ## 1. Who we are and what these terms cover
 
