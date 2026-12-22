@@ -6,19 +6,7 @@
       Shared URLs contain bearer tokens. Prevent browsers from sending those
       tokens to external sites through the Referer header before Angular loads.
     -->
-    <script>
-      if (
-        /^\/(?:public\/)?(?:bookmarks|notes|snippets)\/shared\/[^/]+(?:\/|$)/.test(
-          window.location.pathname
-        )
-      ) {
-        const referrerPolicy = document.createElement('meta');
-        referrerPolicy.id = 'shared-resource-referrer-policy';
-        referrerPolicy.name = 'referrer';
-        referrerPolicy.content = 'no-referrer';
-        document.head.appendChild(referrerPolicy);
-      }
-    </script>
+    <script src="/assets/js/shared-link-referrer-policy.js"></script>
     <title>Codever</title>
     <link
       id="favicon"
@@ -26,38 +14,7 @@
       type="image/x-icon"
       href="apps/codever-ui/src/assets/logo/logo-black.svg"
     />
-    <script type="text/javascript">
-      if (
-        document.getElementById('favicon').href !== 'assets/logo/logo-green.svg'
-      ) {
-        if (
-          window.matchMedia &&
-          window.matchMedia('(prefers-color-scheme: no-preference)').matches
-        ) {
-          document.getElementById('favicon').href = 'assets/logo/logo-blue.svg';
-        }
-        if (
-          window.matchMedia &&
-          window.matchMedia('(prefers-color-scheme: dark)').matches
-        ) {
-          document.getElementById('favicon').href =
-            'assets/logo/logo-white.svg';
-        }
-        window
-          .matchMedia('(prefers-color-scheme: dark)')
-          .addEventListener('change', (e) => {
-            const newColorScheme = e.matches ? 'dark' : 'light';
-            if (newColorScheme == 'dark') {
-              document.getElementById('favicon').href =
-                'assets/logo/logo-white.svg';
-            }
-            if (newColorScheme == 'light') {
-              document.getElementById('favicon').href =
-                'assets/logo/logo-black.svg';
-            }
-          });
-      }
-    </script>
+    <script src="/assets/js/favicon-color-scheme.js"></script>
 
     <meta
       name="viewport"
