@@ -4,6 +4,7 @@ const Note = require('../../../model/note');
 const User = require('../../../model/user');
 const NotFoundError = require('../../../error/not-found.error');
 const ValidationError = require('../../../error/validation.error');
+const { escapeRegExp } = require('../../../common/escape-reg-exp');
 
 let createCollection = async (userId, collectionData) => {
   if (!collectionData.name || collectionData.name.trim().length === 0) {
@@ -25,7 +26,8 @@ let createCollection = async (userId, collectionData) => {
 let getUserCollections = async (userId, searchText, page, limit) => {
   const filter = { userId };
   if (searchText) {
-    filter.name = { $regex: searchText, $options: 'i' };
+    // match the name literally: a raw pattern could make MongoDB backtrack
+    filter.name = { $regex: escapeRegExp(searchText), $options: 'i' };
   }
 
   const collections = await Collection.find(filter)

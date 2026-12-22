@@ -254,7 +254,7 @@ describe('setSpecialSearchTermsFilter', () => {
         { site: 'example.com' },
         false,
         '123',
-        { reference: /example.com/i },
+        { reference: /example\.com/i },
       ],
       [
         'should set the location filter when specialSearchTerms.site is present for bookmarks',
@@ -263,7 +263,16 @@ describe('setSpecialSearchTermsFilter', () => {
         { site: 'example.com' },
         false,
         '123',
-        { location: /example.com/i },
+        { location: /example\.com/i },
+      ],
+      [
+        'should match the site literally, not as a pattern',
+        {},
+        DocType.BOOKMARK,
+        { site: '(a+)+$' },
+        true,
+        undefined,
+        { location: /\(a\+\)\+\$/i },
       ],
     ])(
       '%s',
@@ -474,7 +483,7 @@ describe('generateSearchFilterAndSortBy', () => {
       {
         userId: input.userId,
         $text: { $search: 'jest testing' },
-        reference: new RegExp('codever.dev', 'i'),
+        reference: new RegExp('codever\\.dev', 'i'),
         tags: {
           $all: ['javascript'],
         },
@@ -492,7 +501,7 @@ describe('generateSearchFilterAndSortBy', () => {
       {
         userId: input.userId,
         $text: { $search: 'jest testing' },
-        location: new RegExp('codever.dev', 'i'),
+        location: new RegExp('codever\\.dev', 'i'),
         tags: {
           $all: ['javascript'],
         },
@@ -511,7 +520,7 @@ describe('generateSearchFilterAndSortBy', () => {
       {
         userId: input.userId,
         $text: { $search: 'jest testing' },
-        location: new RegExp('codever.dev', 'i'),
+        location: new RegExp('codever\\.dev', 'i'),
         tags: {
           $all: ['javascript'],
         },
@@ -529,7 +538,7 @@ describe('generateSearchFilterAndSortBy', () => {
       {
         userId: input.userId,
         $text: { $search: 'jest testing' },
-        location: new RegExp('codever.dev', 'i'),
+        location: new RegExp('codever\\.dev', 'i'),
         language: 'en',
         tags: {
           $all: ['javascript'],

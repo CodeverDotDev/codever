@@ -107,6 +107,26 @@ describe('PersonalCollectionsService', () => {
         name: { $regex: 'spring', $options: 'i' },
       });
     });
+
+    it('should match the searchText literally, not as a pattern', async () => {
+      const mockLean = jest.fn().mockResolvedValue([]);
+      const mockLimit = jest.fn().mockReturnValue({ lean: mockLean });
+      const mockSkip = jest.fn().mockReturnValue({ limit: mockLimit });
+      const mockSort = jest.fn().mockReturnValue({ skip: mockSkip });
+      Collection.find = jest.fn().mockReturnValue({ sort: mockSort });
+
+      await PersonalCollectionsService.getUserCollections(
+        userId,
+        '(a+)+$',
+        1,
+        20
+      );
+
+      expect(Collection.find).toHaveBeenCalledWith({
+        userId,
+        name: { $regex: '\\(a\\+\\)\\+\\$', $options: 'i' },
+      });
+    });
   });
 
   describe('getUserCollectionSummaries', () => {
