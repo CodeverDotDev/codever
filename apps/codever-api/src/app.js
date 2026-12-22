@@ -32,6 +32,7 @@ const UseridValidationError = require('./routes/users/userid-validation.error');
 
 const fs = require('fs-extra');
 const rfs = require('rotating-file-stream/index');
+const { TRUSTED_PROXIES } = require('./common/trusted-proxies');
 const redactShareCredentials = require('./common/share-credential-redactor');
 
 const HttpStatus = require('http-status-codes/index');
@@ -100,7 +101,7 @@ app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument)); //swagg
 app.use(bodyParser.json({ limit: '6mb' }));
 app.use(bodyParser.urlencoded({ limit: '6mb', extended: false }));
 
-app.set('trust proxy', 'loopback');
+app.set('trust proxy', TRUSTED_PROXIES);
 
 //add CORS support
 app.use(function (req, res, next) {
