@@ -84,7 +84,7 @@
 
 ## 5. Integration check
 
-- [ ] 5.1 Run `npm test` in codever-api, and `npm run lint` and `ng test`
+- [x] 5.1 Run `npm test` in codever-api, and `npm run lint` and `ng test`
       in codever-ui. Then, with `docker-compose up` and `npm start`: sign in
       as a new Keycloak user and accept; sign in as `mock` (no record) and
       check that saving a bookmark fails until accepting; decline and check
