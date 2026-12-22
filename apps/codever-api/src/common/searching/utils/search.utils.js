@@ -6,6 +6,7 @@ const {
   SearchScope,
 } = require('../constant/specialSearchTerm.constant');
 const { DocType } = require('../../constants');
+const { escapeRegExp } = require('../../escape-reg-exp');
 
 let parseQueryString = function (queryString) {
   let searchTerms = [];
@@ -202,10 +203,14 @@ let setSpecialSearchTermsFilter = function (
   }
 
   if (specialSearchFilters.site) {
+    // match the site literally: a raw pattern could make MongoDB backtrack.
+    // TODO when performance becomes an issue, store the domain of bookmark
+    // locations and note references in an indexed field and compare with it
+    const site = new RegExp(escapeRegExp(specialSearchFilters.site), 'i');
     if (docType === DocType.BOOKMARK) {
-      newFilter.location = new RegExp(specialSearchFilters.site, 'i');
+      newFilter.location = site;
     } else if (docType === DocType.NOTE) {
-      newFilter.reference = new RegExp(specialSearchFilters.site, 'i'); //TODO when performance becomes an issue extract domains from URLs and make a direct comparison with the domain
+      newFilter.reference = site;
     } else {
       throw new Error(`${docType} is not supported as document type`);
     }
