@@ -1,0 +1,22 @@
+# logrotate rules for the codever-nginx access logs (they hold client IP
+# addresses; the Privacy Policy keeps access logs for 30 days).
+#
+# Install once on the production host:
+#   sudo cp nginx/logrotate/codever-nginx /etc/logrotate.d/codever-nginx
+#   sudo logrotate -d /etc/logrotate.d/codever-nginx   # dry run, changes nothing
+#
+# logrotate runs daily from cron or a systemd timer. Each day it starts a new
+# file, keeps 30 and deletes older ones; nginx reopens its log afterwards.
+/data/codever/logs/nginx/*.log {
+    daily
+    rotate 30
+    maxage 30
+    missingok
+    notifempty
+    compress
+    delaycompress
+    sharedscripts
+    postrotate
+        docker exec codever-nginx nginx -s reopen >/dev/null 2>&1 || true
+    endscript
+}
