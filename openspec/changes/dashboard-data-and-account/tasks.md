@@ -63,7 +63,7 @@
 - [x] 5.1 `npm test` and `npm run lint` in `apps/codever-ui`.
 - [x] 5.2 Re-read the Privacy Policy retention table and contact section
       and confirm the deletion dialog texts match.
-- [ ] 5.3 Manual check in the browser: the dashboard on a wide and a
+- [x] 5.3 Manual check in the browser: the dashboard on a wide and a
       narrow screen; export bookmarks (JSON and HTML) and notes from the
       dashboard and the section pages; import bookmarks from the
       dashboard and see them in History; the Terms status; "Delete my
