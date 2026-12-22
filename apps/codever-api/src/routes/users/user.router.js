@@ -15,6 +15,8 @@ const PersonalSearchService = require('./personal-search.service');
 const AiAssistantService = require('../ai/assistant.service');
 const FeatureToggleService = require('../../common/feature-toggle.service');
 const userIdTokenValidator = require('./userid.validator');
+const TermsAcceptanceService = require('./terms-acceptance.service');
+const createTermsAcceptanceGuard = require('./terms-acceptance.guard');
 const PaginationQueryParamsHelper = require('../../common/pagination-query-params-helper');
 const FileTypeValidationHelper = require('./file-type-validation.helper');
 
@@ -71,10 +73,44 @@ const uploadBookmarks = multer({
   storage: multer.memoryStorage(),
 });
 
+// refuse personal writes until the current Terms of Service are accepted
+usersRouter.use('/:userId', createTermsAcceptanceGuard(keycloak));
+
 usersRouter.use('/:userId/bookmarks', personalBookmarksRouter);
 usersRouter.use('/:userId/notes', personalNotesRouter);
 usersRouter.use('/:userId/collections', personalCollectionsRouter);
 usersRouter.use('/:userId/share-links', shareLinksRouter);
+
+/* GET the user's Terms of Service acceptance status */
+usersRouter.get(
+  '/:userId/terms-acceptance',
+  keycloak.protect(),
+  async (request, response) => {
+    userIdTokenValidator.validateUserId(request);
+    const status = await TermsAcceptanceService.getStatus(
+      request.params.userId
+    );
+
+    return response.status(HttpStatus.OK).json(status);
+  }
+);
+
+/* accept the current Terms of Service version */
+usersRouter.post(
+  '/:userId/terms-acceptance',
+  keycloak.protect(),
+  async (request, response) => {
+    userIdTokenValidator.validateUserId(request);
+    const { created, status } = await TermsAcceptanceService.accept(
+      request.params.userId,
+      request.body.version
+    );
+
+    return response
+      .status(created ? HttpStatus.CREATED : HttpStatus.OK)
+      .json(status);
+  }
+);
 
 usersRouter.get('/:userId', keycloak.protect(), async (request, response) => {
   userIdTokenValidator.validateUserId(request);

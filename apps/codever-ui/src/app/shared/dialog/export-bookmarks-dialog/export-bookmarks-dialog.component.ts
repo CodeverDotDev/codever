@@ -118,7 +118,7 @@ export class ExportBookmarksDialogComponent {
       blob: new Blob([JSON.stringify(bookmarks, null, 2)], {
         type: 'application/json',
       }),
-      filename: `bookmarks_${new Date().toISOString()}.json`,
+      filename: `codever_bookmarks_${new Date().toISOString()}.json`,
     };
   }
 
@@ -154,7 +154,7 @@ export class ExportBookmarksDialogComponent {
 
     return {
       blob: new Blob([result.html], { type: 'text/html' }),
-      filename: `codever-bookmarks_${exportDate.toISOString()}.html`,
+      filename: `codever_bookmarks_${exportDate.toISOString()}.html`,
     };
   }
 }

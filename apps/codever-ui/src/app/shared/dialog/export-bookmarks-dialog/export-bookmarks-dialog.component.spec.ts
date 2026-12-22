@@ -92,7 +92,7 @@ describe('ExportBookmarksDialogComponent', () => {
     expect(await createdBlobs[0].text()).toBe(
       JSON.stringify(bookmarks, null, 2)
     );
-    expect(downloadedNames[0]).toMatch(/^bookmarks_.*\.json$/);
+    expect(downloadedNames[0]).toMatch(/^codever_bookmarks_.*\.json$/);
     expect(collectionsService.getAllUserCollections).not.toHaveBeenCalled();
   });
 
@@ -103,7 +103,7 @@ describe('ExportBookmarksDialogComponent', () => {
 
     const html = await createdBlobs[0].text();
     expect(createdBlobs[0].type).toBe('text/html');
-    expect(downloadedNames[0]).toMatch(/^codever-bookmarks_.*\.html$/);
+    expect(downloadedNames[0]).toMatch(/^codever_bookmarks_.*\.html$/);
     expect(html).toContain('<!DOCTYPE NETSCAPE-Bookmark-file-1>');
     expect(html).toContain('>Reading list</H3>');
     expect(html).toContain('>java</H3>');

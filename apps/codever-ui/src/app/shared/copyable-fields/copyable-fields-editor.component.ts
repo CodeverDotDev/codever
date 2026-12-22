@@ -43,7 +43,8 @@ export class CopyableFieldsEditorComponent implements OnChanges {
   readonly labelLimit = MAX_LABEL_LENGTH;
   readonly valueLimit = MAX_VALUE_LENGTH;
   readonly description =
-    'Add optional label/value pairs for information you want to copy quickly.';
+    'Add optional label/value pairs you want to copy quickly, such as commands, ' +
+    'URLs or config values (⚠️ no sensitive data such as passwords or API keys).';
   isExpanded = false;
   private readonly host: ElementRef<HTMLElement> = inject(ElementRef);
   private readonly changeDetectorRef = inject(ChangeDetectorRef);

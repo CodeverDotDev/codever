@@ -239,7 +239,8 @@ describe('Copyable fields editor', () => {
       By.css('.copyable-fields-toggle')
     );
     expect(tooltipTarget.injector.get(MatTooltip).message).toBe(
-      'Add optional label/value pairs for information you want to copy quickly.'
+      'Add optional label/value pairs you want to copy quickly, such as commands, ' +
+        'URLs or config values (⚠️ no sensitive data such as passwords or API keys).'
     );
     expect(fixture.nativeElement.textContent).not.toContain(
       'Add optional label/value pairs'

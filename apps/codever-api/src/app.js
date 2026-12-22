@@ -18,6 +18,7 @@ const publicNotesRouter = require('./routes/public/public-notes.router');
 const publicSearchRouter = require('./routes/public/public-search.router');
 const publicUsersRouter = require('./routes/public/public-users.router');
 const linkPreviewsRouter = require('./routes/public/link-previews.router');
+const publicTermsRouter = require('./routes/public/public-terms.router');
 const { MongoError } = require('mongodb');
 const ValidationError = require('./error/validation.error');
 const NotFoundError = require('./error/not-found.error');
@@ -25,6 +26,7 @@ const ShareLinkConflictError = require('./error/share-link-conflict.error');
 const PublicBookmarkExistingError = require('./error/public-bookmark-existent.error');
 const AdminRestoreConflictError = require('./error/admin-restore-conflict.error');
 const CopyableFieldsConflictError = require('./error/copyable-fields-conflict.error');
+const handleTermsNotAcceptedError = require('./error/terms-not-accepted.handler');
 const UseridValidationError = require('./routes/users/userid-validation.error');
 
 const fs = require('fs-extra');
@@ -125,6 +127,7 @@ app.use('/api/public/feedback', feedbackRouter);
 app.use('/api/public/notes', publicNotesRouter);
 app.use('/api/public/search-results', publicSearchRouter);
 app.use('/api/public/link-previews', linkPreviewsRouter);
+app.use('/api/public/terms', publicTermsRouter);
 app.use('/api/personal/users', userRouter);
 app.use('/api/webpage-info', webPageInfoRouter);
 app.use('/api/feature-toggle', featureToggleRouter);
@@ -196,6 +199,8 @@ app.use(function handleShareLinkConflictError(error, req, res, next) {
   }
   next(error);
 });
+
+app.use(handleTermsNotAcceptedError);
 
 app.use(function handleUserIdValidationError(error, req, res, next) {
   if (error instanceof UseridValidationError) {

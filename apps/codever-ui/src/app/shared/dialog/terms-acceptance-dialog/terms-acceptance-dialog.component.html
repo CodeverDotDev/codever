@@ -1,0 +1,111 @@
+<h2 mat-dialog-title>
+  {{
+    isUpdate
+      ? "We've updated our Terms of Service and Privacy Policy"
+      : 'Welcome to Codever'
+  }}
+</h2>
+
+<mat-dialog-content>
+  <p>
+    @if (isUpdate) {
+      We've rewritten them to be clearer and in line with data protection
+      law, including the EU GDPR and the Swiss Federal Act on Data Protection
+      (FADP). Please read and accept the new Terms of Service to keep using
+      your account.
+    } @else {
+      Before you start, please read and accept our Terms of Service.
+    }
+  </p>
+  <p class="terms-version">
+    Terms of Service version {{ data.currentVersion }}, effective
+    {{ data.effectiveDate }}
+  </p>
+
+  <div class="nav nav-tabs legal-tabs" role="tablist">
+    <button type="button" class="nav-link" role="tab" id="legal-tab-terms"
+      aria-controls="legal-document" [class.active]="document() === 'terms'"
+      [attr.aria-selected]="document() === 'terms'" (click)="show('terms')">
+      Terms of Service
+    </button>
+    <button type="button" class="nav-link" role="tab" id="legal-tab-privacy"
+      aria-controls="legal-document" [class.active]="document() === 'privacy'"
+      [attr.aria-selected]="document() === 'privacy'" (click)="show('privacy')">
+      Privacy Policy
+    </button>
+  </div>
+  <div #legalDocument class="legal-document" id="legal-document" role="tabpanel"
+    tabindex="0" [attr.aria-labelledby]="'legal-tab-' + document()">
+    @if (document() === 'terms') {
+      <app-terms-of-service [embedded]="true" />
+    } @else {
+      <app-privacy-policy [embedded]="true" />
+    }
+  </div>
+
+  <div class="form-check">
+    <input
+      class="form-check-input"
+      type="checkbox"
+      id="terms-agree"
+      [checked]="agreed()"
+      (change)="onAgreedChange($event)"
+    />
+    <label class="form-check-label" for="terms-agree">
+      I have read and agree to the Terms of Service
+    </label>
+  </div>
+  <p class="mt-2 mb-0 text-muted">
+    Our Privacy Policy explains how we handle your data.
+  </p>
+
+  <div class="mt-3 export-before-accepting">
+    <p class="mb-1 small">
+      Not ready to accept? You can export your data first:
+    </p>
+    <div class="d-flex flex-wrap gap-2">
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm export-bookmarks"
+        (click)="data.exportBookmarks()"
+      >
+        <i class="fas fa-file-download" aria-hidden="true"></i> Export bookmarks
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm export-notes"
+        (click)="data.exportNotes()"
+      >
+        <i class="fas fa-file-download" aria-hidden="true"></i> Export notes
+      </button>
+    </div>
+  </div>
+
+  <p class="mt-3 mb-0 small decline-hint">
+    If you decline, you will be signed out. To have your account deleted,
+    write to <a [href]="'mailto:' + contactEmail">{{ contactEmail }}</a>.
+  </p>
+
+  @if (errorMessage()) {
+    <p class="mt-2 mb-0 text-danger" role="alert">{{ errorMessage() }}</p>
+  }
+</mat-dialog-content>
+
+<mat-dialog-actions class="app-dialog-actions">
+  <button
+    type="button"
+    class="btn btn-primary btn-sm me-2"
+    [disabled]="!agreed() || saving()"
+    (click)="accept()"
+  >
+    Accept and continue
+  </button>
+  <button
+    type="button"
+    class="btn btn-outline-secondary btn-sm"
+    [disabled]="saving()"
+    (click)="decline()"
+  >
+    Decline and sign out
+  </button>
+</mat-dialog-actions>

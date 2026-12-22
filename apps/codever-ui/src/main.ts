@@ -1,3 +1,4 @@
+import { termsNotAcceptedInterceptor } from './app/core/legal/terms-not-accepted.interceptor';
 import {
   enableProdMode,
   provideAppInitializer,
@@ -135,7 +136,10 @@ bootstrapApplication(AppComponent, {
     provideHttpClient(
       withXhr(),
       withInterceptorsFromDi(),
-      withInterceptors([includeBearerTokenInterceptor])
+      withInterceptors([
+        includeBearerTokenInterceptor,
+        termsNotAcceptedInterceptor,
+      ])
     ),
   ],
 }).catch((err) => console.log(err));

@@ -97,7 +97,7 @@
             </div>
           </div>
         }
-        @if ((userData$ | async) && !(userData$ | async).welcomeAck) {
+        @if (termsAccepted() && (userData$ | async) && !(userData$ | async).welcomeAck) {
           <div
             class="alert alert-warning shadow-sm"
             >

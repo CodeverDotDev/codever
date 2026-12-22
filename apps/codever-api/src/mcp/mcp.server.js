@@ -13,6 +13,8 @@ const config = common.config();
 
 const mcpTools = require('./mcp-tools.service');
 const mcpAuth = require('./mcp.auth');
+const TermsAcceptanceService = require('../routes/users/terms-acceptance.service');
+const termsVersion = require('../common/terms-version');
 const {
   createNoteSchema,
   updateNoteSchema,
@@ -356,7 +358,8 @@ function registerPrompts(server) {
 
 /**
  * POST /api/mcp — MCP Streamable HTTP endpoint (stateless).
- * Keycloak-protected; gated per-user by the `mcpServer` feature toggle.
+ * Keycloak-protected; gated per-user by the `mcpServer` feature toggle and
+ * by the acceptance of the current Terms of Service.
  */
 router.post(
   '/',
@@ -382,6 +385,19 @@ router.post(
         error: {
           code: -32000,
           message: 'MCP server is not enabled for this user',
+        },
+        id: null,
+      });
+    }
+
+    if (!(await TermsAcceptanceService.hasAcceptedCurrent(userId))) {
+      return response.status(403).json({
+        jsonrpc: '2.0',
+        error: {
+          code: -32000,
+          message:
+            `You need to accept the Codever Terms of Service (version ${termsVersion.version}) ` +
+            'at https://www.codever.dev before you can use the MCP server',
         },
         id: null,
       });
