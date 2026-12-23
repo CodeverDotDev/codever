@@ -33,9 +33,9 @@
 
 ## 4. Run the public tests in CI
 
-- [ ] 4.1 Add `.github/workflows/e2e.yml` as described in the design. Verify:
+- [x] 4.1 Add `.github/workflows/e2e.yml` as described in the design. Verify:
   the workflow passes on the pull request
-- [ ] 4.2 Check that a failure is reported: break one check in a temporary
+- [x] 4.2 Check that a failure is reported: break one check in a temporary
   commit on the branch. Verify: the workflow fails and offers the report with
   a trace, which expires after 7 days; then remove the commit
 
@@ -62,7 +62,7 @@
 ## 7. Final checks
 
 - [x] 7.1 Run all 20 tests three times. Verify: no failures and no flaky tests
-- [ ] 7.2 Run `e2e:public` with Docker and the API stopped, or rely on the CI
+- [x] 7.2 Run `e2e:public` with Docker and the API stopped, or rely on the CI
   run from 4.1, where neither exists. Verify: all 14 pass
 - [x] 7.3 Run the UI unit tests, lint and production build. Verify: same
   results as before the change
