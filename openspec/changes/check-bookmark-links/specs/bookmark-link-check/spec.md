@@ -221,8 +221,12 @@ be suggested again for that bookmark.
 `GET /api/personal/users/:userId/link-checks/results` SHALL return the results
 of the user's own public bookmarks, paginated, with an optional `result` filter;
 an unknown filter value SHALL be rejected with HTTP 400. The page SHALL group
-them by what needs attention: dead, suspect, suggestions, updated links, and the
-rest. For each result, the owner SHALL be able to open the link in a new tab,
+them by what needs attention: dead, suspect, suggestions, updated links, and
+links that could not be checked. Links that work SHALL only be counted, not
+listed, unless they were updated and can be undone. When all links work, the
+page SHALL say so.
+
+For each listed result, the owner SHALL be able to open the link in a new tab,
 edit or delete the bookmark, and:
 
 - replace the link, through `PATCH .../results/:bookmarkId/link` with a
@@ -238,6 +242,12 @@ edit or delete the bookmark, and:
 A bookmark that doesn't exist or belongs to someone else SHALL be answered
 with HTTP 404. The page SHALL state that checks run from the internet, so
 links into a company network can't be judged.
+
+#### Scenario: Most links work
+
+- **WHEN** a check found 40 links that work and 1 that is suspect
+- **THEN** the page lists only the suspect link
+- **AND** it shows how many links work
 
 #### Scenario: Accept a suggestion
 - **WHEN** the owner accepts a suggested link
@@ -265,6 +275,10 @@ whole site ("don't check this site"), and to reverse both on the page.
   other users.
 - Excluded links SHALL NOT be requested by any check, including an
   administrator's, and SHALL have no badge, result or suggestion.
+- The page SHALL also have a field to exclude any site, whether or not a check
+  has found a link on it, so that it can be excluded before the first check.
+- The page SHALL list what is excluded. An exclusion that was just removed SHALL
+  stay in the list, marked as removed, with a way to set it again.
 - An invalid host name SHALL be rejected with HTTP 400.
 - Changing the link of an individually excluded bookmark SHALL end its
   exclusion.
@@ -273,6 +287,12 @@ whole site ("don't check this site"), and to reverse both on the page.
 - **WHEN** a user excludes `wiki.example.com` from the result of one bookmark
 - **THEN** the results of all the user's bookmarks on that site disappear
 - **AND** later checks don't request any of them
+
+#### Scenario: Exclude a site before the first check
+
+- **WHEN** a user who never checked their links enters `wiki.example.com` in
+  the field and then starts a check
+- **THEN** no link on `wiki.example.com` is requested
 
 #### Scenario: Administrator's check respects exclusions
 - **WHEN** an administrator starts a check and an owner excluded the site of a
