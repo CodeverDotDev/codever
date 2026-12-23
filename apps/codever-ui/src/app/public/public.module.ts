@@ -5,6 +5,7 @@ import { BookmarksTaggedComponent } from './tag/bookmarks-tagged.component';
 import { PublicBookmarksStore } from './bookmarks/store/public-bookmarks-store.service';
 import { PublicBookmarksService } from './bookmarks/public-bookmarks.service';
 import { PrivacyPolicyComponent } from './privacy/privacy-policy.component';
+import { LinkCheckInfoComponent } from './link-check/link-check-info.component';
 import { TermsOfServiceComponent } from './terms/terms-of-service.component';
 import { UserPublicProfileComponent } from './user-public-profile/user-public-profile.component';
 import { UserPublicService } from './user-public-profile/user-public.service';
@@ -43,6 +44,8 @@ const publicRoutes: Routes = [
   },
   { path: 'bookmarklets', redirectTo: 'howto/bookmarklets' },
   { path: 'privacy-policy', component: PrivacyPolicyComponent },
+  // linked from the user agent of the API's link checker
+  { path: 'link-check', component: LinkCheckInfoComponent },
   { path: 'version', component: VersionComponent },
   { path: 'terms-and-conditions', component: TermsOfServiceComponent },
   { path: 'snippets', redirectTo: '/notes', pathMatch: 'full' },
@@ -110,6 +113,7 @@ const publicRoutes: Routes = [
     RegisterComponent,
     ExtensionsPageComponent,
     PrivacyPolicyComponent,
+    LinkCheckInfoComponent,
     TermsOfServiceComponent,
     HomeTabsComponent,
     FeedPageComponent,

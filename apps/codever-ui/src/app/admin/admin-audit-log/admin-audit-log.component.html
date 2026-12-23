@@ -12,6 +12,7 @@
       <option value="unpublish">Unpublish</option>
       <option value="delete">Delete</option>
       <option value="restore">Restore</option>
+      <option value="update-link">Link update</option>
     </select>
   </div>
   <div class="col-md-3">
@@ -77,6 +78,11 @@
             @if (entry.summary?.location) {
               <div class="small text-body-secondary text-truncate" style="max-width: 28rem">
                 {{ entry.summary.location }}
+              </div>
+            }
+            @if (entry.summary?.previousLocation) {
+              <div class="small text-body-secondary text-truncate previous-link" style="max-width: 28rem">
+                before: {{ entry.summary.previousLocation }}
               </div>
             }
           </td>

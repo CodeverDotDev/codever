@@ -74,7 +74,7 @@ describe('UserDashboardComponent', () => {
     ]);
   });
 
-  it('links to all seven dashboard sections with descriptions', () => {
+  it('links to all eight dashboard sections with descriptions', () => {
     const links: HTMLAnchorElement[] = Array.from(
       element.querySelectorAll('.dashboard-section-link')
     );
@@ -83,6 +83,7 @@ describe('UserDashboardComponent', () => {
       '/dashboard/bookmarks',
       '/dashboard/notes',
       '/dashboard/tags',
+      '/dashboard/link-check',
       '/dashboard/searches',
       '/dashboard/following',
       '/dashboard/followers',

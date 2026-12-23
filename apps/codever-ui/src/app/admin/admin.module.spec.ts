@@ -17,7 +17,7 @@ describe('admin routes', () => {
     expect(dashboard.data).toEqual({ roles: ['ROLE_ADMIN'] });
   });
 
-  it('opens the overview by default and has the three areas', () => {
+  it('opens the overview by default and has the four areas', () => {
     const children = adminRoutes[0].children.map((child) => child.path);
 
     expect(adminRoutes[0].children[0]).toMatchObject({
@@ -28,6 +28,7 @@ describe('admin routes', () => {
       '',
       'overview',
       'public-content',
+      'links',
       'audit-log',
     ]);
   });

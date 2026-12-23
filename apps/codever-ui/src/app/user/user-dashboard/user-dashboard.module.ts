@@ -17,6 +17,7 @@ import { MatAutocompleteModule } from '@angular/material/autocomplete';
 import { MatDialogModule } from '@angular/material/dialog';
 import { MySearchesTemplateComponent } from './my-searches/my-searches-template/my-searches-template.component';
 import { MyNotesComponent } from './my-notes/my-notes.component';
+import { LinkCheckComponent } from './link-check/link-check.component';
 import { SharedByMeComponent } from './shared-by-me/shared-by-me.component';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { PaginationNotificationService } from '../../core/pagination-notification.service';
@@ -72,6 +73,12 @@ export const userDashboardRoutes: Routes = [
     data: { section: 'shared' },
     canActivate: [AuthGuard],
   },
+  {
+    path: 'link-check',
+    component: DashboardSectionPageComponent,
+    data: { section: 'link-check' },
+    canActivate: [AuthGuard],
+  },
 ];
 
 @NgModule({
@@ -95,6 +102,7 @@ export const userDashboardRoutes: Routes = [
     MySearchesTemplateComponent,
     MyNotesComponent,
     SharedByMeComponent,
+    LinkCheckComponent,
   ],
   providers: [AuthGuard, PersonalNotesService, PaginationNotificationService],
   exports: [RouterModule],

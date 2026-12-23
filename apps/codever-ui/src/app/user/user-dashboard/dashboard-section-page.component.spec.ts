@@ -17,6 +17,7 @@ describe('DashboardSectionPageComponent', () => {
     'following',
     'followers',
     'shared',
+    'link-check',
   ];
 
   it.each(sections)('routes %s to the section page', (section) => {
@@ -91,6 +92,7 @@ describe('DashboardSectionPageComponent', () => {
       ['following', 'Following'],
       ['followers', 'Followers'],
       ['shared', 'Shared by me'],
+      ['link-check', 'Check my public links'],
     ] as const)(
       'shows visible heading "%s" beside the back link for %s',
       (section, title) => {

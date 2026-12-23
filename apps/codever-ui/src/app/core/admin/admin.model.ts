@@ -1,5 +1,11 @@
+import { LinkCheckResultValue } from '../model/link-check';
+
 export type AdminEntryType = 'bookmark' | 'note';
-export type AdminAuditAction = 'unpublish' | 'delete' | 'restore';
+export type AdminAuditAction =
+  | 'unpublish'
+  | 'delete'
+  | 'restore'
+  | 'update-link';
 export type AdminBulkAction = 'unpublish' | 'delete';
 
 export interface AdminEntryRef {
@@ -63,7 +69,7 @@ export interface AdminAuditEntry {
   ownerId?: string;
   adminId: string;
   adminName?: string;
-  summary: { title?: string; location?: string };
+  summary: { title?: string; location?: string; previousLocation?: string };
   restoredAt?: string;
   restoredAsPrivate?: boolean;
   restorable: boolean;
@@ -81,4 +87,10 @@ export interface AdminRestoreResult {
   type: AdminEntryType;
   restoredAsPrivate: boolean;
   entry: unknown;
+}
+
+export interface AdminLinkCheckResultsQuery {
+  result?: LinkCheckResultValue;
+  page: number;
+  limit: number;
 }

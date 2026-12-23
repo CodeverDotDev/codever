@@ -1,0 +1,47 @@
+<div class="container mt-4" style="max-width: 55rem">
+  <h1 class="h2">Codever's link checker</h1>
+  <p>
+    <a routerLink="/about">Codever</a> is a manager for bookmarks and notes.
+    Links in public bookmarks get old, so Codever sometimes opens them to see
+    whether the page moved or no longer exists. If you run a website and found
+    <code>CodeverLinkCheck</code> in its logs, that was this checker.
+  </p>
+
+  <h2 class="h4 mt-4">What it does</h2>
+  <ul>
+    <li>
+      It opens only links that people saved in public bookmarks. It doesn't
+      follow links on your pages and doesn't guess addresses.
+    </li>
+    <li>
+      It sends one ordinary GET request for each link and each redirect, and
+      ends the connection as soon as it has the headers. Pages are not read or
+      stored.
+    </li>
+    <li>
+      It waits at least 5 seconds between requests to a domain, and sends at
+      most 300 within 24 hours. Subdomains count together with their domain.
+    </li>
+    <li>
+      After HTTP 429, or after being refused three times in a row, it leaves
+      the domain alone for 30 days.
+    </li>
+    <li>
+      It uses only ports 80 and 443, sends no cookies, and doesn't say who
+      saved the link.
+    </li>
+  </ul>
+
+  <h2 class="h4 mt-4">How to recognize it</h2>
+  <p>Every request has this user agent:</p>
+  <pre
+    class="border rounded p-2 text-wrap"
+  ><code>CodeverLinkCheck/1.0 (+https://www.codever.dev/link-check)</code></pre>
+
+  <h2 class="h4 mt-4">How to stop it</h2>
+  <p>
+    Write to
+    <a href="mailto:contact&#64;codever.dev">contact&#64;codever.dev</a> with
+    the name of your domain, and Codever will no longer check links to it.
+  </p>
+</div>

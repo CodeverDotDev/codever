@@ -168,6 +168,19 @@ describe('BookmarkListElementComponent', () => {
     fixture.detectChanges();
   });
 
+  it('shows the badge only when the link may be dead', () => {
+    expect(fixture.nativeElement.querySelector('.link-may-be-dead')).toBeNull();
+
+    fixture.componentRef.setInput('bookmark', {
+      ...bookmark,
+      linkMayBeDead: true,
+    });
+    fixture.detectChanges();
+    expect(
+      fixture.nativeElement.querySelector('.link-may-be-dead').textContent
+    ).toContain('link may be dead');
+  });
+
   it('shows the active favorite state on a bookmark', () => {
     const button: HTMLButtonElement =
       fixture.nativeElement.querySelector('.favorite-star-toggle');

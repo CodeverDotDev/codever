@@ -1,0 +1,38 @@
+<div class="link-check-progress">
+  <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+    <strong class="run-state" role="status">{{ stateText() }}</strong>
+    <span class="small text-body-secondary">
+      {{ run().done }} of {{ run().total }}, started
+      {{ run().startedAt | date: 'medium' }}@if (run().finishedAt) {<ng-container
+        >, ended {{ run().finishedAt | date: 'medium' }}</ng-container
+      >}
+    </span>
+    @if (active()) {
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm stop-check"
+        [disabled]="busy()"
+        (click)="stopCheck.emit()"
+      >
+        <i class="fas fa-stop" aria-hidden="true"></i> Stop
+      </button>
+    }
+  </div>
+  @if (active()) {
+    <div
+      class="progress mb-2"
+      role="progressbar"
+      aria-label="Checked links"
+      aria-valuemin="0"
+      aria-valuemax="100"
+      [attr.aria-valuenow]="percent()"
+    >
+      <div class="progress-bar" [style.width.%]="percent()"></div>
+    </div>
+  }
+  @for (item of counts(); track item.label) {
+    <span class="badge text-bg-light border me-1">
+      {{ item.label }}: {{ item.count }}
+    </span>
+  }
+</div>

@@ -1,0 +1,154 @@
+@if (error()) {
+  <div class="alert alert-danger small" role="alert">{{ error() }}</div>
+}
+
+@if (state(); as current) {
+  <div class="card mb-3">
+    <div class="card-body">
+      @if (current.run; as run) {
+        <app-link-check-progress
+          [run]="run"
+          [busy]="busy()"
+          (stopCheck)="stop()"
+        />
+        @if (run.reportOnly) {
+          <p class="small text-body-secondary mt-2 mb-0 report-only-note">
+            Report only: no bookmark was changed.
+          </p>
+        }
+        @if (run.refusedDomains?.length) {
+          <p class="small mt-2 mb-0 refused-domains">
+            Refused the checker: {{ run.refusedDomains.join(', ') }}
+          </p>
+        }
+      } @else {
+        <p class="mb-0">The links of public bookmarks were not checked yet.</p>
+      }
+
+      @if (!active()) {
+        <div class="d-flex flex-wrap align-items-center gap-3 mt-3">
+          <button
+            type="button"
+            class="btn btn-primary btn-sm start-check"
+            [disabled]="busy()"
+            (click)="start()"
+          >
+            <i class="fas fa-link" aria-hidden="true"></i>
+            Check public links
+          </button>
+          <div class="form-check mb-0">
+            <input
+              id="reportOnly"
+              type="checkbox"
+              class="form-check-input"
+              [(ngModel)]="reportOnly"
+            />
+            <label class="form-check-label small" for="reportOnly">
+              Report only, don't change any bookmark
+            </label>
+          </div>
+        </div>
+      }
+    </div>
+  </div>
+
+  @if (current.run) {
+    <div class="col-md-3 mb-3">
+      <label class="form-label small mb-1" for="linkResult">Result</label>
+      <select
+        id="linkResult"
+        class="form-select form-select-sm"
+        [(ngModel)]="result"
+        (ngModelChange)="loadResults(1)"
+      >
+        <option value="">All results</option>
+        @for (option of resultOptions; track option[0]) {
+          <option [value]="option[0]">{{ option[1] }}</option>
+        }
+      </select>
+    </div>
+
+    <div class="table-responsive">
+      <table class="table table-sm align-middle">
+        <thead>
+          <tr>
+            <th scope="col">Bookmark</th>
+            <th scope="col">Owner</th>
+            <th scope="col">Result</th>
+          </tr>
+        </thead>
+        <tbody>
+          @for (item of results(); track item.bookmarkId) {
+            <tr class="link-result">
+              <td class="text-break">
+                {{ item.name }}
+                <div class="small">
+                  <a
+                    [href]="item.location"
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    >{{ item.location }}</a
+                  >
+                </div>
+                @if (item.newLocation) {
+                  <div class="small new-link">
+                    New link:
+                    <a
+                      [href]="item.newLocation"
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      >{{ item.newLocation }}</a
+                    >
+                  </div>
+                }
+                @if (item.previousLocation) {
+                  <div class="small text-body-secondary">
+                    Updated from {{ item.previousLocation }}
+                  </div>
+                }
+              </td>
+              <td class="small">{{ item.ownerName || item.ownerId }}</td>
+              <td>
+                <span class="badge text-bg-secondary">{{
+                  labels[item.result]
+                }}</span>
+                <div class="small text-body-secondary">{{ reason(item) }}</div>
+                @if (item.clash) {
+                  <div class="small text-danger clash">
+                    Another bookmark already has the new link.
+                  </div>
+                }
+              </td>
+            </tr>
+          } @empty {
+            <tr>
+              <td colspan="3" class="small text-body-secondary">No results.</td>
+            </tr>
+          }
+        </tbody>
+      </table>
+    </div>
+
+    <nav class="d-flex gap-2" aria-label="Link result pages">
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        [disabled]="page() <= 1"
+        (click)="loadResults(page() - 1)"
+      >
+        Previous
+      </button>
+      <span class="small align-self-center"
+        >Page {{ page() }} of {{ pages() }}</span
+      >
+      <button
+        type="button"
+        class="btn btn-outline-secondary btn-sm"
+        [disabled]="page() >= pages()"
+        (click)="loadResults(page() + 1)"
+      >
+        Next
+      </button>
+    </nav>
+  }
+}

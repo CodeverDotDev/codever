@@ -14,11 +14,17 @@ import {
   AdminBulkResult,
   AdminEntryRef,
   AdminEntryType,
+  AdminLinkCheckResultsQuery,
   AdminOverview,
   AdminPublicEntriesQuery,
   AdminPublicEntry,
   AdminRestoreResult,
 } from './admin.model';
+import {
+  AdminLinkCheckResult,
+  AdminLinkCheckState,
+  LinkCheckResultList,
+} from '../model/link-check';
 
 const ENTRY_PATHS: Record<AdminEntryType, string> = {
   bookmark: 'bookmarks',
@@ -121,6 +127,35 @@ export class AdminService {
     return this.httpClient.post<AdminRestoreResult>(
       `${this.adminApiBaseUrl}/audit-log/${auditEntryId}/restore`,
       {}
+    );
+  }
+
+  getLatestLinkCheck(): Observable<AdminLinkCheckState> {
+    return this.httpClient.get<AdminLinkCheckState>(
+      `${this.adminApiBaseUrl}/link-checks/runs/latest`
+    );
+  }
+
+  startLinkCheck(reportOnly: boolean): Observable<AdminLinkCheckState> {
+    return this.httpClient.post<AdminLinkCheckState>(
+      `${this.adminApiBaseUrl}/link-checks/runs`,
+      { reportOnly }
+    );
+  }
+
+  stopLinkCheck(): Observable<AdminLinkCheckState> {
+    return this.httpClient.post<AdminLinkCheckState>(
+      `${this.adminApiBaseUrl}/link-checks/runs/latest/stop`,
+      {}
+    );
+  }
+
+  getLinkCheckResults(
+    query: AdminLinkCheckResultsQuery
+  ): Observable<LinkCheckResultList<AdminLinkCheckResult>> {
+    return this.httpClient.get<LinkCheckResultList<AdminLinkCheckResult>>(
+      `${this.adminApiBaseUrl}/link-checks/results`,
+      { params: toParams(query) }
     );
   }
 }

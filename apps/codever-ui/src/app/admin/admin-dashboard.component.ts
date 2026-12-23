@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component } from '@angular/core';
 import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
 
-/** Shell of the admin dashboard at /admin with its three areas as tabs. */
+/** Shell of the admin dashboard at /admin with its four areas as tabs. */
 @Component({
   selector: 'app-admin-dashboard',
   templateUrl: './admin-dashboard.component.html',
@@ -12,6 +12,7 @@ export class AdminDashboardComponent {
   readonly tabs = [
     { path: 'overview', label: 'Overview', icon: 'fas fa-chart-line' },
     { path: 'public-content', label: 'Public content', icon: 'fas fa-globe' },
+    { path: 'links', label: 'Links', icon: 'fas fa-link' },
     { path: 'audit-log', label: 'Audit log', icon: 'fas fa-history' },
   ];
 }
