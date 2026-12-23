@@ -19,9 +19,34 @@
 - Backend commands from `apps/codever-api`: `npm test` (Jest unit tests), `npm run test:integration` (requires Docker/Keycloak/Mongo), and `npm run debug` (nodemon with `--inspect`). Test files use `*.test.js` and `*.integration-test.js`.
 - Frontend commands from `apps/codever-ui`: `npm test` (Angular Vitest
   builder), `npm run lint`, `npm run build` / `npm run build:aot`, and
-  `npm run cy:run` or `npm run cy:open` (Cypress; serve the UI and start
-  infrastructure first).
+  `npm run e2e:public` (Playwright, public pages, also run in CI) or
+  `npm run e2e` (all; start infrastructure and the API first).
 - For a backend port conflict, find the process using port 3000 and terminate it before rerunning `npm run debug`. Attach an IDE Node debugger to nodemon’s inspect process.
+
+## Checking a change in the running app
+
+Use `playwright-cli` to look at the app without writing a test. Run it from
+`apps/codever-ui`: the config in `.playwright/` there blocks every write to the
+local API, so local data stays as it is.
+
+```bash
+cd apps/codever-ui
+npx playwright test --project=setup    # log in as mock, saves the session
+npx playwright-cli open http://localhost:4200/
+npx playwright-cli state-load e2e/.auth/mock-user.json    # skip for guests
+npx playwright-cli goto http://localhost:4200/dashboard/notes
+npx playwright-cli snapshot            # page content with refs like e15
+npx playwright-cli click e15
+npx playwright-cli close
+```
+
+- It uses Chrome if installed; otherwise run
+  `npx playwright-cli install-browser chromium` once.
+- Don't log out in this session. That also ends it for the saved login; run
+  the setup project again if it has expired.
+- Write a test in `e2e/public` or `e2e/personal` for behavior worth keeping.
+  Import `test` from `e2e/support/public-test` or `personal-test`, not from
+  `@playwright/test`, so the request blocking applies.
 
 ## Code and integration rules
 

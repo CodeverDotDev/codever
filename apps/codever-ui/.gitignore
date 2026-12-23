@@ -35,6 +35,10 @@ testem.log
 /typings
 
 # e2e
+/e2e/.auth/
+/playwright-report/
+/test-results/
+/.playwright-cli/
 /e2e/*.js
 /e2e/*.map
 

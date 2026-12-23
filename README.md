@@ -140,18 +140,27 @@ The initial setup creates these users in the `bookmarks` realm:
 
 ## Testing
 
-### E2E (integration) tests with Cypress
+### E2E tests with Playwright
 
-> Keycloak and mongodb have to be started as specified above (`docker-compose up` command)
-
-Run the integration test by issuing the following command.
+Download the test browser once:
 
 ```bash
 cd apps/codever-ui
-npm run cy:run
+npx playwright install chromium
 ```
 
-> To open Cypress you can run the following task `npm run cy:open`
+Then run the tests from `apps/codever-ui`. They use the UI on port 4200, or start it if it isn't running.
+
+```bash
+npm run e2e:public   # public pages only; needs neither Docker nor the API
+npm run e2e          # all tests, including those behind the login
+npm run e2e:ui       # pick and debug tests in Playwright's UI mode
+```
+
+> For the tests behind the login, Keycloak, mongodb (`docker-compose up` command) and the API have to be running.
+> They only read from the local API; writes are blocked unless a test mocks them.
+
+The tests of the public pages also run in GitHub Actions on every pull request.
 
 ### API (backend)
 
