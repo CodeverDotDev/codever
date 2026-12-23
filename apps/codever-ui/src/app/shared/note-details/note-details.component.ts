@@ -14,6 +14,7 @@ import {
   Output,
   ViewChild,
 } from '@angular/core';
+import { environment } from '../../../environments/environment';
 import { Note } from '../../core/model/note';
 import {
   downloadText,
@@ -58,6 +59,7 @@ import {
   EditShortcutService,
 } from '../../core/shortcut/edit-shortcut.service';
 import { ReadingLayoutService } from '../../core/layout/reading-layout.service';
+import { copyTextToClipboard } from '../share-details/share-details';
 import { fitZoom } from './fit-zoom';
 import {
   hasCommandModifier,
@@ -119,6 +121,8 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
 
   isFullScreen = false;
   markdownCopied = false;
+  linkCopied = false;
+  private linkCopiedTimer?: ReturnType<typeof setTimeout>;
   private fullscreenEl: HTMLElement | null = null;
 
   readonly ZOOM_STEP = 10;
@@ -270,6 +274,7 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
 
   ngOnDestroy(): void {
     this.exitWide();
+    clearTimeout(this.linkCopiedTimer);
     this.routeIdSubscription?.unsubscribe();
     this.userIdSubscription?.unsubscribe();
     this.editShortcutService.unregister(this.editShortcutContext);
@@ -601,6 +606,35 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
       };
       this.noteShareDialog.open(AddToCollectionDialogComponent, dialogConfig);
     }
+  }
+
+  /** The note's own page: the personal one for its owner, else the public one. */
+  protected notePath(note: NoteDetailsResource, userId: string | null): string {
+    const base = userId && note.userId === userId ? '/my-notes' : '/notes';
+    return `${base}/${note._id}/details`;
+  }
+
+  copyNoteLink(note: NoteDetailsResource, userId: string | null): void {
+    clearTimeout(this.linkCopiedTimer);
+    copyTextToClipboard(environment.HOST + this.notePath(note, userId)).then(
+      () => {
+        this.linkCopied = true;
+        // Notify the OnPush list ancestor even though this card uses Default.
+        this.changeDetectorRef.markForCheck();
+        clearTimeout(this.linkCopiedTimer);
+        this.linkCopiedTimer = setTimeout(() => {
+          this.linkCopied = false;
+          this.changeDetectorRef.markForCheck();
+        }, 1300);
+      },
+      () => {
+        this.linkCopied = false;
+        this.changeDetectorRef.markForCheck();
+        this.deleteNotificationService.showErrorNotification(
+          'Link could not be copied'
+        );
+      }
+    );
   }
 
   copyNoteMarkdown(note: Note) {
