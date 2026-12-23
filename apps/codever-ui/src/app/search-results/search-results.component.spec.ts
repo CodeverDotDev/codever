@@ -71,7 +71,18 @@ describe('SearchResultsComponent', () => {
     expect(component).toBeTruthy();
   });
 
+  it('searches the public entries right away for visitors', () => {
+    expect(publicSearch.getSearchResults).toHaveBeenCalledTimes(1);
+    expect(personalSearch.getSearchResults).not.toHaveBeenCalled();
+  });
+
   describe('search routing', () => {
+    // Leave out the search that runs when the page opens.
+    beforeEach(() => {
+      personalSearch.getSearchResults.mockClear();
+      publicSearch.getSearchResults.mockClear();
+    });
+
     const search = (text: string, domain: string, loggedIn = true) => {
       component.userIsLoggedIn = loggedIn;
       component.userId = loggedIn ? 'u1' : undefined;

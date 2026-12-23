@@ -160,29 +160,26 @@ export class SearchResultsPageComponent implements OnInit, OnDestroy {
 
     this.initPageNavigation();
 
-    const isLoggedIn = this.keycloakService.isLoggedIn();
-    if (isLoggedIn) {
-      if (isLoggedIn) {
-        this.userIsLoggedIn = true;
-        this.userInfoStore.getUserInfoOidc$().subscribe((userInfo) => {
-          this.userData$ = this.userDataStore.getUserData$();
-          this.userId = userInfo.sub;
+    if (this.keycloakService.isLoggedIn()) {
+      this.userIsLoggedIn = true;
+      this.userInfoStore.getUserInfoOidc$().subscribe((userInfo) => {
+        this.userData$ = this.userDataStore.getUserData$();
+        this.userId = userInfo.sub;
 
-          this.searchResults(
-            this.searchText,
-            this.searchDomain,
-            this.searchInclude
-          );
-        });
-      } else {
         this.searchResults(
           this.searchText,
-          this.searchDomain === SearchDomain.ALL_MINE
-            ? SearchDomain.ALL_PUBLIC
-            : this.searchDomain,
+          this.searchDomain,
           this.searchInclude
         );
-      }
+      });
+    } else {
+      this.searchResults(
+        this.searchText,
+        this.searchDomain === SearchDomain.ALL_MINE
+          ? SearchDomain.ALL_PUBLIC
+          : this.searchDomain,
+        this.searchInclude
+      );
     }
 
     this.searchTriggeredSubscription =
