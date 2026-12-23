@@ -8,29 +8,31 @@ let server;
 let requests;
 let bodyClosed;
 
-const routes = {
-  '/ok': (_request, response) => response.end('fine'),
-  '/missing': (_request, response) => response.writeHead(404).end(),
-  '/drop': (request) => request.socket.destroy(),
-  '/slow': () => {},
-  '/loop': (_request, response) =>
-    response.writeHead(301, { Location: '/loop#again' }).end(),
-  '/bad-redirect': (_request, response) =>
-    response.writeHead(301, { Location: 'http://[' }).end(),
-  '/to-private': (_request, response) =>
-    response.writeHead(301, { Location: 'http://10.1.2.3/' }).end(),
-  '/to-port': (_request, response) =>
-    response.writeHead(301, { Location: 'http://site.test:8080/' }).end(),
-  '/large': (_request, response) => {
-    // never ends by itself
-    response.writeHead(200);
-    const timer = setInterval(() => response.write('x'.repeat(65536)), 1);
-    response.on('close', () => {
-      clearInterval(timer);
-      bodyClosed();
-    });
-  },
-};
+const routes = new Map(
+  Object.entries({
+    '/ok': (_request, response) => response.end('fine'),
+    '/missing': (_request, response) => response.writeHead(404).end(),
+    '/drop': (request) => request.socket.destroy(),
+    '/slow': () => {},
+    '/loop': (_request, response) =>
+      response.writeHead(301, { Location: '/loop#again' }).end(),
+    '/bad-redirect': (_request, response) =>
+      response.writeHead(301, { Location: 'http://[' }).end(),
+    '/to-private': (_request, response) =>
+      response.writeHead(301, { Location: 'http://10.1.2.3/' }).end(),
+    '/to-port': (_request, response) =>
+      response.writeHead(301, { Location: 'http://site.test:8080/' }).end(),
+    '/large': (_request, response) => {
+      // never ends by itself
+      response.writeHead(200);
+      const timer = setInterval(() => response.write('x'.repeat(65536)), 1);
+      response.on('close', () => {
+        clearInterval(timer);
+        bodyClosed();
+      });
+    },
+  })
+);
 
 beforeAll(async () => {
   server = http.createServer((request, response) => {
@@ -47,7 +49,10 @@ beforeAll(async () => {
         ? response.end()
         : response.writeHead(301, { Location: `/step/${left - 1}` }).end();
     }
-    return routes[request.url](request, response);
+    const route = routes.get(request.url);
+    return typeof route === 'function'
+      ? route(request, response)
+      : response.writeHead(500).end();
   });
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
 });
