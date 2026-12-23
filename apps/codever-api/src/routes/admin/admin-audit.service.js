@@ -24,6 +24,7 @@ const recordAction = async ({
   admin,
   snapshotId,
   restoredAsPrivate,
+  previousLocation,
 }) => {
   return AdminAuditEntry.create({
     action,
@@ -32,7 +33,10 @@ const recordAction = async ({
     ownerId: document.userId,
     adminId: admin.id,
     adminName: admin.name,
-    summary: toSummary(targetType, document),
+    summary: {
+      ...toSummary(targetType, document),
+      ...(previousLocation && { previousLocation }),
+    },
     snapshotId,
     restoredAsPrivate,
   });

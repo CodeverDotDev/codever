@@ -5,6 +5,7 @@ const personalBookmarksRouter = require('./bookmarks/personal-bookmarks.router')
 const personalNotesRouter = require('./notes/personal-notes.router');
 const personalCollectionsRouter = require('./collections/personal-collections.router');
 const shareLinksRouter = require('./share-links.router');
+const linkChecksRouter = require('./link-checks/link-checks.router');
 
 const Keycloak = require('keycloak-connect');
 
@@ -80,6 +81,7 @@ usersRouter.use('/:userId/bookmarks', personalBookmarksRouter);
 usersRouter.use('/:userId/notes', personalNotesRouter);
 usersRouter.use('/:userId/collections', personalCollectionsRouter);
 usersRouter.use('/:userId/share-links', shareLinksRouter);
+usersRouter.use('/:userId/link-checks', linkChecksRouter);
 
 /* GET the user's Terms of Service acceptance status */
 usersRouter.get(

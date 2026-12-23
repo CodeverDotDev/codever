@@ -1,7 +1,7 @@
 const mongoose = require('mongoose');
 const Schema = mongoose.Schema;
 
-const AUDIT_ACTIONS = ['unpublish', 'delete', 'restore'];
+const AUDIT_ACTIONS = ['unpublish', 'delete', 'restore', 'update-link'];
 const AUDIT_TARGET_TYPES = ['bookmark', 'note'];
 
 /**
@@ -19,6 +19,8 @@ const adminAuditEntrySchema = new Schema(
     summary: {
       title: String,
       location: String,
+      // link updates only
+      previousLocation: String,
     },
     // delete entries only
     snapshotId: { type: Schema.Types.ObjectId },

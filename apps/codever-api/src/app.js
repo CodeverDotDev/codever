@@ -26,6 +26,7 @@ const NotFoundError = require('./error/not-found.error');
 const ShareLinkConflictError = require('./error/share-link-conflict.error');
 const PublicBookmarkExistingError = require('./error/public-bookmark-existent.error');
 const AdminRestoreConflictError = require('./error/admin-restore-conflict.error');
+const LinkCheckConflictError = require('./error/link-check-conflict.error');
 const CopyableFieldsConflictError = require('./error/copyable-fields-conflict.error');
 const handleTermsNotAcceptedError = require('./error/terms-not-accepted.handler');
 const UseridValidationError = require('./routes/users/userid-validation.error');
@@ -200,6 +201,16 @@ app.use(function handleCopyableFieldsConflictError(error, req, res, next) {
 
 app.use(function handleShareLinkConflictError(error, req, res, next) {
   if (error instanceof ShareLinkConflictError) {
+    return res.status(HttpStatus.CONFLICT).json({
+      httpStatus: HttpStatus.CONFLICT,
+      message: error.message,
+    });
+  }
+  next(error);
+});
+
+app.use(function handleLinkCheckConflictError(error, req, res, next) {
+  if (error instanceof LinkCheckConflictError) {
     return res.status(HttpStatus.CONFLICT).json({
       httpStatus: HttpStatus.CONFLICT,
       message: error.message,

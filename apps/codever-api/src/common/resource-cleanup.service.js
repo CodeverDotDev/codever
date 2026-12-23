@@ -4,11 +4,14 @@ const {
   removeBookmarkFavoriteReferences,
   removeNoteFavoriteReferences,
 } = require('./user-favorite-cleanup.service');
+const {
+  deleteLinkCheckResults,
+} = require('./link-check/link-check-cleanup.service');
 
 /**
  * Removes everything that points to deleted resources: their share links,
  * favorites, and the entries in users' pinned, history (and for bookmarks
- * likes and read-later) lists. Used by both the owner's and the admin delete
+ * likes and read-later) lists, and a bookmark's link check result. Used by both the owner's and the admin delete
  * so they leave the same state behind.
  *
  * When ownerUserId is given, only that owner's share links are revoked (the
@@ -31,6 +34,7 @@ const cleanupDeletedBookmarks = async (bookmarkIds, ownerUserId) => {
   }
   await revokeLinks('bookmark', ids, ownerUserId);
   await removeBookmarkFavoriteReferences(ids);
+  await deleteLinkCheckResults(ids);
   await User.updateMany(
     {},
     {

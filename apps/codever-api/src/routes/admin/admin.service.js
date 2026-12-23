@@ -10,6 +10,10 @@ const {
 const {
   cleanupDeletedBookmarks,
 } = require('../../common/resource-cleanup.service');
+const {
+  deleteUserLinkCheckData,
+  forgetChangedLink,
+} = require('../../common/link-check/link-check-cleanup.service');
 
 /* GET public bookmarks, optionally filtered by location and/or owner */
 let getBookmarksWithFilter = async (location, userId) => {
@@ -141,7 +145,7 @@ let updateBookmark = async (bookmark) => {
       'Bookmark with the id ' + bookmark._id + ' not found'
     );
   } else {
-    return updatedBookmark;
+    return forgetChangedLink(updatedBookmark);
   }
 };
 
@@ -211,6 +215,7 @@ let deleteUserByUserId = async (userId) => {
   if (!user) {
     throw new NotFoundError(`User NOT_FOUND with userId: ${userId}`);
   } else {
+    await deleteUserLinkCheckData(userId);
     return true;
   }
 };
