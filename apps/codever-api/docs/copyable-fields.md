@@ -23,12 +23,12 @@ Copyable labels and values are included in the existing MongoDB text indexes wit
 - Bookmarks: `name: 21`, `location: 8`, `description: 5`, `tags: 8`, `sourceCodeURL: 3`.
 - Notes: `title: 21`, `reference: 3`, `content: 5`, `tags: 8`.
 
-For existing databases, run `resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights.js` with `mongosh` against the intended database. This migration is self-contained: it recreates the full text index with the copyable fields already included and applies the final weights in one step, so it supersedes `1791158400000_copyable-fields-text-indexes.js`. You do **not** need to run the earlier copyable-fields migration first — running `1791158400001` alone is sufficient for production. Fresh databases receive these weights from `docker-compose-setup/init-mongo.js`. To restore the previous copyable-fields weights, set `TEXT_INDEX_WEIGHTS_ROLLBACK=true` when loading the follow-up migration.
+For existing databases, run `resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights-DONE.js` with `mongosh` against the intended database. This migration is self-contained: it recreates the full text index with the copyable fields already included and applies the final weights in one step, so it supersedes `1791158400000_copyable-fields-text-indexes-DONE.js`. You do **not** need to run the earlier copyable-fields migration first — running `1791158400001` alone is sufficient for production. Fresh databases receive these weights from `docker-compose-setup/init-mongo.js`. To restore the previous copyable-fields weights, set `TEXT_INDEX_WEIGHTS_ROLLBACK=true` when loading the follow-up migration.
 
 See [`resources/db-migration/mongodb/README.md`](../resources/db-migration/mongodb/README.md) for step-by-step instructions on running these scripts locally and in production (with verification and rollback examples).
 
 ```bash
-mongosh "$MONGODB_URI" --eval "TEXT_INDEX_WEIGHTS_ROLLBACK=true" resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights.js
+mongosh "$MONGODB_URI" --eval "TEXT_INDEX_WEIGHTS_ROLLBACK=true" resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights-DONE.js
 ```
 
 The script preserves the recognized historical bookmark index name, aborts before changing anything when an unexpected text index is present, and leaves unrelated indexes untouched. MongoDB may aggregate multiple matching tag terms, so these weights do not guarantee that a multi-term title match outranks a result matching the same terms across multiple tags.

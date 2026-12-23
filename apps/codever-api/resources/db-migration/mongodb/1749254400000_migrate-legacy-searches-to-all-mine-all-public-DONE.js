@@ -14,7 +14,7 @@
 // This updates the `searches` array on every user document in the `users` collection.
 //
 // Run against ALL users (production):
-//   mongo <host>/<db> -u <user> -p <password> 1749254400000_migrate-legacy-searches-to-all-mine-all-public.js
+//   mongo <host>/<db> -u <user> -p <password> 1749254400000_migrate-legacy-searches-to-all-mine-all-public-DONE.js
 //
 // Run against a SINGLE user (for testing or partial rollout):
 //   Set TARGET_USER_ID below and run:

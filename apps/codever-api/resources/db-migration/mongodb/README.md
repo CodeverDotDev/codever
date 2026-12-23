@@ -20,7 +20,7 @@ There are two styles of script in this folder, and they are invoked differently:
 | Style | Example | How it is written | How to run |
 |---|---|---|---|
 | **Shell script** | `full_text_search-indexes/*.js`, `1640761844872_replace-fulltext-indexes-DONE.js`, `*.mongo` | Uses the `mongosh` shell API directly (`db.bookmarks.createIndex(...)`) | Pipe the file into `mongosh` |
-| **Reusable function** | `1791158400000_copyable-fields-text-indexes.js`, `1791158400001_adjust-bookmark-note-text-index-weights.js` | Exports an `async function(database, rollback)` so the Jest integration tests can call it with the Node.js driver handle | Pipe the file into `mongosh` **or** `require()` it in Node.js |
+| **Reusable function** | `1791158400000_copyable-fields-text-indexes-DONE.js`, `1791158400001_adjust-bookmark-note-text-index-weights-DONE.js` | Exports an `async function(database, rollback)` so the Jest integration tests can call it with the Node.js driver handle | Pipe the file into `mongosh` **or** `require()` it in Node.js |
 
 > **Why both exist:** the reusable scripts are covered by the integration tests
 > (`src/routes/users/copyable-fields.integration-test.js`), which pass Mongoose's
@@ -32,12 +32,15 @@ There are two styles of script in this folder, and they are invoked differently:
 All commands below use `mongosh`, which is bundled inside the `mongo` Docker container
 (`codever-mongo`), so you do not need `mongosh` installed on your host.
 
+> All migrations marked `-DONE` have been applied to production. The commands below
+> remain as examples and for setting up other databases.
+
 > **Which copyable-fields script do I run in production?** Only
-> `1791158400001_adjust-bookmark-note-text-index-weights.js`. It is **self-contained**: it
+> `1791158400001_adjust-bookmark-note-text-index-weights-DONE.js`. It is **self-contained**: it
 > recreates the full text index with the copyable fields (`copyableFields.label` /
 > `copyableFields.value`, weight `1`) already included **and** applies the final search
 > weights (`name`/`title` 21, `tags` 8) in a single step. It therefore **supersedes**
-> `1791158400000_copyable-fields-text-indexes.js` — you do **not** need to run the earlier
+> `1791158400000_copyable-fields-text-indexes-DONE.js` — you do **not** need to run the earlier
 > script first. (`1791158400000` only matters if you specifically want the interim
 > `tags: 10` state, which is not the production target.)
 
@@ -142,7 +145,7 @@ docker exec -i codever-mongo \
   --password secret \
   --authenticationDatabase admin \
   dev-bookmarks \
-  < apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights.js
+  < apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights-DONE.js
 ```
 
 On success the reusable scripts print the applied index weights, for example:
@@ -213,7 +216,7 @@ docker exec -i codever-mongo \
   --password "$MONGO_ADMIN_PASSWORD" \
   --authenticationDatabase admin \
   "$MONGODB_DB" \
-  < apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights.js
+  < apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights-DONE.js
 ```
 
 > If the migration file is not present in the production checkout, copy it from the
@@ -273,7 +276,7 @@ Local:
 
 ```bash
 (echo 'TEXT_INDEX_WEIGHTS_ROLLBACK = true;'; \
- cat apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights.js) \
+ cat apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights-DONE.js) \
 | docker exec -i codever-mongo \
   mongosh --quiet \
   --username mongoadmin \

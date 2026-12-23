@@ -12,7 +12,7 @@
 //   docker exec -i codever-mongo \
 //     mongosh --quiet --username mongoadmin --password secret \
 //     --authenticationDatabase admin dev-bookmarks \
-//     < apps/codever-api/resources/db-migration/mongodb/1791590400000_migrate-pinned-to-typed-entries.js
+//     < apps/codever-api/resources/db-migration/mongodb/1791590400000_migrate-pinned-to-typed-entries-DONE.js
 //
 // Rollback (flatten typed entries back to bare ids) - set before loading:
 //   PINNED_TYPED_ENTRIES_ROLLBACK = true

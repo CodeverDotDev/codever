@@ -19,7 +19,7 @@ and backup access accordingly.
      --authenticationDatabase admin \
      "$MONGODB_DB" \
      < apps/codever-api/resources/db-migration/mongodb/\
-   1792852306000_create-sharelinks-indexes.js
+   1792852306000_create-sharelinks-indexes-DONE.js
    ```
 
    The migration is idempotent and creates the `sharelinks` collection when

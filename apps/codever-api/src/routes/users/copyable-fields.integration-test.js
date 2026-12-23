@@ -31,8 +31,8 @@ const ValidationError = require('../../error/validation.error');
 const UserIdError = require('./userid-validation.error');
 const NotFoundError = require('../../error/not-found.error');
 const CopyableFieldsConflictError = require('../../error/copyable-fields-conflict.error');
-const { migrateCopyableFields } = require('../../../resources/db-migration/mongodb/1791158400000_copyable-fields-text-indexes');
-const { adjustBookmarkNoteTextIndexWeights } = require('../../../resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights');
+const { migrateCopyableFields } = require('../../../resources/db-migration/mongodb/1791158400000_copyable-fields-text-indexes-DONE');
+const { adjustBookmarkNoteTextIndexWeights } = require('../../../resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights-DONE');
 
 const app = express();
 app.use(express.json());
