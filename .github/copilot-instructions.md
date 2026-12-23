@@ -30,7 +30,8 @@ npx jest --config jest.config.integration.js --testPathPattern="…"  # single i
 ```bash
 ng lint
 ng test              # Angular Vitest builder
-npm run cy:run       # Cypress E2E headless — requires Docker
+npm run e2e:public   # Playwright E2E, public pages — no Docker needed
+npm run e2e          # all Playwright E2E tests — requires Docker and the API
 ```
 
 ### Infrastructure

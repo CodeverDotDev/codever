@@ -1,0 +1,5 @@
+{
+  "browser": {
+    "initPage": ["../e2e/support/block-writes.ts"]
+  }
+}

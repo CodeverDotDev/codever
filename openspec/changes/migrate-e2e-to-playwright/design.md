@@ -121,8 +121,12 @@ show up as flaky in the report.
   still at 0.x (0.1.27 when this was written).
 - Its skill for coding agents is added to `.claude/skills/`, next to the
   OpenSpec skills. The implementation checks how the CLI installs it.
-- `AGENTS.md` explains how to open the local app, take a snapshot, reuse the
-  saved login, and block writes to the API with the CLI's `route` command.
+- `.playwright/cli.config.json` runs `e2e/support/block-writes.ts` for every
+  browser the CLI opens from `apps/codever-ui`. It blocks writes to the API, and
+  the personal tests share it. The CLI's `route` command can't do this, because
+  it doesn't filter by method.
+- `AGENTS.md` explains how to open the local app, take a snapshot and reuse the
+  saved login.
 - Snapshots, screenshots and saved logins stay out of Git.
 
 Alternatives: the Playwright MCP server, which loads its tool descriptions
@@ -151,8 +155,8 @@ from one test to the next.
   Playwright; task 1.3 checks that before any tests are moved.
 - **Saved login files hold valid local tokens.** They only work against the
   local Keycloak, and Git ignores them.
-- **Blocking writes by hand can be forgotten** when an agent uses the CLI. The
-  instructions put that step first, right after opening the browser.
+- **Writes are only blocked when the CLI runs from `apps/codever-ui`**, because
+  it looks for its config in the current folder. `AGENTS.md` says so.
 
 ## Migration Plan
 

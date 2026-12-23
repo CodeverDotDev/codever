@@ -19,8 +19,9 @@
     "test:collection-contents": "ng run codever-ui:test-collection-contents",
     "test:my-collections": "ng run codever-ui:test-my-collections",
     "lint": "eslint src/app --ext .ts",
-    "cy:run": "cypress run --config-file cypress/cypress.config.ts",
-    "cy:open": "cypress open --config-file cypress/cypress.config.ts"
+    "e2e": "playwright test",
+    "e2e:public": "playwright test --project=public",
+    "e2e:ui": "playwright test --ui"
   },
   "private": true,
   "dependencies": {
@@ -56,6 +57,8 @@
     "@angular/cli": "^22.3.0",
     "@angular/compiler-cli": "^22.3.2",
     "@fortawesome/fontawesome-free": "^5.15.4",
+    "@playwright/cli": "0.1.27",
+    "@playwright/test": "^1.66.1",
     "@types/core-js": "^2.5.2",
     "@types/js-yaml": "^4.0.9",
     "@types/katex": "^0.16.7",
@@ -65,7 +68,6 @@
     "@types/selenium-webdriver": "4.0.0",
     "@typescript-eslint/eslint-plugin": "^5.57.0",
     "@typescript-eslint/parser": "^5.57.0",
-    "cypress": "^12.7.0",
     "eslint": "^8.37.0",
     "eslint-config-prettier": "^8.8.0",
     "eslint-plugin-prettier": "^4.2.1",

@@ -5,7 +5,6 @@ dist.zip
 apps/codever-keycloak-theme/keycloak-original-themes/*
 documentation/keycloak-upgrade/*
 /documentation/keycloak-upgrade/
-/apps/codever-ui/cypress/dist/videos/
 /documentation/docker-migration/
 # secrets — never commit (server-side only; see documentation/requirements/migrate-to-docker)
 .env

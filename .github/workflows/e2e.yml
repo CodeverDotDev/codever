@@ -1,0 +1,57 @@
+name: "E2E"
+
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
+permissions:
+  contents: read
+
+jobs:
+  public-pages:
+    name: Public pages
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    # The .nvmrc files name a version that is too old for Angular 22.
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: |
+          package-lock.json
+          apps/codever-ui/package-lock.json
+
+    # Needed by git-version.js. Without --ignore-scripts, the "install" script
+    # would also install both apps.
+    - name: Install root dependencies
+      run: npm ci --ignore-scripts
+
+    - name: Install UI dependencies
+      working-directory: apps/codever-ui
+      run: npm ci
+
+    - name: Install Chromium
+      working-directory: apps/codever-ui
+      run: npx playwright install --with-deps --only-shell chromium
+
+    - name: Run the tests of public pages
+      working-directory: apps/codever-ui
+      run: npm run e2e:public
+
+    # In a public repo anyone signed in to GitHub can download the report. Keep
+    # tests that log in out of this job.
+    - name: Upload the report
+      if: failure()
+      uses: actions/upload-artifact@v7
+      with:
+        name: playwright-report
+        path: apps/codever-ui/playwright-report/
+        retention-days: 7
