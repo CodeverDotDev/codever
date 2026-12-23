@@ -24,6 +24,7 @@ import { PersonalBookmarksService } from '../../core/personal-bookmarks.service'
 import { EditShortcutService } from '../../core/shortcut/edit-shortcut.service';
 import { ErrorService } from '../../core/error/error.service';
 import { By } from '@angular/platform-browser';
+import { environment } from '../../../environments/environment';
 import { EntryCopyableInfoComponent } from '../copyable-fields/entry-copyable-info.component';
 import { ReadingLayoutService } from '../../core/layout/reading-layout.service';
 
@@ -383,6 +384,123 @@ describe('NoteDetailsComponent favorites', () => {
     expect(
       anonymousFixture.nativeElement.querySelector('[title="Delete note"]')
     ).toBeNull();
+  });
+
+  describe('copy link to note', () => {
+    const originalClipboard = Object.getOwnPropertyDescriptor(
+      navigator,
+      'clipboard'
+    );
+    const writeText = vi.fn();
+
+    const setClipboard = (value: unknown) =>
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value,
+      });
+
+    const render = (
+      overrides: Partial<Note> = {},
+      inputs: Partial<NoteDetailsComponent> = {
+        partOfList: true,
+        inSearchResults: true,
+      }
+    ) => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      Object.assign(fixture.componentInstance, inputs);
+      fixture.componentInstance.note$ = of({ ...note, ...overrides });
+      fixture.detectChanges();
+      const element: HTMLElement = fixture.nativeElement;
+      return {
+        fixture,
+        button: element.querySelector<HTMLButtonElement>(
+          'h5.card-title button[data-test="copy-note-link"]'
+        ),
+        status: () =>
+          element.querySelector('.copy-note-link-status').textContent,
+        titleHref: () =>
+          element.querySelector('h5.card-title a').getAttribute('href'),
+      };
+    };
+
+    beforeEach(() => {
+      vi.useFakeTimers();
+      writeText.mockReset().mockResolvedValue(undefined);
+      setClipboard({ writeText });
+    });
+
+    afterEach(() => {
+      vi.useRealTimers();
+      if (originalClipboard) {
+        Object.defineProperty(navigator, 'clipboard', originalClipboard);
+      } else {
+        Reflect.deleteProperty(navigator, 'clipboard');
+      }
+    });
+
+    it.each([
+      ['own public note', true, { public: true }, '/my-notes'],
+      ['own private note', true, { public: false }, '/my-notes'],
+      ["another user's note", true, { userId: 'other' }, '/notes'],
+      ['public note as a guest', false, {}, '/notes'],
+    ])('copies the page the title links to: %s', (_, loggedIn, overrides, base) => {
+      authService.isLoggedIn.mockReturnValue(loggedIn);
+      const { button, titleHref } = render(overrides);
+
+      button.click();
+
+      expect(titleHref()).toBe(`${base}/note-1/details`);
+      expect(writeText).toHaveBeenCalledExactlyOnceWith(
+        `${environment.HOST}${base}/note-1/details`
+      );
+    });
+
+    it('shows "Copied" for a moment', async () => {
+      const { fixture, button, status } = render();
+      expect(status()).toBe('');
+
+      button.click();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+      expect(status()).toBe('Copied');
+
+      await vi.advanceTimersByTimeAsync(1300);
+      fixture.detectChanges();
+      expect(status()).toBe('');
+    });
+
+    it.each([
+      ['rejects', { writeText: () => Promise.reject(new Error('denied')) }],
+      ['is missing', undefined],
+    ])('reports an error when the clipboard %s', async (_, clipboard) => {
+      setClipboard(clipboard);
+      const { fixture, button, status } = render();
+
+      button.click();
+      await vi.advanceTimersByTimeAsync(0);
+      fixture.detectChanges();
+
+      expect(
+        deleteNotificationService.showErrorNotification
+      ).toHaveBeenCalledWith('Link could not be copied');
+      expect(status()).toBe('');
+    });
+
+    it.each([
+      ['lists', {}, { partOfList: true }],
+      ['the details page', {}, {}],
+      ['notebook notes', { contentType: 'notebook' as const }, { partOfList: true }],
+    ])('is a labelled button on %s', (_, overrides, inputs) => {
+      const { button } = render(overrides, inputs);
+
+      expect(button.type).toBe('button');
+      expect(button.getAttribute('aria-label')).toBe('Copy link to note');
+      expect(button.querySelector('i.fa-copy')).not.toBeNull();
+    });
+
+    it('is not offered on shared-link pages', () => {
+      expect(render({}, { isSharedView: true }).button).toBeNull();
+    });
   });
 
   it('requires confirmation before deleting a note', () => {

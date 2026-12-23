@@ -1,4 +1,5 @@
 @if (note$ | async; as note) {
+  @let currentUser = userId$ | async;
   <div class="note-details-wrapper"
        [class.has-toc]="!partOfList && tocHeadings.length">
     <div class="note-details-main">
@@ -10,16 +11,10 @@
               <h5 class="card-title">
                 <i class="fa fa-sticky-note fa-xs me-2 anthracite-gray"></i>
                 @if (partOfList) {
-                  @if ((userId$ | async) === note.userId) {
-                    <a
-                      [routerLink]="['/my-notes', note._id, 'details']"
-                      [innerHtml]="note.title | highlight : queryText">
-                    </a>
-                  } @else {
-                    <a [routerLink]="['/notes', note._id, 'details']"
-                       [innerHtml]="note.title | highlight : queryText">
-                    </a>
-                  }
+                  <a
+                    [routerLink]="notePath(note, currentUser)"
+                    [innerHtml]="note.title | highlight : queryText">
+                  </a>
                 } @else {
                   {{ note.title }}
                 }
@@ -37,6 +32,21 @@
                     style="background-color:#fff9c4; color:#795548; border:1px solid #f0cc70; font-size:0.7rem; vertical-align:middle;"
                     title="Private note">
                     <i class="fas fa-eye-slash me-1"></i>Private
+                  </span>
+                }
+                @if (!isSharedView) {
+                  <span class="copy-note-link">
+                    <button
+                      type="button"
+                      class="copy-note-link-btn"
+                      data-test="copy-note-link"
+                      title="Copy link to note"
+                      aria-label="Copy link to note"
+                      (click)="copyNoteLink(note, currentUser)"
+                    >
+                      <i class="far fa-copy" aria-hidden="true"></i>
+                    </button>
+                    <span class="copy-note-link-status" role="status">{{ linkCopied ? 'Copied' : '' }}</span>
                   </span>
                 }
               </h5>
