@@ -263,23 +263,27 @@ notes:     title: 21, tags: 8
 
 ## Rolling back
 
-The weight migration is reversible. Set `TEXT_INDEX_WEIGHTS_ROLLBACK=true` before the
-script is loaded to restore the previous weights (`name`/`title` 13, `tags` 10).
+The weight migration is reversible. Put `TEXT_INDEX_WEIGHTS_ROLLBACK = true;` in front of
+the script on stdin to restore the previous weights (`name`/`title` 13, `tags` 10).
+
+> Do not set the flag with `--eval`: `mongosh` then ignores the script on stdin, prints
+> `true` and changes nothing.
 
 Local:
 
 ```bash
-docker exec -i codever-mongo \
+(echo 'TEXT_INDEX_WEIGHTS_ROLLBACK = true;'; \
+ cat apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights.js) \
+| docker exec -i codever-mongo \
   mongosh --quiet \
   --username mongoadmin \
   --password secret \
   --authenticationDatabase admin \
-  dev-bookmarks \
-  --eval 'TEXT_INDEX_WEIGHTS_ROLLBACK=true' \
-  < apps/codever-api/resources/db-migration/mongodb/1791158400001_adjust-bookmark-note-text-index-weights.js
+  dev-bookmarks
 ```
 
 Production: use the same command with `"$MONGO_ADMIN_PASSWORD"` and `"$MONGODB_DB"`.
+On success the script prints `Text index weights rolled back successfully:`.
 
 > The copyable-fields migration (`1791158400000_...`) uses `COPYABLE_FIELDS_ROLLBACK=true`
 > for the same purpose.
