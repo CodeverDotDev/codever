@@ -24,6 +24,13 @@ for (const { page: path, api, message, link, target } of [
     link: 'Go to my notes',
     target: '/dashboard/notes',
   },
+  {
+    page: `/my-notes/${ID}/edit`,
+    api: `notes/${ID}`,
+    message: 'Note not found',
+    link: 'Go to my notes',
+    target: '/dashboard/notes',
+  },
 ]) {
   test(`says that an entry does not exist and offers a retry on ${path}`, async ({
     page,

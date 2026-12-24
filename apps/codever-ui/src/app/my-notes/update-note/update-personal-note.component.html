@@ -1,1 +1,12 @@
-<app-note-editor [note]="note$ | async" [isEditMode]="true" />
+@if (loadError) {
+  <app-entry-load-error
+    type="note"
+    [error]="loadError"
+    (retry)="loadError = null"
+  >
+    <p>There is no such note among your notes. It may have been deleted.</p>
+    <a routerLink="/dashboard/notes">Go to my notes</a>
+  </app-entry-load-error>
+} @else {
+  <app-note-editor [note]="note$ | async" [isEditMode]="true" />
+}
