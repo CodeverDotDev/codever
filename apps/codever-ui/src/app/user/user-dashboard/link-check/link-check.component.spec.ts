@@ -125,6 +125,16 @@ describe('LinkCheckComponent', () => {
     expect(linkChecks.getLatest).not.toHaveBeenCalled();
   });
 
+  it('goes on following a check after a failed request', () => {
+    render(state({ done: 0 }));
+    linkChecks.getLatest.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 }))
+    );
+    vi.advanceTimersByTime(5000);
+    poll(state({ done: 4 }));
+    expect(element.textContent).toContain('4 of 10');
+  });
+
   it('does not ask while the browser tab is hidden', () => {
     render(state({}));
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');

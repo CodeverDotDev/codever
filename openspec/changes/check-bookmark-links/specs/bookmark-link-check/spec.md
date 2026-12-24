@@ -136,8 +136,8 @@ A link that can only work inside a private network SHALL get the result
 
 Before a link is recorded as suspect because its whole domain is unknown, the
 checker SHALL confirm that it can look up a domain known to exist. If it
-can't, the check SHALL pause, SHALL NOT record results for unknown host names,
-and SHALL try again later. If lookups don't recover within an hour, the check
+can't, the check SHALL pause, SHALL NOT start further requests, SHALL NOT
+record results for unknown host names, and SHALL try again later. If lookups don't recover within an hour, the check
 SHALL end as failed and keep the results found before.
 
 #### Scenario: The server's name lookup breaks during a check
@@ -274,7 +274,10 @@ whole site ("don't check this site"), and to reverse both on the page.
 - It SHALL apply to all current and future bookmarks of that owner, not to
   other users.
 - Excluded links SHALL NOT be requested by any check, including an
-  administrator's, and SHALL have no badge, result or suggestion.
+  administrator's, and SHALL have no badge, result or suggestion. This SHALL
+  also apply to exclusions made while a check is running.
+- A redirect to an excluded site SHALL NOT be followed. The result SHALL be
+  "can't tell".
 - The page SHALL also have a field to exclude any site, whether or not a check
   has found a link on it, so that it can be excluded before the first check.
 - The page SHALL list what is excluded. An exclusion that was just removed SHALL

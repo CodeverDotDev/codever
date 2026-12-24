@@ -304,6 +304,10 @@ describe('Admin moderation API', () => {
     });
 
     it('restores as private when another user made the URL public', async () => {
+      await Bookmark.updateOne(
+        { _id: publicBookmark._id },
+        { linkMayBeDead: true }
+      );
       await request(app)
         .delete(`${ADMIN_API}/bookmarks/${publicBookmark._id}`)
         .set('Authorization', adminToken);
@@ -319,7 +323,10 @@ describe('Admin moderation API', () => {
 
       expect(response.statusCode).toEqual(HttpStatus.CREATED);
       expect(response.body.restoredAsPrivate).toBe(true);
-      expect((await Bookmark.findById(publicBookmark._id)).public).toBe(false);
+      const restored = await Bookmark.findById(publicBookmark._id).lean();
+      expect(restored.public).toBe(false);
+      // its check result is gone, so the badge has nothing to rely on
+      expect(restored).not.toHaveProperty('linkMayBeDead');
     });
 
     it('bulk deletes and reports entries that are gone', async () => {

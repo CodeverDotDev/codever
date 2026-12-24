@@ -160,6 +160,8 @@ const restoreEntry = async (auditEntryId, admin) => {
   const type = deleteEntryLog.targetType;
   const Model = getModel(type);
   const document = { ...snapshot.document };
+  // its check result was deleted, so nothing supports the badge anymore
+  delete document.linkMayBeDead;
 
   const ownerExists = await User.exists({ userId: document.userId });
   if (!ownerExists) {

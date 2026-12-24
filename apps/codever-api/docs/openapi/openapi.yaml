@@ -2284,6 +2284,7 @@ components:
         - blocked-domain
         - domain-limit
         - domain-paused
+        - excluded-site
     LinkCheckRun:
       type: object
       nullable: true

@@ -84,6 +84,10 @@ on from `cursor`. With several API processes, the lease prevents double work.
 - Up to 20 checks run side by side and share the 5 slots, so an administrator's
   check doesn't hold up users.
 - Links of the same domain wait in one queue, others go ahead.
+- Right before each request, the worker makes sure that the bookmark is still
+  public, has the same link and isn't excluded, because links can wait for
+  minutes.
+- While a check is paused, none of its links is requested.
 
 *Alternatives:* a cron job outside the app (no progress or start button without
 more plumbing), or a job library such as Agenda (a new dependency for one job).
@@ -155,6 +159,10 @@ clash. Automatic updates and undo keep `updatedAt`; a replacement by the owner
 changes it, like any edit. In an administrator's check, each automatic update
 writes an audit entry with the new action `update-link` and
 `summary.previousLocation`.
+
+An automatic update stores the undo information and the audit entry before it
+changes the bookmark. A crash in between leaves at most an audit entry for an
+update that didn't happen, never an update that nobody can trace or undo.
 
 An undone or dismissed address goes into `rejectedLocations`.
 

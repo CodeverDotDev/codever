@@ -62,7 +62,7 @@ const stopped = (hops, result, reason) => ({
  *
  * @param {string} location
  * @param {object} [options]
- * @param {(domain: string) => Promise<string | undefined>} [options.beforeRequest]
+ * @param {(domain: string, link: string) => Promise<string | undefined>} [options.beforeRequest]
  *   waits until the domain may be requested; returns a reason to not do it
  * @param {(domain: string, answer: object) => Promise<void>} [options.afterRequest]
  * @param {() => Promise<boolean>} [options.waitForLookup] called when the
@@ -98,7 +98,7 @@ const checkLink = async (
     const { url, host, domain } = target;
     url.hash = '';
 
-    const refusal = await beforeRequest(domain);
+    const refusal = await beforeRequest(domain, url.href);
     if (refusal) {
       return stopped(hops, RESULTS.CANT_TELL, refusal);
     }

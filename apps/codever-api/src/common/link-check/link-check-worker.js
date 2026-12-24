@@ -10,6 +10,7 @@ const DomainLimits = require('./domain-limits.service');
 const { applyTextRules } = require('./link-rules');
 const { judgeLink } = require('./judge-link');
 const { recordOutcome } = require('./link-check-recorder.service');
+const { verifyRequestAllowed } = require('./link-exclusions.service');
 const { endedAs, events } = require('./link-check-runs.service');
 
 const POLL_MS = 30 * 1000;
@@ -50,6 +51,9 @@ class Semaphore {
 
 /** Thrown inside a check that was stopped or taken over by another process. */
 class RunEndedError extends Error {}
+
+/** Thrown for a bookmark that was changed, unpublished or excluded meanwhile. */
+class ObsoleteBookmarkError extends Error {}
 
 /**
  * Works through active checks in the background. A lease makes sure that only
@@ -208,11 +212,28 @@ class LinkCheckWorker {
     };
     try {
       const chain = await this.open(bookmark.location, {
-        beforeRequest: async (domain) => {
+        beforeRequest: async (domain, link) => {
           for (;;) {
+            await run.lookupPause;
             await this.requests.acquire();
             isHolding = true;
+            if (run.lookupPause) {
+              release(); // paused while waiting for a free place
+              continue;
+            }
             await this.assertRunning(run);
+            // again after each wait, which can take minutes
+            const { isObsolete, refusal } = await verifyRequestAllowed(
+              bookmark,
+              link
+            );
+            if (isObsolete) {
+              throw new ObsoleteBookmarkError();
+            }
+            if (refusal) {
+              release();
+              return refusal;
+            }
             const slot = await DomainLimits.reserveRequest(domain, this.now());
             if (slot.reserved) {
               debug('request to %s', domain);
@@ -247,6 +268,10 @@ class LinkCheckWorker {
         judgeLink(bookmark.location, chain),
         this.now()
       );
+    } catch (error) {
+      if (!(error instanceof ObsoleteBookmarkError)) {
+        throw error;
+      }
     } finally {
       release();
     }
@@ -254,7 +279,8 @@ class LinkCheckWorker {
 
   /**
    * Pauses the check until the server can look up names again. After an hour
-   * the check ends as failed. All links of a check share one pause.
+   * the check ends as failed. All links of a check share one pause, and none is
+   * requested during it.
    *
    * @returns {Promise<boolean>} whether it goes on
    */

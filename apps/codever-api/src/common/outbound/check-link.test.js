@@ -146,7 +146,10 @@ describe('limits per domain', () => {
     const beforeRequest = jest.fn().mockResolvedValue(undefined);
     const afterRequest = jest.fn().mockResolvedValue();
     await check('/step/1', { beforeRequest, afterRequest });
-    expect(beforeRequest.mock.calls).toEqual([['site.test'], ['site.test']]);
+    expect(beforeRequest.mock.calls).toEqual([
+      ['site.test', 'http://site.test/step/1'],
+      ['site.test', 'http://site.test/step/0'],
+    ]);
     expect(afterRequest.mock.calls.map(([, { status }]) => status)).toEqual([
       301, 200,
     ]);

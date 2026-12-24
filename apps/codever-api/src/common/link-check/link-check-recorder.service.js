@@ -14,6 +14,56 @@ const isMoved = (result) =>
   result === RESULTS.MOVED_SAME || result === RESULTS.MOVED_DIFFERENT;
 
 /**
+ * Updates the link of a bookmark. What is needed for undo and the audit log is
+ * stored first, so a crash in between can't leave an update without a trace.
+ */
+const repairLink = async (run, bookmark, newLocation) => {
+  const clash = await findClash(bookmark, newLocation);
+  if (clash) {
+    return { clash };
+  }
+  // until the bookmark has this link too, the result counts as not checked
+  const prepared = {
+    bookmarkId: bookmark._id,
+    location: newLocation,
+    previousLocation: bookmark.location,
+  };
+  await LinkCheckResult.updateOne(
+    { bookmarkId: bookmark._id },
+    {
+      $set: { ...prepared, userId: bookmark.userId },
+      $unset: {
+        result: 1,
+        reason: 1,
+        newLocation: 1,
+        clash: 1,
+        failures: 1,
+        checkedAt: 1,
+      },
+    },
+    { upsert: true }
+  );
+  const auditEntry =
+    run.scope === 'all' &&
+    (await AdminAuditService.recordAction({
+      action: 'update-link',
+      targetType: 'bookmark',
+      document: { ...bookmark, location: newLocation },
+      previousLocation: bookmark.location,
+      admin: run.startedBy,
+    }));
+
+  const outcome = await updateLink(bookmark, newLocation);
+  if (!outcome.updated && auditEntry) {
+    await auditEntry.deleteOne();
+  }
+  if (outcome.changed) {
+    await LinkCheckResult.deleteOne(prepared);
+  }
+  return outcome;
+};
+
+/**
  * What to do about a moved link: update the bookmark, suggest the new link,
  * or nothing when the owner rejected it before.
  */
@@ -23,7 +73,11 @@ const handleMove = async (run, bookmark, outcome, rejectedLocations) => {
     return {};
   }
   if (result === RESULTS.MOVED_SAME && !run.reportOnly) {
-    const { updated, clash, changed } = await updateLink(bookmark, newLocation);
+    const { updated, clash, changed } = await repairLink(
+      run,
+      bookmark,
+      newLocation
+    );
     if (updated) {
       return { location: newLocation, previousLocation: bookmark.location };
     }
@@ -119,15 +173,6 @@ const recordOutcome = async (run, bookmark, outcome, now = new Date()) => {
         : { $unset: { linkMayBeDead: 1 } },
       { timestamps: false }
     );
-  }
-  if (move.location && run.scope === 'all') {
-    await AdminAuditService.recordAction({
-      action: 'update-link',
-      targetType: 'bookmark',
-      document: { ...bookmark, location },
-      previousLocation: bookmark.location,
-      admin: run.startedBy,
-    });
   }
   await LinkCheckRun.updateOne(
     { _id: run._id },
