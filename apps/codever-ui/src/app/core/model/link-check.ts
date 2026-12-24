@@ -107,6 +107,7 @@ const REASONS: Record<string, string> = {
   'blocked-domain': 'Codever does not check links to this site.',
   'domain-limit':
     'Left for a later check, to not send too many requests to this site.',
+  'excluded-site': 'The link leads to a site that is excluded.',
   'domain-paused':
     'The site refused earlier checks, so it is left alone for a while.',
 };

@@ -10,6 +10,7 @@ const DomainLimits = require('./domain-limits.service');
 const { applyTextRules } = require('./link-rules');
 const { judgeLink } = require('./judge-link');
 const { recordOutcome } = require('./link-check-recorder.service');
+const { verifyRequestAllowed } = require('./link-exclusions.service');
 const { endedAs, events } = require('./link-check-runs.service');
 
 const POLL_MS = 30 * 1000;
@@ -51,6 +52,9 @@ class Semaphore {
 /** Thrown inside a check that was stopped or taken over by another process. */
 class RunEndedError extends Error {}
 
+/** Thrown for a bookmark that was changed, unpublished or excluded meanwhile. */
+class ObsoleteBookmarkError extends Error {}
+
 /**
  * Works through active checks in the background. A lease makes sure that only
  * one process works on a check, and that another one goes on after a crash.
@@ -91,14 +95,13 @@ class LinkCheckWorker {
         },
         {
           $set: {
-            state: 'running', // also when it was paused before a crash
             leaseOwner: this.id,
             leaseUntil: new Date(+now + LEASE_MS),
           },
         },
         { new: true, sort: { startedAt: 1 } }
       )
-        .select('+bookmarkIds')
+        .select('+bookmarkIds +lookupDeadline')
         .lean();
       if (!run) {
         return;
@@ -137,6 +140,9 @@ class LinkCheckWorker {
     );
     renew.unref();
     try {
+      if (run.state === 'paused' && !(await this.waitForLookup(run))) {
+        return;
+      }
       for (
         let cursor = run.cursor;
         cursor < run.bookmarkIds.length;
@@ -208,13 +214,35 @@ class LinkCheckWorker {
     };
     try {
       const chain = await this.open(bookmark.location, {
-        beforeRequest: async (domain) => {
+        beforeRequest: async (domain, link) => {
           for (;;) {
+            await run.lookupPause;
             await this.requests.acquire();
             isHolding = true;
+            if (run.lookupPause) {
+              release(); // paused while waiting for a free place
+              continue;
+            }
             await this.assertRunning(run);
+            // again after each wait, which can take minutes
+            const { isObsolete, refusal } = await verifyRequestAllowed(
+              bookmark,
+              link
+            );
+            if (isObsolete) {
+              throw new ObsoleteBookmarkError();
+            }
+            if (refusal) {
+              release();
+              return refusal;
+            }
             const slot = await DomainLimits.reserveRequest(domain, this.now());
             if (slot.reserved) {
+              if (run.lookupPause) {
+                release();
+                await DomainLimits.cancelRequest(domain, slot.reservedAt);
+                continue;
+              }
               debug('request to %s', domain);
               return undefined;
             }
@@ -247,6 +275,10 @@ class LinkCheckWorker {
         judgeLink(bookmark.location, chain),
         this.now()
       );
+    } catch (error) {
+      if (!(error instanceof ObsoleteBookmarkError)) {
+        throw error;
+      }
     } finally {
       release();
     }
@@ -254,7 +286,8 @@ class LinkCheckWorker {
 
   /**
    * Pauses the check until the server can look up names again. After an hour
-   * the check ends as failed. All links of a check share one pause.
+   * the check ends as failed. All links of a check share one pause, and none is
+   * requested during it.
    *
    * @returns {Promise<boolean>} whether it goes on
    */
@@ -268,17 +301,26 @@ class LinkCheckWorker {
   }
 
   async pauseForLookup(run) {
+    const giveUpAt =
+      run.lookupDeadline || new Date(+this.now() + LOOKUP_GIVE_UP_MS);
     await LinkCheckRun.updateOne(this.leasedBy(run), {
-      $set: { state: 'paused' },
+      $set: { state: 'paused', lookupDeadline: giveUpAt },
     });
-    const giveUpAt = +this.now() + LOOKUP_GIVE_UP_MS;
-    while (+this.now() < giveUpAt) {
-      await this.sleep(LOOKUP_RETRY_MS);
+    let isLastTry = false;
+    while (!isLastTry) {
+      // after a restart the deadline can be over, but one try is due
+      const waitMs = Math.min(LOOKUP_RETRY_MS, giveUpAt - this.now());
+      if (waitMs > 0) {
+        await this.sleep(waitMs);
+      }
+      isLastTry = this.now() >= giveUpAt;
       await this.assertRunning(run);
       if (await this.isLookupOk()) {
         await LinkCheckRun.updateOne(this.leasedBy(run), {
           $set: { state: 'running' },
+          $unset: { lookupDeadline: 1 },
         });
+        delete run.lookupDeadline;
         return true;
       }
     }

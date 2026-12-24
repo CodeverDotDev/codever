@@ -125,6 +125,16 @@ describe('LinkCheckComponent', () => {
     expect(linkChecks.getLatest).not.toHaveBeenCalled();
   });
 
+  it('goes on following a check after a failed request', () => {
+    render(state({ done: 0 }));
+    linkChecks.getLatest.mockReturnValue(
+      throwError(() => new HttpErrorResponse({ status: 503 }))
+    );
+    vi.advanceTimersByTime(5000);
+    poll(state({ done: 4 }));
+    expect(element.textContent).toContain('4 of 10');
+  });
+
   it('does not ask while the browser tab is hidden', () => {
     render(state({}));
     vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('hidden');
@@ -232,7 +242,9 @@ describe('LinkCheckComponent', () => {
       const button = () => element.querySelector(`${entry} button`).textContent;
       expect(button()).toContain('Remove exclusion');
 
+      linkChecks.getResults.mockClear();
       click(`${entry} button`);
+      expect(linkChecks.getResults).toHaveBeenCalledTimes(5);
       expect(linkChecks[remove]).toHaveBeenCalledWith('owner', key);
       expect(element.querySelector(entry).textContent).toContain(
         'No longer excluded'
@@ -240,6 +252,7 @@ describe('LinkCheckComponent', () => {
       expect(button()).toContain('Exclude again');
 
       click(`${entry} button`);
+      expect(linkChecks.getResults).toHaveBeenCalledTimes(10);
       expect(linkChecks[exclude]).toHaveBeenCalledWith('owner', key);
       expect(element.querySelector(`${entry} .exclusion-removed`)).toBeNull();
     }

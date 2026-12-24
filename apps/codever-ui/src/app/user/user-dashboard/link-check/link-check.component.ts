@@ -194,12 +194,14 @@ export class LinkCheckComponent implements OnInit {
   private toggle(key: string, request: Observable<unknown>): void {
     this.error.set('');
     request.subscribe({
-      next: () =>
+      next: () => {
+        this.version.update((version) => version + 1);
         this.removedExclusions.update((keys) =>
           keys.includes(key)
             ? keys.filter((other) => other !== key)
             : [...keys, key]
-        ),
+        );
+      },
       error: () => this.error.set('That did not work. Please try again later.'),
     });
   }

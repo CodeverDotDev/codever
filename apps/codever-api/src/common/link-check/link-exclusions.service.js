@@ -7,7 +7,7 @@ const { removeDeadFlag } = require('./link-check-cleanup.service');
 
 const MAX_EXCLUDED_SITES = 500;
 
-// what a check found; dismissed links stay, so they are never suggested again
+// Exclusion hides undo and dismissed links, but doesn't erase owner decisions.
 const FORGET_FINDINGS = {
   $unset: {
     result: 1,
@@ -16,7 +16,6 @@ const FORGET_FINDINGS = {
     clash: 1,
     failures: 1,
     checkedAt: 1,
-    previousLocation: 1,
     admin: 1,
   },
 };
@@ -61,6 +60,26 @@ const getExcludedSitesByUser = async (userIds) => {
 const isExcluded = async (bookmark, result) =>
   Boolean(result?.excluded) ||
   isOnSite(bookmark.location, await getExcludedSites(bookmark.userId));
+
+/**
+ * Whether a check may request a link for a bookmark right now: the bookmark
+ * still has to be public, with the same link, and not excluded.
+ *
+ * @param link the bookmark's link or a redirect target
+ * @returns {Promise<{isObsolete?: boolean, refusal?: string}>}
+ */
+const verifyRequestAllowed = async (bookmark, link) => {
+  const { _id, location, userId } = bookmark;
+  const [isCurrent, exclusion, sites] = await Promise.all([
+    Bookmark.exists({ _id, location, public: true }),
+    LinkCheckResult.exists({ bookmarkId: _id, location, excluded: true }),
+    getExcludedSites(userId),
+  ]);
+  if (!isCurrent || exclusion || isOnSite(location, sites)) {
+    return { isObsolete: true };
+  }
+  return isOnSite(link, sites) ? { refusal: 'excluded-site' } : {};
+};
 
 /** Excludes a site; what checks found on it disappears. */
 const excludeSite = async (userId, value) => {
@@ -135,7 +154,9 @@ const includeBookmark = async (bookmark) => {
 };
 
 module.exports = {
+  FORGET_FINDINGS,
   isExcluded,
+  verifyRequestAllowed,
   isOnSite,
   getExcludedSites,
   getExcludedSitesByUser,

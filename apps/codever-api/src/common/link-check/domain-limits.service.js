@@ -38,7 +38,7 @@ const ensureDomain = async (domain, now) => {
  * Reserves the next request to a domain. After it, finishRequest() has to be
  * called.
  *
- * @returns {Promise<{reserved: true} | {waitMs: number} | {refusal: string}>}
+ * @returns {Promise<{reserved: true, reservedAt: Date} | {waitMs: number} | {refusal: string}>}
  */
 const reserveRequest = async (domain, now = new Date()) => {
   await ensureDomain(domain, now);
@@ -64,7 +64,7 @@ const reserveRequest = async (domain, now = new Date()) => {
     .select('_id')
     .lean();
   if (reserved) {
-    return { reserved: true };
+    return { reserved: true, reservedAt: now };
   }
 
   const current = await LinkCheckDomain.findById(domain).lean();
@@ -79,6 +79,13 @@ const reserveRequest = async (domain, now = new Date()) => {
   }
   return { waitMs: Math.max(current.nextRequestAt - now, 1) };
 };
+
+// A DNS pause started during reservation. Don't count an unsent request.
+const cancelRequest = async (domain, reservedAt) =>
+  LinkCheckDomain.updateOne(
+    { _id: domain, nextRequestAt: new Date(+reservedAt + REQUEST_LOCK_MS) },
+    { $pull: { requests: reservedAt }, $set: { nextRequestAt: reservedAt } }
+  );
 
 const isRefusal = ({ status, error }) =>
   REFUSED_STATUS.includes(status) || DROPPED_ERRORS.includes(error);
@@ -122,6 +129,7 @@ const finishRequest = async (domain, answer, now = new Date()) => {
 
 module.exports = {
   reserveRequest,
+  cancelRequest,
   finishRequest,
   isRefusal,
   REQUESTS_PER_DAY,

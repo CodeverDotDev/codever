@@ -39,6 +39,7 @@ const linkCheckResultSchema = new Schema(
     // dates of the checks that count towards "dead"
     failures: { type: [Date], default: undefined },
     runId: { type: Schema.Types.ObjectId },
+    repairRunId: Schema.Types.ObjectId,
     checkedAt: Date,
     // when the link was really opened; decides who is next
     openedAt: Date,
