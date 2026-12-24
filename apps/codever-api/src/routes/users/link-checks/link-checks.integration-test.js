@@ -366,6 +366,29 @@ describe('worker', () => {
     expect((await LinkCheckRun.findOne()).state).toBe('failed');
   });
 
+  test.each([
+    [true, 'finished', ['a.org/']],
+    [false, 'failed', []],
+  ])(
+    'tries once more when restarted after the deadline, lookup works: %s',
+    async (isWorking, state, requested) => {
+      await createBookmark('https://a.org/');
+      await personal('post', '/runs');
+      await LinkCheckRun.updateOne(
+        {},
+        {
+          state: 'paused',
+          lookupDeadline: new Date(internet.clock.now - 60000),
+          leaseUntil: new Date(internet.clock.now - 1),
+        }
+      );
+      internet.lookup.isWorking = isWorking;
+      await internet.runChecks();
+      expect((await LinkCheckRun.findOne()).state).toBe(state);
+      expect(requestedLinks()).toEqual(requested);
+    }
+  );
+
   test('a pause during reservation holds the request until recovery', async () => {
     const bookmark = await createBookmark('https://a.org/');
     const worker = internet.createWorker();
@@ -780,6 +803,78 @@ describe('moved links', () => {
     const undo = await personal('post', `/results/${bookmark._id}/undo`);
     expect(undo.status).toBe(200);
     expect((await reload(bookmark)).location).toBe(OLD);
+  });
+
+  test('a link edited while its result is stored gets a new result', async () => {
+    const bookmark = await createBookmark('https://old.org/');
+    await personal('post', '/runs');
+    const update = LinkCheckResult.updateOne.bind(LinkCheckResult);
+    const spy = jest
+      .spyOn(LinkCheckResult, 'updateOne')
+      .mockImplementationOnce(async (...args) => {
+        await Bookmark.updateOne(
+          { _id: bookmark._id },
+          { location: 'https://new.org/' }
+        );
+        return update(...args);
+      });
+    await internet.runChecks();
+    spy.mockRestore();
+    expect((await resultOf(bookmark)).location).toBe('https://old.org/');
+
+    await checkAsUser();
+    expect(await resultOf(bookmark)).toMatchObject({
+      location: 'https://new.org/',
+      result: 'works',
+    });
+  });
+
+  test('nothing about an old link applies to the new one', async () => {
+    const bookmark = await createBookmark('https://new.org/');
+    internet.sites['https://new.org/'] = 404;
+    await LinkCheckResult.create({
+      bookmarkId: bookmark._id,
+      userId: 'owner',
+      location: 'https://old.org/',
+      previousLocation: 'https://older.org/',
+      failures: [new Date('2026-01-01'), new Date('2026-01-10')],
+      excluded: true,
+    });
+    await checkAsUser();
+    const result = await resultOf(bookmark);
+    expect(result).toMatchObject({
+      location: 'https://new.org/',
+      result: 'suspect',
+    });
+    expect(result.failures).toHaveLength(1);
+    expect(result).not.toHaveProperty('excluded');
+    expect(result).not.toHaveProperty('previousLocation');
+    expect(await listResults({ group: 'suspect' })).toHaveLength(1);
+  });
+
+  test('a repair by a running check is left alone', async () => {
+    const bookmark = await createBookmark(OLD);
+    const adminRun = await LinkCheckRun.create({ scope: 'all' });
+    const ownerRun = await LinkCheckRun.create({
+      scope: 'user',
+      userId: 'owner',
+    });
+    await LinkCheckResult.create({
+      bookmarkId: bookmark._id,
+      userId: 'owner',
+      location: NEW,
+      previousLocation: OLD,
+      repairRunId: adminRun._id,
+    });
+    await recordOutcome(ownerRun, bookmark, {
+      result: 'works',
+      reason: 'loads',
+    });
+    expect(await resultOf(bookmark)).toMatchObject({
+      location: NEW,
+      previousLocation: OLD,
+      repairRunId: adminRun._id,
+    });
   });
 
   test('a stopped repair does not block a later check', async () => {

@@ -4,7 +4,7 @@ const LinkCheckRun = require('../../model/link-check-run');
 const AdminAuditService = require('../../routes/admin/admin-audit.service');
 const { RESULTS } = require('./link-rules');
 const { applyFailures } = require('./link-failures');
-const { isExcluded } = require('./link-exclusions.service');
+const { FORGET_FINDINGS, isExcluded } = require('./link-exclusions.service');
 const { findClash, updateLink } = require('./link-update.service');
 
 // the link wasn't opened, so it stays among the first of the next check
@@ -131,22 +131,32 @@ const recordOutcome = async (run, bookmark, outcome, now = new Date()) => {
     return undefined;
   }
 
-  // A stopped run may have prepared a repair without changing the bookmark.
+  // A leftover about another link, from an edit during a check or a repair that
+  // was stopped, would refuse the new result. Only a repair by an active run
+  // is left alone.
   if (
+    stored &&
     !previous &&
-    stored?.repairRunId &&
-    !(await LinkCheckRun.exists({ _id: stored.repairRunId, active: true })) &&
+    !(
+      stored.repairRunId &&
+      (await LinkCheckRun.exists({ _id: stored.repairRunId, active: true }))
+    ) &&
     (await Bookmark.exists(current))
   ) {
     await LinkCheckResult.updateOne(
       {
         _id: stored._id,
-        repairRunId: stored.repairRunId,
+        repairRunId: stored.repairRunId || null,
         location: stored.location,
       },
       {
         $set: { location: bookmark.location },
-        $unset: { repairRunId: 1, previousLocation: 1 },
+        $unset: {
+          ...FORGET_FINDINGS.$unset,
+          repairRunId: 1,
+          previousLocation: 1,
+          excluded: 1,
+        },
       }
     );
   }

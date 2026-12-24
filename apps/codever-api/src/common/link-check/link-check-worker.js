@@ -306,10 +306,16 @@ class LinkCheckWorker {
     await LinkCheckRun.updateOne(this.leasedBy(run), {
       $set: { state: 'paused', lookupDeadline: giveUpAt },
     });
-    while (+this.now() < giveUpAt) {
-      await this.sleep(Math.min(LOOKUP_RETRY_MS, giveUpAt - this.now()));
+    let isLastTry = false;
+    while (!isLastTry) {
+      // after a restart the deadline can be over, but one try is due
+      const waitMs = Math.min(LOOKUP_RETRY_MS, giveUpAt - this.now());
+      if (waitMs > 0) {
+        await this.sleep(waitMs);
+      }
+      isLastTry = this.now() >= giveUpAt;
       await this.assertRunning(run);
-      if ((await this.isLookupOk()) && this.now() <= giveUpAt) {
+      if (await this.isLookupOk()) {
         await LinkCheckRun.updateOne(this.leasedBy(run), {
           $set: { state: 'running' },
           $unset: { lookupDeadline: 1 },

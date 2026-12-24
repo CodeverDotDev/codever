@@ -146,6 +146,10 @@ results found before. A server restart SHALL NOT reset this deadline.
 - **THEN** no requests start while the outage continues
 - **AND** the check fails after 5 more minutes if lookups still fail
 
+#### Scenario: Server restarts after the deadline
+- **WHEN** the server restarts more than an hour after a lookup outage began
+- **THEN** the check goes on if lookups work, and fails if they don't
+
 #### Scenario: The server's name lookup breaks during a check
 - **WHEN** every name lookup starts to fail while a check is running
 - **THEN** the check is shown as paused

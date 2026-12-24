@@ -154,6 +154,7 @@ const includeBookmark = async (bookmark) => {
 };
 
 module.exports = {
+  FORGET_FINDINGS,
   isExcluded,
   verifyRequestAllowed,
   isOnSite,

@@ -89,7 +89,8 @@ on from `cursor`. With several API processes, the lease prevents double work.
   minutes.
 - While a check is paused, none of its links is requested. The worker
   cancels a reservation if a pause started while it was being acquired.
-  A replacement worker resumes the pause with the stored `lookupDeadline`.
+  A replacement worker resumes the pause with the stored `lookupDeadline`. If
+  that is over, it tries the lookup once more before the check fails.
 
 *Alternatives:* a cron job outside the app (no progress or start button without
 more plumbing), or a job library such as Agenda (a new dependency for one job).
@@ -167,6 +168,8 @@ changes the bookmark. A crash in between leaves at most an audit entry for an
 update that didn't happen, never an update that nobody can trace or undo.
 The result's unique bookmark id and `repairRunId` let one run claim a repair.
 Another run checking the old address cannot overwrite or remove that claim.
+A leftover result about an old link, for example after an edit during a check,
+is cleared by the next check, unless an active run is repairing the link.
 
 An undone or dismissed address goes into `rejectedLocations`.
 Exclusions hide undo without clearing `previousLocation`. Removing the last
