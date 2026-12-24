@@ -8,6 +8,9 @@ const Collection = require('../../model/collection');
 
 const ValidationError = require('../../error/validation.error');
 const NotFoundError = require('../../error/not-found.error');
+const {
+  deleteUserLinkCheckData,
+} = require('../../common/link-check/link-check-cleanup.service');
 const PublicBookmarksService = require('../public/public-bookmarks.service');
 
 let createUserData = async function (userData, userId) {
@@ -321,6 +324,7 @@ let deleteUserData = async function (userId) {
   if (!userData) {
     throw new NotFoundError(`User data NOT_FOUND for userId: ${userId}`);
   } else {
+    await deleteUserLinkCheckData(userId);
     return 'user deleted';
   }
 };

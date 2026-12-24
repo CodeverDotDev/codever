@@ -16,6 +16,9 @@ const {
   cleanupDeletedBookmarks,
   cleanupDeletedNotes,
 } = require('../../common/resource-cleanup.service');
+const {
+  forgetChangedLink,
+} = require('../../common/link-check/link-check-cleanup.service');
 const AdminAuditService = require('./admin-audit.service');
 
 const MODELS = { bookmark: Bookmark, note: Note };
@@ -67,6 +70,9 @@ const unpublishEntry = async (type, id, admin) => {
 
   if (!document) {
     throw notFound(type, id);
+  }
+  if (type === 'bookmark') {
+    await forgetChangedLink(document);
   }
 
   await AdminAuditService.recordAction({

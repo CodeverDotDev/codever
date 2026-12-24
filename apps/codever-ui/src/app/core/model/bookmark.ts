@@ -24,4 +24,6 @@ export interface Bookmark {
   likeCount?: number;
   youtubeVideoId?: string;
   stackoverflowQuestionId?: string;
+  /** Set by link checks only. */
+  linkMayBeDead?: boolean;
 }

@@ -10,6 +10,7 @@ import { UserTagsComponent } from './tags/user-tags.component';
 import { MySearchesComponent } from './my-searches/my-searches.component';
 import { FollowingComponent } from './following/following.component';
 import { FollowersComponent } from './followers/followers.component';
+import { LinkCheckComponent } from './link-check/link-check.component';
 import { SharedByMeComponent } from './shared-by-me/shared-by-me.component';
 
 const dashboardSections = [
@@ -20,6 +21,7 @@ const dashboardSections = [
   'following',
   'followers',
   'shared',
+  'link-check',
 ] as const;
 
 type DashboardSection = (typeof dashboardSections)[number];
@@ -32,6 +34,7 @@ const dashboardSectionTitles: Record<DashboardSection, string> = {
   following: 'Following',
   followers: 'Followers',
   shared: 'Shared by me',
+  'link-check': 'Check my public links',
 };
 
 function isDashboardSection(value: unknown): value is DashboardSection {
@@ -51,6 +54,7 @@ function isDashboardSection(value: unknown): value is DashboardSection {
     FollowingComponent,
     FollowersComponent,
     SharedByMeComponent,
+    LinkCheckComponent,
   ],
 })
 export class DashboardSectionPageComponent implements OnInit {

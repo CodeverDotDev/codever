@@ -30,6 +30,7 @@ module.exports = {
         : null,
       descriptionHtml: descriptionHtml,
     };
+    delete req.body.linkMayBeDead; // only link checks decide this
 
     const bookmark = new Bookmark(req.body);
     return bookmark;

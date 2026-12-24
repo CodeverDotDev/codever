@@ -24,6 +24,8 @@ const bookmarkSchema = new Schema(
     ownerVisitCount: { type: Number, select: false },
     youtubeVideoId: { type: String, required: false },
     stackoverflowQuestionId: { type: String, required: false },
+    // set by link checks only, while the link is dead
+    linkMayBeDead: Boolean,
     __v: { type: Number, select: false },
   },
   {

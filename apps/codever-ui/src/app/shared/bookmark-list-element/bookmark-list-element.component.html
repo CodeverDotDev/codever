@@ -83,6 +83,15 @@
               <i class="far fa-copy copy-link"></i
                 ><span class="copy-btn-text">{{ copyLinkButtonText }}</span>
               </span>
+            @if (bookmark.linkMayBeDead) {
+              <span
+                class="badge text-bg-warning link-may-be-dead"
+                title="Several checks over two weeks or more didn't find this page"
+              >
+                <i class="fas fa-unlink" aria-hidden="true"></i>
+                link may be dead
+              </span>
+            }
             </h6>
           </div>
           <div class="d-flex align-items-center">

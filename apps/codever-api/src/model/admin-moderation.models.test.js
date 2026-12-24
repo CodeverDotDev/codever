@@ -40,6 +40,7 @@ describe('AdminAuditEntry schema', () => {
       'unpublish',
       'delete',
       'restore',
+      'update-link',
     ]);
     expect(AdminAuditEntry.schema.path('targetType').enumValues).toEqual([
       'bookmark',

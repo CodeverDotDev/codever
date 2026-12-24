@@ -96,4 +96,24 @@ describe('AdminService', () => {
     expect(restore.request.method).toBe('POST');
     restore.flush({});
   });
+
+  it('starts, follows and stops link checks, and lists results', () => {
+    service.startLinkCheck(true).subscribe();
+    const start = http.expectOne(`${baseUrl}/link-checks/runs`);
+    expect(start.request.method).toBe('POST');
+    expect(start.request.body).toEqual({ reportOnly: true });
+    start.flush({});
+
+    service.getLatestLinkCheck().subscribe();
+    http.expectOne(`${baseUrl}/link-checks/runs/latest`).flush({});
+    service.stopLinkCheck().subscribe();
+    http.expectOne(`${baseUrl}/link-checks/runs/latest/stop`).flush({});
+
+    service
+      .getLinkCheckResults({ result: 'dead', page: 1, limit: 25 })
+      .subscribe();
+    http
+      .expectOne(`${baseUrl}/link-checks/results?result=dead&page=1&limit=25`)
+      .flush({ results: [], total: 0 });
+  });
 });

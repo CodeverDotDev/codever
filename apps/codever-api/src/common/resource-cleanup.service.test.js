@@ -1,3 +1,13 @@
+jest.mock('./link-check/link-check-cleanup.service', () => ({
+  deleteLinkCheckResults: jest.fn(),
+  deleteUserLinkCheckData: jest.fn(),
+  forgetChangedLink: jest.fn(async (bookmark) => bookmark),
+}));
+jest.mock('./link-check/link-check-cleanup.service', () => ({
+  deleteLinkCheckResults: jest.fn(),
+  deleteUserLinkCheckData: jest.fn(),
+  forgetChangedLink: jest.fn(async (bookmark) => bookmark),
+}));
 jest.mock('../model/user', () => ({ updateMany: jest.fn() }));
 jest.mock('../routes/users/share-link.service', () => ({
   revokeResourceLinks: jest.fn(),

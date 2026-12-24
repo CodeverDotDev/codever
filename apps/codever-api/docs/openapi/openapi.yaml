@@ -54,6 +54,9 @@ tags:
     description: Operations performed on user data
   - name: helper
     description: Helper endpoints/operations
+  - name: link-checks
+    description: Checks whether the links of the user's own public bookmarks
+      still work. Private bookmarks are never checked.
   - name: resource-sharing
     description: Owner-managed, revocable bookmark and note links
   - name: admin
@@ -314,6 +317,289 @@ paths:
                 $ref: '#/components/schemas/WebpageInfo'
         403:
           $ref: '#/components/responses/ForbiddenError'
+
+  /personal/users/{userId}/link-checks/runs:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+    post:
+      operationId: start-link-check
+      summary: Start a check of the user's own public bookmarks
+      tags:
+        - link-checks
+      responses:
+        202:
+          description: Check started; it continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkCheckState'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+        409:
+          description: A check is running, or the last one started less than 24 hours ago
+  /personal/users/{userId}/link-checks/runs/latest:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+    get:
+      operationId: get-latest-link-check
+      summary: State of the user's latest check
+      tags:
+        - link-checks
+      responses:
+        200:
+          description: Latest check; `run` is null when there was none
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkCheckState'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+  /personal/users/{userId}/link-checks/runs/latest/stop:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+    post:
+      operationId: stop-link-check
+      summary: Stop the user's running check; results found so far are kept
+      tags:
+        - link-checks
+      responses:
+        200:
+          description: State after stopping
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkCheckState'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+  /personal/users/{userId}/link-checks/results:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+    get:
+      operationId: get-link-check-results
+      summary: Check results of the user's own public bookmarks
+      tags:
+        - link-checks
+      parameters:
+        - name: result
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/LinkCheckResultValue'
+        - name: group
+          in: query
+          required: false
+          description: >-
+            Results by what the owner can do about them. `suggestions` have a
+            `newLocation`, `updated` ones a `previousLocation`, `unclear` ones
+            could not be judged. Links that work are in no group.
+          schema:
+            type: string
+            enum: [dead, suspect, suggestions, updated, unclear]
+        - $ref: '#/components/parameters/pageQueryParam'
+        - $ref: '#/components/parameters/limitQueryParam'
+      responses:
+        200:
+          description: Results by bookmark title
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkCheckResultList'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+  /personal/users/{userId}/link-checks/results/{bookmarkId}/link:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+      - $ref: '#/components/parameters/bookmarkIdPathParam'
+    patch:
+      operationId: replace-checked-link
+      summary: Replace the link of a bookmark, with the suggested or any other one
+      tags:
+        - link-checks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [location]
+              properties:
+                location:
+                  type: string
+                  example: https://www.example.com/new
+      responses:
+        200:
+          description: The updated bookmark
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bookmark'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: The user or a public bookmark already has this link
+  /personal/users/{userId}/link-checks/results/{bookmarkId}/dismiss:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+      - $ref: '#/components/parameters/bookmarkIdPathParam'
+    post:
+      operationId: dismiss-suggested-link
+      summary: Dismiss the suggested link; it is not suggested again
+      tags:
+        - link-checks
+      responses:
+        204:
+          description: Dismissed, or there was no suggestion
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+  /personal/users/{userId}/link-checks/results/{bookmarkId}/undo:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+      - $ref: '#/components/parameters/bookmarkIdPathParam'
+    post:
+      operationId: undo-link-change
+      summary: Undo the last replacement or automatic update of the link
+      tags:
+        - link-checks
+      responses:
+        200:
+          description: The bookmark with its previous link
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Bookmark'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: Nothing to undo, the link was changed since, or the previous link
+            clashes with another bookmark
+  /personal/users/{userId}/link-checks/results/{bookmarkId}/exclusion:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+      - $ref: '#/components/parameters/bookmarkIdPathParam'
+    put:
+      operationId: exclude-bookmark-from-link-checks
+      summary: Exclude a bookmark from checks, as long as it keeps its link
+      tags:
+        - link-checks
+      responses:
+        204:
+          description: Excluded
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+    delete:
+      operationId: include-bookmark-in-link-checks
+      summary: Check the bookmark again
+      tags:
+        - link-checks
+      responses:
+        204:
+          description: No longer excluded
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+  /personal/users/{userId}/link-checks/exclusions:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+    get:
+      operationId: get-link-check-exclusions
+      summary: Sites and bookmarks the user excluded from checks
+      tags:
+        - link-checks
+      responses:
+        200:
+          description: Exclusions
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/LinkCheckExclusions'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+  /personal/users/{userId}/link-checks/excluded-sites:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+    post:
+      operationId: exclude-site-from-link-checks
+      summary: Exclude a site and its subdomains for all of the user's bookmarks
+      tags:
+        - link-checks
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [host]
+              properties:
+                host:
+                  type: string
+                  example: wiki.example.com
+      responses:
+        200:
+          description: Excluded, with the host name as stored
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  host:
+                    type: string
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
+  /personal/users/{userId}/link-checks/excluded-sites/{host}:
+    parameters:
+      - $ref: '#/components/parameters/userIdPathParam'
+      - name: host
+        in: path
+        required: true
+        schema:
+          type: string
+    delete:
+      operationId: include-site-in-link-checks
+      summary: Check the site again
+      tags:
+        - link-checks
+      responses:
+        204:
+          description: No longer excluded
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
 
   /personal/users/{userId}/share-links:
     get:
@@ -1809,7 +2095,7 @@ paths:
           required: false
           schema:
             type: string
-            enum: [unpublish, delete, restore]
+            enum: [unpublish, delete, restore, update-link]
         - name: type
           in: query
           required: false
@@ -1873,8 +2159,270 @@ paths:
           description: Already restored, owner gone, same id exists, or the
             owner saved the same URL again
 
+  /admin/link-checks/runs:
+    post:
+      operationId: start-admin-link-check
+      summary: Start a check of all public bookmarks (admin only)
+      description: >-
+        Same-address redirects are updated in all public bookmarks and recorded
+        in the audit log. With `reportOnly`, no bookmark is changed.
+      tags:
+        - admin
+      requestBody:
+        required: false
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                reportOnly:
+                  type: boolean
+                  example: true
+      responses:
+        202:
+          description: Check started; it continues in the background
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLinkCheckState'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        409:
+          description: An administrator's check is already running
+  /admin/link-checks/runs/latest:
+    get:
+      operationId: get-latest-admin-link-check
+      summary: State of the latest check by an administrator (admin only)
+      tags:
+        - admin
+      responses:
+        200:
+          description: Latest check; `run` is null when there was none
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLinkCheckState'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+  /admin/link-checks/runs/latest/stop:
+    post:
+      operationId: stop-admin-link-check
+      summary: Stop the running check (admin only)
+      tags:
+        - admin
+      responses:
+        200:
+          description: State after stopping
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLinkCheckState'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+  /admin/link-checks/results:
+    get:
+      operationId: get-admin-link-check-results
+      summary: Results of the latest check by an administrator (admin only)
+      tags:
+        - admin
+      parameters:
+        - name: result
+          in: query
+          required: false
+          schema:
+            $ref: '#/components/schemas/LinkCheckResultValue'
+        - $ref: '#/components/parameters/pageQueryParam'
+        - $ref: '#/components/parameters/limitQueryParam'
+      responses:
+        200:
+          description: Results by bookmark title; public bookmarks only
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/AdminLinkCheckResultList'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+
 components:
   schemas:
+    LinkCheckResultValue:
+      type: string
+      enum:
+        - works
+        - moved-same-address
+        - moved-different-address
+        - suspect
+        - dead
+        - cant-tell
+        - internal
+    LinkCheckReason:
+      type: string
+      enum:
+        - loads
+        - temporary-redirect
+        - permanent-redirect
+        - page-gone
+        - domain-gone
+        - private-network
+        - host-unknown
+        - refused
+        - server-error
+        - unexpected-answer
+        - timeout
+        - connection
+        - certificate
+        - redirect-loop
+        - name-lookup
+        - unsupported-link
+        - unusual-port
+        - blocked-domain
+        - domain-limit
+        - domain-paused
+    LinkCheckRun:
+      type: object
+      nullable: true
+      properties:
+        _id:
+          type: string
+        scope:
+          type: string
+          enum: [user, all]
+        reportOnly:
+          type: boolean
+        state:
+          type: string
+          enum: [running, paused, finished, stopped, failed]
+        startedAt:
+          type: string
+          format: date-time
+        finishedAt:
+          type: string
+          format: date-time
+        total:
+          type: integer
+        done:
+          type: integer
+        counts:
+          type: object
+          description: number of bookmarks per result
+          additionalProperties:
+            type: integer
+        refusedDomains:
+          type: array
+          items:
+            type: string
+    LinkCheckState:
+      type: object
+      properties:
+        run:
+          $ref: '#/components/schemas/LinkCheckRun'
+        nextStartAt:
+          type: string
+          format: date-time
+          nullable: true
+          description: when the next check is possible; null when it is now
+    AdminLinkCheckState:
+      type: object
+      properties:
+        run:
+          $ref: '#/components/schemas/LinkCheckRun'
+        hasFinishedRun:
+          type: boolean
+          description: whether an administrator's check has finished once
+    LinkCheckResult:
+      type: object
+      properties:
+        bookmarkId:
+          type: string
+        name:
+          type: string
+        location:
+          type: string
+        result:
+          $ref: '#/components/schemas/LinkCheckResultValue'
+        reason:
+          $ref: '#/components/schemas/LinkCheckReason'
+        newLocation:
+          type: string
+          description: suggested link
+        clash:
+          type: string
+          enum: [own, public]
+          description: which bookmark already has the suggested link
+        previousLocation:
+          type: string
+          description: link before the last update, for undo
+        checkedAt:
+          type: string
+          format: date-time
+          description: missing when the link was replaced and not checked since
+    LinkCheckResultList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            $ref: '#/components/schemas/LinkCheckResult'
+        total:
+          type: integer
+    AdminLinkCheckResultList:
+      type: object
+      properties:
+        results:
+          type: array
+          items:
+            type: object
+            properties:
+              bookmarkId:
+                type: string
+              name:
+                type: string
+              ownerId:
+                type: string
+              ownerName:
+                type: string
+              location:
+                type: string
+              result:
+                $ref: '#/components/schemas/LinkCheckResultValue'
+              reason:
+                $ref: '#/components/schemas/LinkCheckReason'
+              newLocation:
+                type: string
+              previousLocation:
+                type: string
+              clash:
+                type: boolean
+                description: another bookmark already has the new link
+              checkedAt:
+                type: string
+                format: date-time
+        total:
+          type: integer
+    LinkCheckExclusions:
+      type: object
+      properties:
+        sites:
+          type: array
+          items:
+            type: string
+        bookmarks:
+          type: array
+          items:
+            type: object
+            properties:
+              bookmarkId:
+                type: string
+              name:
+                type: string
+              location:
+                type: string
     AdminEntryRef:
       type: object
       required: [type, id]
@@ -1966,7 +2514,7 @@ components:
           type: string
         action:
           type: string
-          enum: [unpublish, delete, restore]
+          enum: [unpublish, delete, restore, update-link]
         targetType:
           type: string
           enum: [bookmark, note]
@@ -1985,6 +2533,9 @@ components:
               type: string
             location:
               type: string
+            previousLocation:
+              type: string
+              description: link before the update (update-link only)
         restoredAt:
           type: string
           format: date-time
@@ -2203,6 +2754,11 @@ components:
           type: boolean
         userId:
           type: string
+        linkMayBeDead:
+          type: boolean
+          readOnly: true
+          description: Set while link checks consider the link of a public
+            bookmark dead; ignored in requests
         likeCount:
           type: number
         sourceCodeURL:

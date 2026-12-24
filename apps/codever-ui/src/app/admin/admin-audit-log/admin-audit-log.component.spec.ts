@@ -147,4 +147,33 @@ describe('AdminAuditLogComponent', () => {
       limit: 25,
     });
   });
+
+  it('offers link updates as a filter and shows both links', async () => {
+    const { fixture, element, adminService } = setup(() => of({}));
+    await fixture.whenStable();
+    adminService.getAuditLog.mockReturnValue(
+      of([
+        auditEntry('a4', {
+          action: 'update-link',
+          restorable: false,
+          summary: {
+            title: 'Moved',
+            location: 'https://example.com/',
+            previousLocation: 'http://example.com/',
+          },
+        }),
+      ])
+    );
+    const select = element.querySelector<HTMLSelectElement>('#auditAction');
+    select.value = 'update-link';
+    select.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(adminService.getAuditLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ action: 'update-link' })
+    );
+    const entry = element.querySelector('.audit-entry').textContent;
+    expect(entry).toContain('https://example.com/');
+    expect(entry).toContain('before: http://example.com/');
+  });
 });

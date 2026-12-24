@@ -16,6 +16,10 @@ const ShareLinkService = require('../share-link.service');
 const {
   cleanupDeletedBookmarks,
 } = require('../../../common/resource-cleanup.service');
+const {
+  deleteLinkCheckResults,
+  forgetChangedLink,
+} = require('../../../common/link-check/link-check-cleanup.service');
 
 /**
  * CREATE bookmark for user
@@ -200,7 +204,7 @@ let updateBookmark = async (userId, bookmarkId, bookmark) => {
         bookmark.location
     );
   } else {
-    return updatedBookmark;
+    return forgetChangedLink(updatedBookmark);
   }
 };
 
@@ -253,6 +257,7 @@ let deleteBookmarkByLocation = async (userId, location) => {
     bookmark._id,
   ]);
   await removeBookmarkFavoriteReferences([bookmark._id]);
+  await deleteLinkCheckResults([bookmark._id]);
   return true;
 };
 
@@ -282,6 +287,7 @@ let deletePrivateBookmarksByTag = async (userId, tag) => {
     bookmarksToBeDeleted.map((bookmark) => bookmark._id)
   );
   await removeBookmarkFavoriteReferences(bookmarksToBeDeleteIds);
+  await deleteLinkCheckResults(bookmarksToBeDeleteIds);
   await User.updateOne(
     { userId: userId },
     {

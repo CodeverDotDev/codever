@@ -35,6 +35,14 @@ describe('toBookmark', () => {
     req.body.stackoverflowQuestionId = undefined;
   });
 
+  it('drops the dead link flag, which only link checks may set', () => {
+    const request = { ...req, body: { ...req.body, linkMayBeDead: true } };
+
+    expect(
+      bookmarkRequestMapper.toBookmark(request).linkMayBeDead
+    ).toBeUndefined();
+  });
+
   it('should use descriptionHtml if it is provided', () => {
     req.body.descriptionHtml = '<p>This is a test bookmark</p>';
 

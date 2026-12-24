@@ -13,6 +13,7 @@ const {
 } = require('../../common/validation/outbound-path-ids');
 const AdminModerationService = require('./admin-moderation.service');
 const AdminAuditService = require('./admin-audit.service');
+const AdminLinkChecksService = require('./admin-link-checks.service');
 const AdminOverviewService = require('./admin-overview.service');
 const AdminPublicEntriesService = require('./admin-public-entries.service');
 const PaginationQueryParamsHelper = require('../../common/pagination-query-params-helper');
@@ -161,6 +162,52 @@ adminRouter.post(
       getAdmin(request)
     );
     return response.status(HttpStatus.CREATED).send(result);
+  }
+);
+
+/* POST start a check of the links of all public bookmarks */
+adminRouter.post(
+  '/link-checks/runs',
+  keycloak.protect('realm:ROLE_ADMIN'),
+  async (request, response) => {
+    const state = await AdminLinkChecksService.startRun(
+      getAdmin(request),
+      request.body?.reportOnly
+    );
+    return response.status(HttpStatus.ACCEPTED).send(state);
+  }
+);
+
+/* GET state of the latest link check started by an administrator */
+adminRouter.get(
+  '/link-checks/runs/latest',
+  keycloak.protect('realm:ROLE_ADMIN'),
+  async (request, response) => {
+    const state = await AdminLinkChecksService.getLatestRun();
+    return response.status(HttpStatus.OK).send(state);
+  }
+);
+
+/* POST stop the running link check */
+adminRouter.post(
+  '/link-checks/runs/latest/stop',
+  keycloak.protect('realm:ROLE_ADMIN'),
+  async (request, response) => {
+    const state = await AdminLinkChecksService.stopLatestRun();
+    return response.status(HttpStatus.OK).send(state);
+  }
+);
+
+/* GET results of the latest link check started by an administrator */
+adminRouter.get(
+  '/link-checks/results',
+  keycloak.protect('realm:ROLE_ADMIN'),
+  async (request, response) => {
+    const results = await AdminLinkChecksService.getResults({
+      result: request.query.result,
+      ...getPageAndLimit(request),
+    });
+    return response.status(HttpStatus.OK).send(results);
   }
 );
 

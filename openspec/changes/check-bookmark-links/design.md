@@ -37,15 +37,21 @@ unknown host names, 7 had a living parent domain or gave no clear answer.
 
 | Collection | One document per | Main fields |
 |---|---|---|
-| `link_check_results` | bookmark | `bookmarkId`, `userId`, `location`, `result`, `reason`, `newLocation`, `clash`, `failures[]`, `checkedAt`, `previousLocation`, `rejectedLocations[]`, `excluded` |
-| `link_check_runs` | check | `scope` (`all` or `user`), `userId`, `reportOnly`, `startedBy`, `state`, counts, `cursor`, `leaseUntil` |
+| `link_check_results` | bookmark | `bookmarkId`, `userId`, `location`, `result`, `reason`, `newLocation`, `clash`, `failures[]`, `checkedAt`, `previousLocation`, `rejectedLocations[]`, `excluded`, `admin` |
+| `link_check_runs` | check | `scope` (`all` or `user`), `userId`, `reportOnly`, `startedBy`, `state`, counts, `bookmarkIds[]`, `cursor`, `leaseUntil` |
 | `link_check_excluded_sites` | user | `userId`, `hosts[]` |
-| `link_check_domains` | domain | `nextRequestAt`, `requestsToday`, `refusals`, `blockedUntil` |
+| `link_check_domains` | domain | `nextRequestAt`, `requests[]`, `refusals`, `blockedUntil` |
 
 - A result whose `location` differs from the bookmark's current link counts as
   not checked. That covers edits during and after a check.
+- `admin` holds what the latest administrator's check found. Without it, the
+  admin area would show results of checks that users started themselves.
+- `requests[]` holds the times of the requests of the last 24 hours. A counter
+  per day would allow 600 requests around midnight.
+- Making a bookmark private deletes its result.
 - `failures[]` holds the dates of suspect checks, at least 24 hours apart. Dead
-  needs 3 entries spanning 14 days.
+  needs 3 entries spanning 14 days. A dead link stays dead when a later check
+  can't tell.
 - Partial unique indexes allow one active check per user and one for
   administrators.
 - Results are per bookmark, not per link. Only one public bookmark can have a
@@ -73,8 +79,10 @@ renewed while it works. After a restart, the lease expires and the check goes
 on from `cursor`. With several API processes, the lease prevents double work.
 
 - At most 5 links at the same time, over all checks.
-- Batches of 100 bookmarks, longest unchecked first. Batches alternate between
-  checks, so an administrator's check doesn't hold up users.
+- The check stores its bookmarks when it starts, longest unchecked first, and
+  works through them in batches of 100.
+- Up to 20 checks run side by side and share the 5 slots, so an administrator's
+  check doesn't hold up users.
 - Links of the same domain wait in one queue, others go ahead.
 
 *Alternatives:* a cron job outside the app (no progress or start button without
@@ -104,8 +112,10 @@ Only for a host the DNS reports as not existing:
 
 1. Look up name servers for each parent with at least two labels. If one
    exists or the answer is unclear (`SERVFAIL`, timeout), it is "can't tell".
-2. If none exists, look up two configured domains that surely exist. If either
-   fails, pause the check and try again every 5 minutes, for up to an hour.
+2. If none exists, look up two domains that surely exist
+   (`LINK_CHECK_CONTROL_DOMAINS`, by default `wikipedia.org` and `iana.org`).
+   If either fails, pause the check and try again every 5 minutes, for up to an
+   hour.
 3. Otherwise the link is suspect.
 
 `co.uk` counts as an existing parent, so a dead `example.co.uk` stays "can't
@@ -126,6 +136,8 @@ company's employees from Codever. Therefore:
   usually stands before all subdomains.
 - "Domain" is the last two labels, or three for a short list of shared endings
   such as `co.uk` and `github.io`.
+- A timeout, reset or refused connection counts as a refusal, because firewalls
+  often drop requests silently.
 - One ordinary GET per hop, no retries, no other ports, no guessed addresses.
 - `LINK_CHECK_BLOCKED_DOMAINS` in the configuration lists domains that are never
   requested, for sites that ask for it.
@@ -157,6 +169,9 @@ Router -> Service -> Model, with services in `routes/users/link-checks/` and
 - Personal: `/api/personal/users/:userId/link-checks`, with
   `keycloak.protect()`, `UserIdValidator.validateUserId` and the terms guard
   like the other personal routes.
+- Results are read per group (`dead`, `suspect`, `suggestions`, `updated`,
+  `unclear`), as the page shows them. Links that work are in no group, because
+  a list of them would only be noise.
 - Admin: `/api/admin/link-checks`, with `ROLE_ADMIN`. Results are joined with
   bookmarks that are public now.
 - Conflicts use a new `LinkCheckConflictError`, mapped to 409 in `app.js`.
@@ -183,8 +198,15 @@ Router -> Service -> Model, with services in `routes/users/link-checks/` and
   already, so the check adds little.
 - **The server may be refused more often than a home connection.** This only
   leads to more "can't tell".
-- **Privacy Policy**: the checks may need a sentence there. To be decided before
-  release.
+- **Privacy Policy**: decided with the owner on 2026-12-23 not to change it with
+  this release, because version 2.0 was published the day before. The text below
+  is added with the next change of the policy. A new policy version alone
+  doesn't ask users to accept the Terms again; only a new Terms version does.
+
+  > **Link checks:** We open the links of public bookmarks to find pages that
+  > moved or no longer exist, and store the result with the bookmark. The sites
+  > see our server's address, but not who saved the link. If an administrator's
+  > check updates a link, we record the old and the new link.
 
 ## Migration Plan
 

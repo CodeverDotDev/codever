@@ -7,6 +7,7 @@
 var app = require('../src/app');
 var debug = require('debug')('bookmarks-api.codingpedia.org:server');
 var http = require('http');
+var LinkCheckWorker = require('../src/common/link-check/link-check-worker');
 
 /**
  * Get port from environment and store in Express.
@@ -28,6 +29,13 @@ var server = http.createServer(app);
 server.listen(port);
 server.on('error', onError);
 server.on('listening', onListening);
+
+/**
+ * Work through link checks in the background; not in app.js, so tests that
+ * load the app don't start it.
+ */
+
+new LinkCheckWorker().start();
 
 /**
  * Normalize a port into a number, string, or false.

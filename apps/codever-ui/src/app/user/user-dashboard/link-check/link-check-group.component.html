@@ -1,0 +1,210 @@
+@if (loadFailed()) {
+  <div class="alert alert-danger small">
+    "{{ heading() }}" could not be loaded.
+  </div>
+}
+@if (total() > 0) {
+  <section class="mb-4" [attr.data-test]="'link-check-group-' + group()">
+    <h2 class="h5 mb-1">{{ heading() }} ({{ total() }})</h2>
+    @if (explanation()) {
+      <p class="small text-body-secondary mb-2">{{ explanation() }}</p>
+    }
+    <ul class="list-group">
+      @for (item of items(); track item.bookmarkId) {
+        <li class="list-group-item link-check-item">
+          <div class="d-flex flex-wrap gap-2 align-items-center">
+            <strong class="text-break">{{ item.name }}</strong>
+            @if (item.result) {
+              <span class="badge text-bg-secondary">{{
+                labels[item.result]
+              }}</span>
+            }
+          </div>
+          <div class="small text-break">
+            <a
+              class="current-link"
+              [href]="item.location"
+              target="_blank"
+              rel="noopener noreferrer"
+              >{{ item.location }}</a
+            >
+          </div>
+          @if (item.newLocation) {
+            <div class="small text-break new-link">
+              New link:
+              <a
+                [href]="item.newLocation"
+                target="_blank"
+                rel="noopener noreferrer"
+                >{{ item.newLocation }}</a
+              >
+            </div>
+          }
+          @if (item.previousLocation) {
+            <div class="small text-break text-body-secondary previous-link">
+              Before: {{ item.previousLocation }}
+            </div>
+          }
+          <div class="small text-body-secondary reason">{{ reason(item) }}</div>
+          @if (item.clash) {
+            <div class="small text-danger clash">
+              {{ clashTexts[item.clash] }}
+            </div>
+          }
+
+          <div class="d-flex flex-wrap gap-2 mt-2">
+            @if (item.newLocation && !item.clash) {
+              <button
+                type="button"
+                class="btn btn-primary btn-sm accept"
+                [disabled]="pendingId()"
+                (click)="replaceLink(item, item.newLocation)"
+              >
+                Use new link
+              </button>
+            }
+            @if (item.newLocation) {
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm dismiss"
+                [disabled]="pendingId()"
+                (click)="dismiss(item)"
+              >
+                Dismiss
+              </button>
+            }
+            @if (item.previousLocation) {
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm undo"
+                [disabled]="pendingId()"
+                (click)="undo(item)"
+              >
+                Undo
+              </button>
+            }
+            @if (item.reason === 'host-unknown') {
+              <button
+                type="button"
+                class="btn btn-primary btn-sm exclude-site"
+                [disabled]="pendingId()"
+                (click)="openForm(item, 'site')"
+              >
+                Don't check this site
+              </button>
+            }
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm replace"
+              [disabled]="pendingId()"
+              (click)="openForm(item, 'link')"
+            >
+              Replace link
+            </button>
+            <button
+              type="button"
+              class="btn btn-outline-secondary btn-sm works-for-me"
+              title="Don't check this link again until it changes"
+              [disabled]="pendingId()"
+              (click)="worksForMe(item)"
+            >
+              Works for me
+            </button>
+            @if (item.reason !== 'host-unknown') {
+              <button
+                type="button"
+                class="btn btn-outline-secondary btn-sm exclude-site"
+                [disabled]="pendingId()"
+                (click)="openForm(item, 'site')"
+              >
+                Don't check this site
+              </button>
+            }
+            <a
+              class="btn btn-outline-secondary btn-sm edit"
+              [routerLink]="['/my-bookmarks', item.bookmarkId, 'edit']"
+              >Edit</a
+            >
+            <button
+              type="button"
+              class="btn btn-outline-danger btn-sm delete"
+              [disabled]="pendingId()"
+              (click)="deleteBookmark(item)"
+            >
+              Delete
+            </button>
+          </div>
+
+          @if (isFormOpen(item, 'link') || isFormOpen(item, 'site')) {
+            <form class="mt-2" (ngSubmit)="submitForm(item)">
+              <label class="form-label small mb-1" for="value-{{ item.bookmarkId }}">
+                @if (isFormOpen(item, 'link')) {
+                  New link
+                } @else {
+                  Site to leave out, with everything below it. Shorten it to
+                  cover more, for example example.com instead of
+                  wiki.example.com.
+                }
+              </label>
+              <div class="d-flex flex-wrap gap-2">
+                <input
+                  id="value-{{ item.bookmarkId }}"
+                  name="value"
+                  type="text"
+                  class="form-control form-control-sm w-auto flex-grow-1"
+                  [(ngModel)]="formValue"
+                  required
+                />
+                <button
+                  type="submit"
+                  class="btn btn-primary btn-sm submit-form"
+                  [disabled]="pendingId()"
+                >
+                  {{ isFormOpen(item, 'link') ? 'Save link' : "Don't check" }}
+                </button>
+                <button
+                  type="button"
+                  class="btn btn-outline-secondary btn-sm"
+                  (click)="closeForm()"
+                >
+                  Cancel
+                </button>
+              </div>
+            </form>
+          }
+          @if (failure()?.id === item.bookmarkId) {
+            <div class="small text-danger mt-2 action-error" role="alert">
+              {{ failure().text }}
+            </div>
+          }
+        </li>
+      }
+    </ul>
+    @if (pages() > 1) {
+      <nav
+        class="d-flex gap-2 mt-2"
+        [attr.aria-label]="heading() + ', pages'"
+      >
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm"
+          [disabled]="page() <= 1"
+          (click)="load(page() - 1)"
+        >
+          Previous
+        </button>
+        <span class="small align-self-center"
+          >Page {{ page() }} of {{ pages() }}</span
+        >
+        <button
+          type="button"
+          class="btn btn-outline-secondary btn-sm next-page"
+          [disabled]="page() >= pages()"
+          (click)="load(page() + 1)"
+        >
+          Next
+        </button>
+      </nav>
+    }
+  </section>
+}
