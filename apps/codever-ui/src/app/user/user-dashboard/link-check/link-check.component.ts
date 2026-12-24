@@ -11,6 +11,7 @@ import {
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
 import { FormsModule } from '@angular/forms';
+import { RouterLink } from '@angular/router';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { Observable } from 'rxjs';
 import { LinkChecksService } from '../../../core/link-checks.service';
@@ -52,6 +53,7 @@ interface GroupInfo {
     FormsModule,
     LinkCheckGroupComponent,
     LinkCheckProgressComponent,
+    RouterLink,
   ],
 })
 export class LinkCheckComponent implements OnInit {

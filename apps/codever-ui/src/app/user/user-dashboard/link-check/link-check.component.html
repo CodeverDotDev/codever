@@ -129,8 +129,16 @@
       <li
         class="list-group-item d-flex flex-wrap justify-content-between gap-2 excluded-bookmark"
       >
-        <span class="text-break"
-          >{{ item.name }}
+        <span class="text-break">
+          <a
+            class="bookmark-title"
+            title="Open the bookmark on Codever in a new tab"
+            target="_blank"
+            [routerLink]="['/my-bookmarks', item.bookmarkId, 'details']"
+            >{{ item.name }}
+            <sup class="ms-1"
+              ><i class="fas fa-external-link-alt" aria-hidden="true"></i></sup
+          ></a>
           <a
             class="small d-block"
             [href]="item.location"

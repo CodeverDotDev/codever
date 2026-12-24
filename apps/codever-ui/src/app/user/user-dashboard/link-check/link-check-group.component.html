@@ -13,7 +13,17 @@
       @for (item of items(); track item.bookmarkId) {
         <li class="list-group-item link-check-item">
           <div class="d-flex flex-wrap gap-2 align-items-center">
-            <strong class="text-break">{{ item.name }}</strong>
+            <strong class="text-break">
+              <a
+                class="bookmark-title"
+                title="Open the bookmark on Codever in a new tab"
+                target="_blank"
+                [routerLink]="['/my-bookmarks', item.bookmarkId, 'details']"
+                >{{ item.name }}
+                <sup class="ms-1"
+                  ><i class="fas fa-external-link-alt" aria-hidden="true"></i></sup
+              ></a>
+            </strong>
             @if (item.result) {
               <span class="badge text-bg-secondary">{{
                 labels[item.result]

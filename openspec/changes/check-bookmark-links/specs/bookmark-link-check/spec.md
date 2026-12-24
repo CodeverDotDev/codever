@@ -242,6 +242,9 @@ links that could not be checked. Links that work SHALL only be counted, not
 listed, unless they were updated and can be undone. When all links work, the
 page SHALL say so.
 
+The title of each listed bookmark, including excluded ones, SHALL open the
+bookmark on Codever in a new tab, marked with an icon.
+
 For each listed result, the owner SHALL be able to open the link in a new tab,
 edit or delete the bookmark, and:
 

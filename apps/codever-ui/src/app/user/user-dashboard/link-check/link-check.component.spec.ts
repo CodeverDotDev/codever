@@ -235,6 +235,9 @@ describe('LinkCheckComponent', () => {
       ],
     };
     render(state(null));
+    const title = element.querySelector('.excluded-bookmark .bookmark-title');
+    expect(title.getAttribute('href')).toBe('/my-bookmarks/b1/details');
+    expect(title.getAttribute('target')).toBe('_blank');
     for (const [entry, remove, exclude, key] of [
       ['.excluded-site', 'includeSite', 'excludeSite', 'example.com'],
       ['.excluded-bookmark', 'includeBookmark', 'excludeBookmark', 'b1'],

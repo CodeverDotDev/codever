@@ -97,6 +97,15 @@ describe('LinkCheckGroupComponent', () => {
     expect(element.querySelector('.undo')).toBeNull();
   });
 
+  it('opens the bookmark on Codever in a new tab from its title', () => {
+    render([item()]);
+    const title = element.querySelector('.bookmark-title');
+    expect(title.textContent).toContain('Bookmark');
+    expect(title.getAttribute('href')).toBe('/my-bookmarks/b1/details');
+    expect(title.getAttribute('target')).toBe('_blank');
+    expect(title.querySelector('.fa-external-link-alt')).not.toBeNull();
+  });
+
   it('accepts and dismisses a suggested link', () => {
     render([item({ newLocation: 'https://new.org/' })]);
     expect(element.querySelector('.new-link').textContent).toContain(
