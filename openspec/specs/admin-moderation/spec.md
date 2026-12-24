@@ -423,7 +423,8 @@ bookmark, because it can be private. The area SHALL preselect report-only until
 an administrator's check has finished once. Without report-only, it SHALL ask
 for confirmation and state that same-address redirects are updated in other
 users' public bookmarks. Suggestions SHALL be left to the owners. The results
-SHALL also list the domains that refused the checker.
+SHALL also list the domains that refused the checker. Each title SHALL open the
+public bookmark on Codever in a new tab, marked with an icon.
 
 #### Scenario: Start a check of public bookmarks
 

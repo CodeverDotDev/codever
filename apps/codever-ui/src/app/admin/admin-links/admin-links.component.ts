@@ -11,6 +11,7 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { MatDialog } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
 import { Observable } from 'rxjs';
 import { AdminService } from '../../core/admin/admin.service';
 import { LinkChecksService } from '../../core/link-checks.service';
@@ -36,7 +37,7 @@ export const ADMIN_LINKS_PAGE_SIZE = 25;
   selector: 'app-admin-links',
   templateUrl: './admin-links.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [FormsModule, LinkCheckProgressComponent],
+  imports: [FormsModule, LinkCheckProgressComponent, RouterLink],
 })
 export class AdminLinksComponent implements OnInit {
   private readonly adminService = inject(AdminService);

@@ -81,7 +81,15 @@
           @for (item of results(); track item.bookmarkId) {
             <tr class="link-result">
               <td class="text-break">
-                {{ item.name }}
+                <a
+                  class="bookmark-title"
+                  title="Open the bookmark on Codever in a new tab"
+                  target="_blank"
+                  [routerLink]="['/bookmarks', item.bookmarkId]"
+                  >{{ item.name }}
+                  <sup class="ms-1"
+                    ><i class="fas fa-external-link-alt" aria-hidden="true"></i></sup
+                ></a>
                 <div class="small">
                   <a
                     [href]="item.location"

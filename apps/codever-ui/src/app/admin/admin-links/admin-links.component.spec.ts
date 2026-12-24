@@ -1,6 +1,7 @@
 import { HttpErrorResponse } from '@angular/common/http';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { of, throwError } from 'rxjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { AdminService } from '../../core/admin/admin.service';
@@ -76,6 +77,7 @@ describe('AdminLinksComponent', () => {
     TestBed.configureTestingModule({
       imports: [AdminLinksComponent],
       providers: [
+        provideRouter([]),
         { provide: AdminService, useValue: adminService },
         { provide: LinkChecksService, useValue: { forgetCachedBookmarks } },
         { provide: MatDialog, useValue: { open: openDialog } },
@@ -126,6 +128,15 @@ describe('AdminLinksComponent', () => {
       'b.org'
     );
     expect(element.querySelector('.report-only-note')).not.toBeNull();
+  });
+
+  it('opens the public bookmark in a new tab from its title', async () => {
+    await render(state({}, true));
+    const title = element.querySelector('.bookmark-title');
+    expect(title.textContent).toContain('Moved');
+    expect(title.getAttribute('href')).toBe('/bookmarks/b1');
+    expect(title.getAttribute('target')).toBe('_blank');
+    expect(title.querySelector('.fa-external-link-alt')).not.toBeNull();
   });
 
   it('filters by result', async () => {
