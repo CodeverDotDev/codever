@@ -1,3 +1,4 @@
+import { HttpErrorResponse } from '@angular/common/http';
 import { MatDialog } from '@angular/material/dialog';
 import { ScrollStrategyOptions } from '@angular/cdk/overlay';
 import {
@@ -621,6 +622,60 @@ describe('NoteDetailsComponent favorites', () => {
       fixture.detectChanges();
 
       expect(undoAction(fixture)).toBeNull();
+    });
+  });
+
+  describe('a note that cannot be loaded', () => {
+    let getPersonalNoteById: ReturnType<typeof vi.fn>;
+    const failWith = (status: number) =>
+      getPersonalNoteById.mockReturnValue(
+        throwError(() => new HttpErrorResponse({ status }))
+      );
+    const show = () => {
+      const fixture = TestBed.createComponent(NoteDetailsComponent);
+      fixture.detectChanges();
+      return fixture;
+    };
+
+    beforeEach(() => {
+      getPersonalNoteById = vi.fn().mockReturnValue(of(note));
+      Object.assign(personalNotesService, { getPersonalNoteById });
+      Object.assign(userDataStore, {
+        getUserData$: vi.fn().mockReturnValue(of(userData)),
+        updateUserDataHistory$: vi.fn().mockReturnValue(of(userData)),
+      });
+      TestBed.overrideProvider(ActivatedRoute, {
+        useValue: { paramMap: of(convertToParamMap({ id: 'note-1' })) },
+      });
+      TestBed.overrideProvider(PersonalBookmarksService, { useValue: {} });
+      window.history.replaceState({ note }, '');
+    });
+    afterEach(() => window.history.replaceState({}, ''));
+
+    it('says that it does not exist and drops the stale copy', () => {
+      failWith(404);
+      const element: HTMLElement = show().nativeElement;
+      expect(element.querySelector('.note-container')).toBeNull();
+      expect(element.querySelector('[role=alert]').textContent).toContain(
+        'Note not found'
+      );
+      expect(userDataStore.updateUserDataHistory$).not.toHaveBeenCalled();
+    });
+
+    it('keeps the copy it has when loading fails, and can retry', () => {
+      failWith(503);
+      const fixture = show();
+      const element: HTMLElement = fixture.nativeElement;
+      expect(element.querySelector('.note-container')).not.toBeNull();
+      expect(element.querySelector('[role=alert]').textContent).toContain(
+        'The note could not be loaded'
+      );
+
+      getPersonalNoteById.mockReturnValue(of(note));
+      element.querySelector<HTMLElement>('[role=alert] button').click();
+      fixture.detectChanges();
+      expect(element.querySelector('[role=alert]')).toBeNull();
+      expect(element.querySelector('.note-container')).not.toBeNull();
     });
   });
 

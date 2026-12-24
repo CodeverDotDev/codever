@@ -12,3 +12,11 @@
     </div>
   </div>
 }
+@if (loadError) {
+  <app-entry-load-error type="bookmark" [error]="loadError" (retry)="load()">
+    <p class="mb-0">
+      There is no such public bookmark. It may have been deleted or made
+      private.
+    </p>
+  </app-entry-load-error>
+}

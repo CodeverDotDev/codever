@@ -6,7 +6,7 @@ import {
 } from '@angular/core';
 import { ActivatedRoute } from '@angular/router';
 import { Observable, of } from 'rxjs';
-import { tap } from 'rxjs/operators';
+import { catchError, tap } from 'rxjs/operators';
 import { Bookmark } from '../../core/model/bookmark';
 import { PublicBookmarksService } from './public-bookmarks.service';
 import { AuthenticationService } from '../../core/auth/authentication.service';
@@ -16,17 +16,27 @@ import {
   MainLinkShortcutService,
 } from '../../core/shortcut/main-link-shortcut.service';
 import { BookmarkListElementComponent } from '../../shared/bookmark-list-element/bookmark-list-element.component';
+import {
+  EntryLoadError,
+  EntryLoadErrorComponent,
+  toEntryLoadError,
+} from '../../shared/entry-load-error/entry-load-error.component';
 import { AsyncPipe } from '@angular/common';
 
 @Component({
   selector: 'app-public-bookmark-details',
   templateUrl: './public-bookmark-details.component.html',
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [BookmarkListElementComponent, AsyncPipe],
+  imports: [
+    BookmarkListElementComponent,
+    EntryLoadErrorComponent,
+    AsyncPipe,
+  ],
 })
 export class PublicBookmarkDetailsComponent implements OnInit, OnDestroy {
   showMoreText = false;
   bookmark$: Observable<Bookmark>;
+  loadError: EntryLoadError | null = null;
 
   /** Latest loaded bookmark, exposed to the `k+k` shortcut context. */
   private currentBookmark: Bookmark | null = null;
@@ -45,7 +55,11 @@ export class PublicBookmarkDetailsComponent implements OnInit, OnDestroy {
 
   ngOnInit() {
     this.mainLinkShortcutService.register(this.shortcutContext);
+    this.load();
+  }
 
+  load(): void {
+    this.loadError = null;
     const source$ = !window.history.state.bookmark
       ? this.publicBookmarksService.getPublicBookmarkById(
           this.route.snapshot.paramMap.get('id')
@@ -53,6 +67,10 @@ export class PublicBookmarkDetailsComponent implements OnInit, OnDestroy {
       : of(window.history.state.bookmark as Bookmark);
 
     this.bookmark$ = source$.pipe(
+      catchError((error: unknown) => {
+        this.loadError = toEntryLoadError(error);
+        return of(null);
+      }),
       tap((bookmark) => (this.currentBookmark = bookmark))
     );
   }

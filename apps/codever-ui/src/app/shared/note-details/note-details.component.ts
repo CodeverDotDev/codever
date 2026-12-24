@@ -25,6 +25,7 @@ import { combineLatest, Observable, of, Subscription } from 'rxjs';
 import { UserInfoStore } from '../../core/user/user-info.store';
 import { ActivatedRoute, Router, RouterLink } from '@angular/router';
 import {
+  catchError,
   distinctUntilChanged,
   map,
   shareReplay,
@@ -53,6 +54,11 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { NoteContentComponent } from './note-card-body/note-content.component';
 import { HighLightPipe } from '../../common/pipes/highlight.pipe';
 import { UndoLastSaveComponent } from '../undo-last-save/undo-last-save.component';
+import {
+  EntryLoadError,
+  EntryLoadErrorComponent,
+  toEntryLoadError,
+} from '../entry-load-error/entry-load-error.component';
 import { takeUndoLastSave } from '../undo-last-save/undo-last-save';
 import {
   EditShortcutContext,
@@ -84,6 +90,7 @@ type NoteDetailsResource =
     DatePipe,
     HighLightPipe,
     UndoLastSaveComponent,
+    EntryLoadErrorComponent,
   ],
 })
 export class NoteDetailsComponent implements OnInit, OnDestroy {
@@ -118,6 +125,7 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   userId$: Observable<string> = of(null);
   userData$: Observable<UserData>;
   noteId: string;
+  loadError: EntryLoadError | null = null;
 
   isFullScreen = false;
   markdownCopied = false;
@@ -219,15 +227,23 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
     }
   }
 
+  retry(): void {
+    this.loadNote(this.noteId, this.keycloakService.isLoggedIn());
+  }
+
   /** Loads the note with the given id from the API; runs again on every id change. */
   private loadNote(noteId: string, isLoggedIn: boolean): void {
-    const isNoteChange = this.noteId !== undefined;
+    const isRetry = this.noteId === noteId;
+    const isNoteChange = this.noteId !== undefined && !isRetry;
     this.noteId = noteId;
     this.currentNote = null;
-    this.undoLastSave =
-      !this.partOfList && !this.isSharedView
-        ? takeUndoLastSave<Note>(noteId)
-        : null;
+    this.loadError = null;
+    if (!isRetry) {
+      this.undoLastSave =
+        !this.partOfList && !this.isSharedView
+          ? takeUndoLastSave<Note>(noteId)
+          : null;
+    }
 
     // Always fetch the latest version from the API so edits made elsewhere
     // (e.g. on another device) are reflected. A note passed through router
@@ -252,8 +268,20 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
       // undefined userData object and throw.
       combineLatest([note$, this.userData$])
         .pipe(take(1))
-        .subscribe(([note]) => this.promoteNoteInHistory(note));
+        .subscribe({
+          next: ([note]) => this.promoteNoteInHistory(note),
+          // shown by the page itself, see `loadError`
+          error: () => undefined,
+        });
     }
+
+    note$ = note$.pipe(
+      catchError((error: unknown) => {
+        this.loadError = toEntryLoadError(error);
+        // a deleted note must not stay visible as a stale copy
+        return of(this.loadError === 'not-found' ? null : placeholder);
+      })
+    );
 
     // Seed with the router-state note for instant render, then replace it
     // with the freshly fetched copy.

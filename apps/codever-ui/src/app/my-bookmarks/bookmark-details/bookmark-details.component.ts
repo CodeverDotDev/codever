@@ -5,9 +5,15 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { Bookmark } from '../../core/model/bookmark';
-import { ActivatedRoute } from '@angular/router';
+import { ActivatedRoute, RouterLink } from '@angular/router';
 import { combineLatest, Observable, of, Subscription } from 'rxjs';
-import { distinctUntilChanged, map, startWith, tap } from 'rxjs/operators';
+import {
+  catchError,
+  distinctUntilChanged,
+  map,
+  startWith,
+  tap,
+} from 'rxjs/operators';
 import { UserData } from '../../core/model/user-data';
 import { UserInfoStore } from '../../core/user/user-info.store';
 import { UserDataStore } from '../../core/user/userdata.store';
@@ -19,6 +25,11 @@ import {
   MainLinkShortcutService,
 } from '../../core/shortcut/main-link-shortcut.service';
 import { BookmarkListElementComponent } from '../../shared/bookmark-list-element/bookmark-list-element.component';
+import {
+  EntryLoadError,
+  EntryLoadErrorComponent,
+  toEntryLoadError,
+} from '../../shared/entry-load-error/entry-load-error.component';
 import { AsyncPipe } from '@angular/common';
 import { takeUndoLastSave } from '../../shared/undo-last-save/undo-last-save';
 
@@ -27,18 +38,25 @@ import { takeUndoLastSave } from '../../shared/undo-last-save/undo-last-save';
   templateUrl: './bookmark-details.component.html',
   styleUrls: ['./bookmark-details.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [BookmarkListElementComponent, AsyncPipe],
+  imports: [
+    BookmarkListElementComponent,
+    EntryLoadErrorComponent,
+    AsyncPipe,
+    RouterLink,
+  ],
 })
 export class BookmarkDetailsComponent implements OnInit, OnDestroy {
   bookmark$: Observable<Bookmark>;
   userData$: Observable<UserData>;
   popup: string;
+  loadError: EntryLoadError | null = null;
   /** The bookmark from before the save that opened this page, if any. */
   undoLastSave: Bookmark | null = null;
 
   /** Latest loaded bookmark, exposed to the `k+k` shortcut context. */
   private currentBookmark: Bookmark | null = null;
   private routeSubscription: Subscription;
+  private userId: string;
   private bookmarkId: string;
   private readonly shortcutContext: BookmarkShortcutContext = {
     priority: MAIN_LINK_SHORTCUT_PRIORITY.DETAILS,
@@ -59,6 +77,10 @@ export class BookmarkDetailsComponent implements OnInit, OnDestroy {
     this.undoLastSave = null;
     this.currentBookmark = bookmark;
     this.bookmark$ = of(bookmark);
+  }
+
+  retry(): void {
+    this.loadBookmark(this.userId, this.bookmarkId);
   }
 
   ngOnInit() {
@@ -90,6 +112,8 @@ export class BookmarkDetailsComponent implements OnInit, OnDestroy {
       }
       this.bookmarkId = bookmarkId;
     }
+    this.userId = userId;
+    this.loadError = null;
     this.userData$ = this.userDataStore.getUserData$();
 
     // Always fetch the latest version from the API so edits made elsewhere
@@ -98,12 +122,18 @@ export class BookmarkDetailsComponent implements OnInit, OnDestroy {
     // search results) can be stale, so it is only used as an instant
     // placeholder while the fresh copy loads, and only when it is the
     // requested bookmark.
-    const freshBookmark$ =
-      this.personalBookmarksService.getPersonalBookmarkById(userId, bookmarkId);
-
     const stateBookmark: Bookmark = window.history.state?.bookmark;
     const placeholder =
       stateBookmark?._id === bookmarkId ? stateBookmark : null;
+    const freshBookmark$ = this.personalBookmarksService
+      .getPersonalBookmarkById(userId, bookmarkId)
+      .pipe(
+        catchError((error: unknown) => {
+          this.loadError = toEntryLoadError(error);
+          // a deleted bookmark must not stay visible as a stale copy
+          return of(this.loadError === 'not-found' ? null : placeholder);
+        })
+      );
     this.bookmark$ = (
       placeholder ? freshBookmark$.pipe(startWith(placeholder)) : freshBookmark$
     ).pipe(tap((bookmark) => (this.currentBookmark = bookmark)));

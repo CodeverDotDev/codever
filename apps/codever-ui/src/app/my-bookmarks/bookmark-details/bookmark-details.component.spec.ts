@@ -7,7 +7,8 @@ import {
   provideRouter,
 } from '@angular/router';
 import { UNDO_LAST_SAVE_STATE_KEY } from '../../shared/undo-last-save/undo-last-save';
-import { BehaviorSubject, EMPTY, of } from 'rxjs';
+import { HttpErrorResponse } from '@angular/common/http';
+import { BehaviorSubject, EMPTY, of, throwError } from 'rxjs';
 import { Bookmark } from '../../core/model/bookmark';
 import { BookmarkListElementComponent } from '../../shared/bookmark-list-element/bookmark-list-element.component';
 
@@ -114,6 +115,43 @@ describe('BookmarkDetailsComponent undo last save', () => {
     });
   });
   afterEach(() => window.history.replaceState({}, ''));
+
+  const failWith = (status: number) =>
+    vi
+      .spyOn(TestBed.inject(PersonalBookmarksService), 'getPersonalBookmarkById')
+      .mockReturnValueOnce(throwError(() => new HttpErrorResponse({ status })));
+
+  it('says that a bookmark does not exist, also with a stale copy', () => {
+    window.history.replaceState({ bookmark: owned }, '');
+    failWith(404);
+    const fixture = TestBed.createComponent(BookmarkDetailsComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('.bookmark-stub')).toBeNull();
+    expect(element.querySelector('[role=alert]').textContent).toContain(
+      'Bookmark not found'
+    );
+    expect(element.querySelector('[role=alert] a').getAttribute('href')).toBe(
+      '/dashboard/bookmarks'
+    );
+  });
+
+  it('keeps the copy it has when loading fails, and can retry', () => {
+    window.history.replaceState({ bookmark: owned }, '');
+    failWith(503);
+    const fixture = TestBed.createComponent(BookmarkDetailsComponent);
+    fixture.detectChanges();
+    const element: HTMLElement = fixture.nativeElement;
+    expect(element.querySelector('.bookmark-stub')).not.toBeNull();
+    expect(element.querySelector('[role=alert]').textContent).toContain(
+      'could not be loaded'
+    );
+
+    element.querySelector<HTMLElement>('[role=alert] button').click();
+    fixture.detectChanges();
+    expect(element.querySelector('[role=alert]')).toBeNull();
+    expect(element.querySelector('.bookmark-stub')).not.toBeNull();
+  });
 
   const undoStub = (fixture: ComponentFixture<BookmarkDetailsComponent>) =>
     fixture.nativeElement.querySelector('.undo-stub') as HTMLButtonElement | null;

@@ -1,3 +1,14 @@
-<app-save-bookmark-form [bookmark$]="bookmark$"
-  [isUpdate]="true"
- />
+@if (loadError) {
+  <app-entry-load-error
+    type="bookmark"
+    [error]="loadError"
+    (retry)="loadError = null"
+  >
+    <p>
+      There is no such bookmark among your bookmarks. It may have been deleted.
+    </p>
+    <a routerLink="/dashboard/bookmarks">Go to my bookmarks</a>
+  </app-entry-load-error>
+} @else {
+  <app-save-bookmark-form [bookmark$]="bookmark$" [isUpdate]="true" />
+}

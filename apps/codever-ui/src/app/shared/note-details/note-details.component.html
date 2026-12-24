@@ -310,3 +310,11 @@
     }
   </div>
 }
+@if (loadError) {
+  <app-entry-load-error type="note" [error]="loadError" (retry)="retry()">
+    <p>
+      There is no such note among your notes. It may have been deleted.
+    </p>
+    <a routerLink="/dashboard/notes">Go to my notes</a>
+  </app-entry-load-error>
+}
