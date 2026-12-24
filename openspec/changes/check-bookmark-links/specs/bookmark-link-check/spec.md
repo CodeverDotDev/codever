@@ -137,8 +137,14 @@ A link that can only work inside a private network SHALL get the result
 Before a link is recorded as suspect because its whole domain is unknown, the
 checker SHALL confirm that it can look up a domain known to exist. If it
 can't, the check SHALL pause, SHALL NOT start further requests, SHALL NOT
-record results for unknown host names, and SHALL try again later. If lookups don't recover within an hour, the check
-SHALL end as failed and keep the results found before.
+record results for unknown host names, and SHALL try again later. If lookups
+don't recover within an hour, the check SHALL end as failed and keep the
+results found before. A server restart SHALL NOT reset this deadline.
+
+#### Scenario: Server restarts during a pause
+- **WHEN** the server restarts 55 minutes into a lookup outage
+- **THEN** no requests start while the outage continues
+- **AND** the check fails after 5 more minutes if lookups still fail
 
 #### Scenario: The server's name lookup breaks during a check
 - **WHEN** every name lookup starts to fail while a check is running
@@ -200,6 +206,12 @@ users in an administrator's check, unless that check is report-only.
 - **WHEN** the owner has one bookmark with the old and one with the new link
 - **THEN** both stay unchanged
 - **AND** the page shows the clash
+
+#### Scenario: Two checks repair the same link
+- **WHEN** an administrator and the owner check the same permanent move
+  concurrently
+- **THEN** only one update takes effect
+- **AND** the owner can undo it
 
 ### Requirement: Moves to a different address are only suggested
 
@@ -290,6 +302,11 @@ whole site ("don't check this site"), and to reverse both on the page.
 - **WHEN** a user excludes `wiki.example.com` from the result of one bookmark
 - **THEN** the results of all the user's bookmarks on that site disappear
 - **AND** later checks don't request any of them
+
+#### Scenario: Re-include a repaired link
+- **WHEN** an owner excludes a repaired bookmark or its site
+- **THEN** undo is unavailable while any applicable exclusion remains
+- **AND** removing the last exclusion restores undo for the unchanged link
 
 #### Scenario: Exclude a site before the first check
 

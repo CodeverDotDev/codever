@@ -28,6 +28,10 @@ jest.mock('../terms-acceptance.service', () => ({
 const request = require('supertest');
 
 const support = require('../../../common/testing/link-check.test-support');
+const DomainLimits = require('../../../common/link-check/domain-limits.service');
+const {
+  recordOutcome,
+} = require('../../../common/link-check/link-check-recorder.service');
 const app = support.loadApp();
 const {
   migrateLinkCheckIndexes,
@@ -341,6 +345,65 @@ describe('worker', () => {
       reason: 'domain-gone',
     });
     expect((await LinkCheckRun.findOne()).state).toBe('finished');
+  });
+
+  test('a restarted pause keeps its original deadline', async () => {
+    await createBookmark('https://a.org/');
+    await personal('post', '/runs');
+    const deadline = internet.clock.now + 60000;
+    await LinkCheckRun.updateOne(
+      {},
+      {
+        state: 'paused',
+        lookupDeadline: new Date(deadline),
+        leaseUntil: new Date(internet.clock.now - 1),
+      }
+    );
+    internet.lookup.isWorking = false;
+    await internet.runChecks();
+    expect(requestedLinks()).toEqual([]);
+    expect(internet.clock.now).toBe(deadline);
+    expect((await LinkCheckRun.findOne()).state).toBe('failed');
+  });
+
+  test('a pause during reservation holds the request until recovery', async () => {
+    const bookmark = await createBookmark('https://a.org/');
+    const worker = internet.createWorker();
+    const run = (await LinkCheckRun.create({
+      scope: 'user',
+      userId: 'owner',
+      leaseOwner: worker.id,
+    })).toObject();
+    const reserve = DomainLimits.reserveRequest;
+    let recover;
+    const pause = new Promise((resolve) => {
+      recover = resolve;
+    });
+    const spy = jest
+      .spyOn(DomainLimits, 'reserveRequest')
+      .mockImplementationOnce(async (...args) => {
+        const slot = await reserve(...args);
+        run.lookupPause = pause;
+        return slot;
+      });
+    const cancel = DomainLimits.cancelRequest;
+    const cancelled = jest
+      .spyOn(DomainLimits, 'cancelRequest')
+      .mockImplementationOnce(async (...args) => {
+        await cancel(...args);
+        internet.clock.now += 300000;
+        delete run.lookupPause;
+        recover(true);
+      });
+    const started = internet.clock.now;
+    try {
+      await worker.checkBookmark(run, bookmark);
+      expect(internet.requests[0].at).toBe(started + 300000);
+      expect((await LinkCheckDomain.findById('a.org')).requests).toHaveLength(1);
+    } finally {
+      spy.mockRestore();
+      cancelled.mockRestore();
+    }
   });
 
   test('requests nothing at all while it is paused', async () => {
@@ -681,6 +744,80 @@ describe('moved links', () => {
     await worker.whenIdle();
     expect((await reload(bookmark)).location).toBe('https://x.org');
     expect(await resultOf(bookmark)).toBeNull();
+  });
+
+  test('overlapping owner and admin repairs preserve the winning undo', async () => {
+    const bookmark = await createBookmark(OLD);
+    const ownerRun = await LinkCheckRun.create({
+      scope: 'user',
+      userId: 'owner',
+    });
+    const adminRun = await LinkCheckRun.create({
+      scope: 'all',
+      startedBy: { id: 'admin', name: 'Admin' },
+    });
+    const move = {
+      result: 'moved-same-address',
+      reason: 'permanent-redirect',
+      newLocation: NEW,
+    };
+    const create = AdminAuditEntry.create.bind(AdminAuditEntry);
+    const spy = jest
+      .spyOn(AdminAuditEntry, 'create')
+      .mockImplementationOnce(async (entry) => {
+        await recordOutcome(ownerRun, bookmark, move);
+        return create(entry);
+      });
+    try {
+      await recordOutcome(adminRun, bookmark, move);
+    } finally {
+      spy.mockRestore();
+    }
+    expect((await reload(bookmark)).location).toBe(NEW);
+    expect(await resultOf(bookmark)).toMatchObject({ previousLocation: OLD });
+    expect(await AdminAuditEntry.countDocuments({ action: 'update-link' }))
+      .toBe(1);
+    const undo = await personal('post', `/results/${bookmark._id}/undo`);
+    expect(undo.status).toBe(200);
+    expect((await reload(bookmark)).location).toBe(OLD);
+  });
+
+  test('a stopped repair does not block a later check', async () => {
+    const bookmark = await createBookmark(OLD);
+    const stopped = await LinkCheckRun.create({
+      scope: 'all',
+      active: false,
+      state: 'stopped',
+    });
+    await LinkCheckResult.create({
+      bookmarkId: bookmark._id,
+      userId: 'owner',
+      location: NEW,
+      previousLocation: OLD,
+      repairRunId: stopped._id,
+    });
+    await checkAsUser();
+    expect((await reload(bookmark)).location).toBe(NEW);
+    expect(await resultOf(bookmark)).toMatchObject({ previousLocation: OLD });
+  });
+
+  test('undo returns only after bookmark and site exclusions are lifted', async () => {
+    const bookmark = await createBookmark(OLD);
+    await checkAsAdmin();
+    const path = `/results/${bookmark._id}`;
+    await personal('put', `${path}/exclusion`);
+    expect(await listResults()).toEqual([]);
+    expect((await personal('post', `${path}/undo`)).status).toBe(409);
+    await personal('post', '/excluded-sites', { body: { host: 'a.org' } });
+    await personal('delete', `${path}/exclusion`);
+    expect(await listResults({ group: 'updated' })).toEqual([]);
+    expect((await personal('post', `${path}/undo`)).status).toBe(409);
+    await personal('delete', '/excluded-sites/a.org');
+    expect(await listResults({ group: 'updated' })).toMatchObject([
+      { previousLocation: OLD, location: NEW },
+    ]);
+    expect((await personal('post', `${path}/undo`)).status).toBe(200);
+    expect((await reload(bookmark)).location).toBe(OLD);
   });
 
   test('a crash right after the update loses neither undo nor log', async () => {

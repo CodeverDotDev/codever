@@ -95,14 +95,13 @@ class LinkCheckWorker {
         },
         {
           $set: {
-            state: 'running', // also when it was paused before a crash
             leaseOwner: this.id,
             leaseUntil: new Date(+now + LEASE_MS),
           },
         },
         { new: true, sort: { startedAt: 1 } }
       )
-        .select('+bookmarkIds')
+        .select('+bookmarkIds +lookupDeadline')
         .lean();
       if (!run) {
         return;
@@ -141,6 +140,9 @@ class LinkCheckWorker {
     );
     renew.unref();
     try {
+      if (run.state === 'paused' && !(await this.waitForLookup(run))) {
+        return;
+      }
       for (
         let cursor = run.cursor;
         cursor < run.bookmarkIds.length;
@@ -236,6 +238,11 @@ class LinkCheckWorker {
             }
             const slot = await DomainLimits.reserveRequest(domain, this.now());
             if (slot.reserved) {
+              if (run.lookupPause) {
+                release();
+                await DomainLimits.cancelRequest(domain, slot.reservedAt);
+                continue;
+              }
               debug('request to %s', domain);
               return undefined;
             }
@@ -294,17 +301,20 @@ class LinkCheckWorker {
   }
 
   async pauseForLookup(run) {
+    const giveUpAt =
+      run.lookupDeadline || new Date(+this.now() + LOOKUP_GIVE_UP_MS);
     await LinkCheckRun.updateOne(this.leasedBy(run), {
-      $set: { state: 'paused' },
+      $set: { state: 'paused', lookupDeadline: giveUpAt },
     });
-    const giveUpAt = +this.now() + LOOKUP_GIVE_UP_MS;
     while (+this.now() < giveUpAt) {
-      await this.sleep(LOOKUP_RETRY_MS);
+      await this.sleep(Math.min(LOOKUP_RETRY_MS, giveUpAt - this.now()));
       await this.assertRunning(run);
-      if (await this.isLookupOk()) {
+      if ((await this.isLookupOk()) && this.now() <= giveUpAt) {
         await LinkCheckRun.updateOne(this.leasedBy(run), {
           $set: { state: 'running' },
+          $unset: { lookupDeadline: 1 },
         });
+        delete run.lookupDeadline;
         return true;
       }
     }

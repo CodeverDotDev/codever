@@ -17,6 +17,7 @@ const linkCheckRunSchema = new Schema(
     active: { type: Boolean, default: true },
     startedAt: { type: Date, default: Date.now, required: true },
     finishedAt: Date,
+    lookupDeadline: { type: Date, select: false },
     total: { type: Number, default: 0 },
     done: { type: Number, default: 0 },
     counts: { type: Map, of: Number, default: {} },

@@ -13,6 +13,28 @@ const LEFT_OUT = ['domain-limit', 'domain-paused'];
 const isMoved = (result) =>
   result === RESULTS.MOVED_SAME || result === RESULTS.MOVED_DIFFERENT;
 
+// The unique bookmarkId index makes a conditional upsert a claim: a stale
+// check cannot overwrite another run's prepared or completed repair.
+const writeResult = async (run, bookmark, update) => {
+  try {
+    await LinkCheckResult.updateOne(
+      {
+        bookmarkId: bookmark._id,
+        excluded: { $ne: true },
+        $or: [{ location: bookmark.location }, { repairRunId: run._id }],
+      },
+      update,
+      { upsert: true }
+    );
+    return true;
+  } catch (error) {
+    if (error.code === 11000 && error.keyPattern?.bookmarkId) {
+      return false;
+    }
+    throw error;
+  }
+};
+
 /**
  * Updates the link of a bookmark. What is needed for undo and the audit log is
  * stored first, so a crash in between can't leave an update without a trace.
@@ -27,22 +49,22 @@ const repairLink = async (run, bookmark, newLocation) => {
     bookmarkId: bookmark._id,
     location: newLocation,
     previousLocation: bookmark.location,
+    repairRunId: run._id,
   };
-  await LinkCheckResult.updateOne(
-    { bookmarkId: bookmark._id },
-    {
-      $set: { ...prepared, userId: bookmark.userId },
-      $unset: {
-        result: 1,
-        reason: 1,
-        newLocation: 1,
-        clash: 1,
-        failures: 1,
-        checkedAt: 1,
-      },
+  const claimed = await writeResult(run, bookmark, {
+    $set: { ...prepared, userId: bookmark.userId },
+    $unset: {
+      result: 1,
+      reason: 1,
+      newLocation: 1,
+      clash: 1,
+      failures: 1,
+      checkedAt: 1,
     },
-    { upsert: true }
-  );
+  });
+  if (!claimed) {
+    return { changed: true };
+  }
   const auditEntry =
     run.scope === 'all' &&
     (await AdminAuditService.recordAction({
@@ -109,6 +131,26 @@ const recordOutcome = async (run, bookmark, outcome, now = new Date()) => {
     return undefined;
   }
 
+  // A stopped run may have prepared a repair without changing the bookmark.
+  if (
+    !previous &&
+    stored?.repairRunId &&
+    !(await LinkCheckRun.exists({ _id: stored.repairRunId, active: true })) &&
+    (await Bookmark.exists(current))
+  ) {
+    await LinkCheckResult.updateOne(
+      {
+        _id: stored._id,
+        repairRunId: stored.repairRunId,
+        location: stored.location,
+      },
+      {
+        $set: { location: bookmark.location },
+        $unset: { repairRunId: 1, previousLocation: 1 },
+      }
+    );
+  }
+
   const { result, failures } = applyFailures(
     outcome.result,
     previous?.failures || [],
@@ -154,16 +196,16 @@ const recordOutcome = async (run, bookmark, outcome, now = new Date()) => {
   };
   const missing = Object.keys(fields).filter((key) => fields[key] === undefined);
   missing.forEach((key) => delete fields[key]);
-  await LinkCheckResult.updateOne(
-    { bookmarkId: bookmark._id },
-    {
-      $set: fields,
-      ...(missing.length > 0 && {
-        $unset: Object.fromEntries(missing.map((key) => [key, 1])),
-      }),
+  const recorded = await writeResult(run, bookmark, {
+    $set: fields,
+    $unset: {
+      repairRunId: 1,
+      ...Object.fromEntries(missing.map((key) => [key, 1])),
     },
-    { upsert: true }
-  );
+  });
+  if (!recorded) {
+    return undefined;
+  }
 
   if (!run.reportOnly) {
     await Bookmark.updateOne(

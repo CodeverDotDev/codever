@@ -64,10 +64,20 @@ const getResults = async (userId, { result, group, page, limit }) => {
   validateResultFilter(result);
   validateOneOf('group', group, Object.keys(GROUPS));
 
+  // Site exclusions clear findings, but an undo-only row must stay hidden
+  // until all applicable site exclusions have been removed.
+  const sites = await LinkExclusions.getExcludedSites(userId);
+  const hidden = sites.length
+    ? (await LinkCheckResult.find({ userId, ...has('previousLocation') })
+        .select('location')
+        .lean())
+        .filter(({ location }) => LinkExclusions.isOnSite(location, sites))
+        .map(({ _id }) => _id)
+    : [];
   return listWithBookmarks({
     match: {
       $and: [
-        { userId },
+        { userId, ...(hidden.length && { _id: { $nin: hidden } }) },
         // nothing to show for links that were not checked since a change
         { $or: [has('result'), has('previousLocation')] },
         result ? { result } : {},
@@ -176,7 +186,7 @@ const undoLinkChange = async (userId, bookmarkId) => {
     location: bookmark.location,
     ...has('previousLocation'),
   }).lean();
-  if (!result) {
+  if (!result || (await LinkExclusions.isExcluded(bookmark, result))) {
     throw new LinkCheckConflictError(
       'There is nothing to undo, or the link was changed since'
     );

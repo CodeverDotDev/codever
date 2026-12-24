@@ -7,7 +7,7 @@ const { removeDeadFlag } = require('./link-check-cleanup.service');
 
 const MAX_EXCLUDED_SITES = 500;
 
-// what a check found; dismissed links stay, so they are never suggested again
+// Exclusion hides undo and dismissed links, but doesn't erase owner decisions.
 const FORGET_FINDINGS = {
   $unset: {
     result: 1,
@@ -16,7 +16,6 @@ const FORGET_FINDINGS = {
     clash: 1,
     failures: 1,
     checkedAt: 1,
-    previousLocation: 1,
     admin: 1,
   },
 };

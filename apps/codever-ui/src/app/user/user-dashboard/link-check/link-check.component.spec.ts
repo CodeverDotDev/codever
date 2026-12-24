@@ -242,7 +242,9 @@ describe('LinkCheckComponent', () => {
       const button = () => element.querySelector(`${entry} button`).textContent;
       expect(button()).toContain('Remove exclusion');
 
+      linkChecks.getResults.mockClear();
       click(`${entry} button`);
+      expect(linkChecks.getResults).toHaveBeenCalledTimes(5);
       expect(linkChecks[remove]).toHaveBeenCalledWith('owner', key);
       expect(element.querySelector(entry).textContent).toContain(
         'No longer excluded'
@@ -250,6 +252,7 @@ describe('LinkCheckComponent', () => {
       expect(button()).toContain('Exclude again');
 
       click(`${entry} button`);
+      expect(linkChecks.getResults).toHaveBeenCalledTimes(10);
       expect(linkChecks[exclude]).toHaveBeenCalledWith('owner', key);
       expect(element.querySelector(`${entry} .exclusion-removed`)).toBeNull();
     }
