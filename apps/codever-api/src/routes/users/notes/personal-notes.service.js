@@ -94,7 +94,7 @@ let updateNote = async (userId, noteId, noteData) => {
       userId: userId,
     },
     update,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   const noteNotFound = !updatedNote;
@@ -130,7 +130,7 @@ let updateNotePartially = async (userId, noteId, patch) => {
   const updatedNote = await Note.findOneAndUpdate(
     { _id: noteId, userId: userId },
     update,
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedNote) {

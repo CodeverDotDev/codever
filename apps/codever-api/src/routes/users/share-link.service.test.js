@@ -180,7 +180,7 @@ describe('revokeShareLink', () => {
       expect.objectContaining({
         $set: expect.objectContaining({ active: false }),
       }),
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 

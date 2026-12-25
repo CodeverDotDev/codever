@@ -99,7 +99,7 @@ class LinkCheckWorker {
             leaseUntil: new Date(+now + LEASE_MS),
           },
         },
-        { new: true, sort: { startedAt: 1 } }
+        { returnDocument: 'after', sort: { startedAt: 1 } }
       )
         .select('+bookmarkIds +lookupDeadline')
         .lean();

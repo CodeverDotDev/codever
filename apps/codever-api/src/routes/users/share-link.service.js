@@ -145,7 +145,7 @@ const revokeShareLink = async (ownerUserId, shareLinkId) => {
   const revoked = await ShareLink.findOneAndUpdate(
     { _id: shareLinkId, ownerUserId, active: true },
     { $set: { active: false, revokedAt: new Date() } },
-    { new: true }
+    { returnDocument: 'after' }
   );
   if (!revoked) {
     const current = await ShareLink.findOne({

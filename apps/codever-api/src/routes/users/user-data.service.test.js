@@ -159,7 +159,7 @@ describe('UserDataService.updateUserFavorite', () => {
     expect(User.findOneAndUpdate).toHaveBeenCalledWith(
       { userId },
       { $addToSet: { favoriteNotes: '65a000000000000000000001' } },
-      { new: true }
+      { returnDocument: 'after' }
     );
     expect(result).toEqual({
       resourceType: 'note',
@@ -185,7 +185,7 @@ describe('UserDataService.updateUserFavorite', () => {
     expect(User.findOneAndUpdate).toHaveBeenCalledWith(
       { userId },
       { $pull: { favorites: '65a000000000000000000002' } },
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 
@@ -323,7 +323,7 @@ describe('UserDataService.updateUserDataHistoryReadLaterPinned', () => {
       expect(User.findOneAndUpdate).toHaveBeenCalledWith(
         { userId },
         { $set: { homeTabs } },
-        { new: true }
+        { returnDocument: 'after' }
       );
     });
 

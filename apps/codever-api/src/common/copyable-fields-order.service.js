@@ -43,7 +43,7 @@ async function saveCopyableFieldsOrder(Model, entryName, userId, entryId, submit
   const updated = await Model.findOneAndUpdate(
     { _id: entryId, userId, copyableFields: stored },
     { $set: { copyableFields: submitted } },
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
   if (!updated) {
     throw new CopyableFieldsConflictError(

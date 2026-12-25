@@ -192,7 +192,7 @@ let updateBookmark = async (userId, bookmarkId, bookmark) => {
       userId: userId,
     },
     bookmark,
-    { new: true, runValidators: true }
+    { returnDocument: 'after', runValidators: true }
   );
 
   const bookmarkNotFound = !updatedBookmark;

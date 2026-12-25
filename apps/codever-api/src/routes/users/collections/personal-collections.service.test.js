@@ -234,7 +234,7 @@ describe('PersonalCollectionsService', () => {
             color: undefined,
           },
         },
-        { new: true }
+        { returnDocument: 'after' }
       );
     });
   });
@@ -373,7 +373,7 @@ describe('PersonalCollectionsService', () => {
       expect(Collection.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: 'col-1', userId },
         { $pull: { items: { resourceId: 'res-1' } } },
-        { new: true }
+        { returnDocument: 'after' }
       );
     });
   });
