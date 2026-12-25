@@ -1,0 +1,146 @@
+## Purpose
+
+Lets users write, find and use sensitive notes on their own computer, with
+nothing readable on disk and nothing sent over the network.
+
+## ADDED Requirements
+
+### Requirement: Manage encrypted notes
+
+In an unlocked vault the user SHALL be able to create, view, edit and delete
+Markdown notes with a title, content, tags, a reference and copyable fields.
+Title and content SHALL be required. The limits SHALL match online notes:
+100,000 characters of content, 13 unique tags, and 10 copyable fields with
+labels of up to 100 and values of up to 1,000 characters. Tags SHALL be
+trimmed and saved in lowercase.
+
+#### Scenario: Note is saved
+- **WHEN** the user saves a note with a title and content
+- **THEN** the note is in the vault after the app is restarted and unlocked
+
+#### Scenario: Invalid note
+- **WHEN** the user saves a note without a title or content, or above a limit
+- **THEN** the note is not saved, the app names the problem, and the input is
+  kept
+
+#### Scenario: Note is deleted
+- **WHEN** the user deletes a note and confirms
+- **THEN** the note no longer appears, and its title, tags and content are
+  removed from the vault
+
+### Requirement: Nothing readable on disk
+
+The app MUST NOT write titles, tags, content, copyable fields, references,
+file names, drafts, search terms or keys to disk in readable form. The only
+exceptions are a recovery key file and a readable export that the user
+explicitly saves.
+
+#### Scenario: Files are inspected
+- **WHEN** someone searches all files written by the app for text from a
+  note, a draft or a search
+- **THEN** the text is not found
+
+### Requirement: Damaged notes do not block the vault
+
+The app SHALL detect notes that were damaged or altered outside the app. It
+SHALL report them, keep their files and MUST NOT show altered data as valid.
+All other notes SHALL stay usable.
+
+#### Scenario: One note is damaged
+- **WHEN** the user unlocks a vault in which one note's data was altered
+- **THEN** the app reports one unreadable note and opens all other notes
+
+#### Scenario: App stops while saving
+- **WHEN** the app or computer stops while a note is being saved
+- **THEN** the note has either its previous or its new saved version
+
+### Requirement: Search the whole vault
+
+In an unlocked vault, search SHALL cover title, tags, content, reference and
+copyable fields, and the text extracted from notebooks. The user SHALL also
+be able to filter by tag.
+
+#### Scenario: Match in content
+- **WHEN** the user searches for a word that is only in a note's content
+- **THEN** that note is in the results
+
+#### Scenario: Text and tag combined
+- **WHEN** the user searches for a word and selects a tag
+- **THEN** only notes that match both are shown
+
+### Requirement: Import Markdown and notebook files
+
+The user SHALL be able to create a note from a `.md`, `.markdown` or `.ipynb`
+file. Notebooks SHALL be limited to 5,000,000 characters and shown rendered,
+without content editing. After an import, the app SHALL state that the
+original file is unchanged and still readable.
+
+#### Scenario: Markdown file
+- **WHEN** the user imports a Markdown file and saves the note
+- **THEN** the note contains the file's text and can be edited
+
+#### Scenario: Notebook file
+- **WHEN** the user imports a valid notebook and saves the note
+- **THEN** the note shows the rendered notebook
+
+#### Scenario: Unsupported file
+- **WHEN** the file is invalid, too large or of another type
+- **THEN** the app explains the problem and creates no note
+
+### Requirement: Encrypted drafts
+
+The app SHALL regularly keep unsaved changes to new and existing notes as
+encrypted drafts. After a restart or lock it SHALL offer them following the
+next unlock. Saving or discarding a note's changes SHALL remove its draft.
+
+#### Scenario: App stops unexpectedly
+- **WHEN** the app stops at least 5 seconds after the last unsaved change
+- **THEN** that change is offered after the next unlock
+
+#### Scenario: Draft is discarded
+- **WHEN** the user discards a draft
+- **THEN** it is removed and an existing note keeps its last saved version
+
+### Requirement: Clear copied values
+
+Text copied with a copy action of the app SHALL be removed from the clipboard
+after 60 seconds, and when the vault locks. The app MUST NOT remove other
+text that was copied since.
+
+#### Scenario: Clipboard still has the value
+- **WHEN** 60 seconds pass after copying a field and the clipboard is
+  unchanged
+- **THEN** the clipboard is cleared
+
+#### Scenario: Something else was copied
+- **WHEN** the user copies other text before the 60 seconds pass
+- **THEN** that text stays in the clipboard
+
+### Requirement: No network requests
+
+The app MUST NOT make network requests, including for images, fonts or
+embedded content in notes. Remote images SHALL appear as a link to their
+address. Web and email links SHALL open in the system's default app only
+when the user clicks them.
+
+#### Scenario: Note with a remote image
+- **WHEN** the user views a note that refers to an image on the web
+- **THEN** no request is made and the image's address is shown as a link
+
+#### Scenario: Link is clicked
+- **WHEN** the user clicks a web link in a note
+- **THEN** it opens in the default browser and the app stays on the note
+
+#### Scenario: Active content in a note
+- **WHEN** a note or notebook contains scripts or event handlers
+- **THEN** they do not run
+
+### Requirement: Explain which fields stay private
+
+The editor SHALL state next to title and tags that they are encrypted on this
+computer but would be readable online if the note were synced in the future,
+and that sensitive data belongs in the content or copyable fields.
+
+#### Scenario: User opens the editor
+- **WHEN** the user creates or edits a note
+- **THEN** this information is available next to the title and tags

@@ -1,0 +1,70 @@
+## Purpose
+
+Protects users against losing their vault with a broken or lost computer, and
+lets them take their notes out of the app in a readable form at any time.
+
+## ADDED Requirements
+
+### Requirement: Create an encrypted backup
+
+In an unlocked vault the user SHALL be able to save the whole vault to one
+encrypted file. The file SHALL open with the passphrase or recovery key that
+was valid when it was made, and MUST NOT reveal titles, tags or content.
+
+#### Scenario: Backup is saved
+- **WHEN** the user creates a backup at a chosen location
+- **THEN** one file with all readable notes is saved there and the app shows
+  the backup date
+
+#### Scenario: Backup cannot be written
+- **WHEN** the location is full or not writable
+- **THEN** the app reports the failure, leaves no partial backup under the
+  chosen name, and does not update the backup date
+
+### Requirement: Remind the user to back up
+
+While the vault has notes, the app SHALL show a reminder that can be
+dismissed for 7 days if there is no backup, or if notes changed and the last
+backup is older than 30 days.
+
+#### Scenario: No backup yet
+- **WHEN** the user unlocks a vault that has notes but no backup
+- **THEN** the app shows the reminder with an action to create a backup
+
+### Requirement: Restore a backup
+
+The user SHALL be able to restore a backup on a computer with or without a
+vault. The backup SHALL be opened and checked completely before anything is
+replaced. If a vault exists, the user SHALL confirm the replacement, and the
+app SHALL keep the previous vault files until the user removes them.
+
+#### Scenario: Restore on a new computer
+- **WHEN** the user selects a valid backup and enters its passphrase or
+  recovery key
+- **THEN** all notes from the backup are available
+
+#### Scenario: Restore over an existing vault
+- **WHEN** the user restores a valid backup and confirms the replacement
+- **THEN** the vault contains the backup's notes and the previous vault files
+  are kept
+
+#### Scenario: Backup is damaged or cannot be opened
+- **WHEN** the file is damaged, or the passphrase or recovery key is wrong
+- **THEN** the app reports it and the existing vault is unchanged
+
+### Requirement: Export readable notes
+
+The user SHALL be able to export all notes as readable files after entering
+the passphrase and confirming a warning that the export is not encrypted. The
+export SHALL contain a `.md` or `.ipynb` file per note and one JSON file with
+all note fields.
+
+#### Scenario: Export is confirmed
+- **WHEN** the user enters the passphrase, confirms the warning and chooses a
+  folder
+- **THEN** a new folder there contains every readable note, including its
+  tags and copyable fields
+
+#### Scenario: Passphrase is wrong
+- **WHEN** the user enters a wrong passphrase
+- **THEN** nothing is exported
