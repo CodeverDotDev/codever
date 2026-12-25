@@ -254,7 +254,7 @@ describe('UserDataService.updateUserDataPinned', () => {
 
   it('trims typed entries to the max store length', async () => {
     User.findOneAndUpdate = jest.fn().mockResolvedValue({});
-    const typedEntries = Array.from({ length: 55 }, (_, index) => ({
+    const typedEntries = Array.from({ length: 105 }, (_, index) => ({
       type: 'bookmark',
       id: `bookmark-${index}`,
     }));
@@ -262,11 +262,11 @@ describe('UserDataService.updateUserDataPinned', () => {
     await UserDataService.updateUserDataPinned(typedEntries, userId);
 
     const update = User.findOneAndUpdate.mock.calls[0][1];
-    expect(update.$set.pinned).toHaveLength(50);
+    expect(update.$set.pinned).toHaveLength(100);
     expect(update.$set.pinned[0]).toEqual({ type: 'bookmark', id: 'bookmark-0' });
-    expect(update.$set.pinned[49]).toEqual({
+    expect(update.$set.pinned[99]).toEqual({
       type: 'bookmark',
-      id: 'bookmark-49',
+      id: 'bookmark-99',
     });
   });
 
@@ -290,7 +290,7 @@ describe('UserDataService.updateUserDataHistoryReadLaterPinned', () => {
 
   it('stores typed pinned entries and trims them', async () => {
     User.findOneAndUpdate = jest.fn().mockResolvedValue({});
-    const pinned = Array.from({ length: 55 }, (_, index) => ({
+    const pinned = Array.from({ length: 105 }, (_, index) => ({
       type: 'collection',
       id: `collection-${index}`,
     }));
@@ -301,11 +301,27 @@ describe('UserDataService.updateUserDataHistoryReadLaterPinned', () => {
     );
 
     const update = User.findOneAndUpdate.mock.calls[0][1];
-    expect(update.$set.pinned).toHaveLength(50);
+    expect(update.$set.pinned).toHaveLength(100);
     expect(update.$set.pinned[0]).toEqual({
       type: 'collection',
       id: 'collection-0',
     });
+  });
+
+  it('keeps only the 50 most recent history entries', async () => {
+    User.findOneAndUpdate = jest.fn().mockResolvedValue({});
+    const history = Array.from({ length: 55 }, (_, index) => `h${index}`);
+
+    await UserDataService.updateUserDataHistoryReadLaterPinned(
+      { history },
+      userId
+    );
+    await UserDataService.updateUserDataHistory(history, userId);
+
+    for (const [, update] of User.findOneAndUpdate.mock.calls) {
+      expect(update.$set.history).toEqual(history.slice(0, 50));
+    }
+    expect(User.findOneAndUpdate).toHaveBeenCalledTimes(2);
   });
 
   describe('UserDataService.updateHomeTabs', () => {

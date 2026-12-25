@@ -15,7 +15,10 @@ const DEFAULT_PAGE_SIZE = 50;
 const MAX_PAGE_SIZE = 100;
 // Tags are small, and the UI requests up to 500 for tag suggestions.
 const MAX_NUMBER_PUBLIC_TAGS = 500;
-const MAX_NUMBER_STORED_BOOKMARKS_FOR_PERSONAL_STORE = 50;
+// Entries kept in a user's history and pinned lists. The lists are mixed, so
+// each limit covers bookmarks, notes and (pinned only) collections together.
+const MAX_HISTORY_ENTRIES = 50;
+const MAX_PINNED_ENTRIES = 100;
 const ALLOWED_HOME_TABS = ['feed', 'history', 'pinned', 'read-later'];
 
 module.exports = {
@@ -24,6 +27,7 @@ module.exports = {
   DEFAULT_PAGE_SIZE,
   MAX_PAGE_SIZE,
   MAX_NUMBER_PUBLIC_TAGS,
-  MAX_NUMBER_STORED_BOOKMARKS_FOR_PERSONAL_STORE,
+  MAX_HISTORY_ENTRIES,
+  MAX_PINNED_ENTRIES,
   ALLOWED_HOME_TABS,
 };

@@ -97,7 +97,7 @@ let updateUserFavorite = async function (userId, favoriteMutation) {
 let updateUserDataHistory = async function (history, userId) {
   history = trimMaxAllowedStoreLength(
     history,
-    constants.MAX_NUMBER_STORED_BOOKMARKS_FOR_PERSONAL_STORE
+    constants.MAX_HISTORY_ENTRIES
   );
   const updatedUserData = await User.findOneAndUpdate(
     { userId: userId },
@@ -180,7 +180,7 @@ let updateLocalStorageOption = async function (enableLocalStorage, userId) {
   return updatedUserData;
 };
 
-//hold max number of bookmarks in history or pinned
+//hold max number of entries in history or pinned
 let trimMaxAllowedStoreLength = function (storeItems, limit) {
   if (storeItems.length > limit) {
     return storeItems.slice(0, limit);
@@ -206,7 +206,7 @@ let updateUserDataPinned = async function (pinned, userId) {
   validatePinnedEntries(pinned);
   pinned = trimMaxAllowedStoreLength(
     pinned,
-    constants.MAX_NUMBER_STORED_BOOKMARKS_FOR_PERSONAL_STORE
+    constants.MAX_PINNED_ENTRIES
   );
   const updatedUserData = await User.findOneAndUpdate(
     { userId: userId },
@@ -232,7 +232,7 @@ let updateUserDataReadLater = async function (readLater, userId) {
 let updateUserDataHistoryReadLaterPinned = async function (input, userId) {
   let { history, readLater, pinned } = input;
 
-  history = trimMaxAllowedStoreLength(history, constants.MA);
+  history = trimMaxAllowedStoreLength(history, constants.MAX_HISTORY_ENTRIES);
   let updateInput = { history: history };
 
   if (Array.isArray(readLater) && readLater.length) {
@@ -243,7 +243,7 @@ let updateUserDataHistoryReadLaterPinned = async function (input, userId) {
     validatePinnedEntries(pinned);
     pinned = trimMaxAllowedStoreLength(
       pinned,
-      constants.MAX_NUMBER_STORED_BOOKMARKS_FOR_PERSONAL_STORE
+      constants.MAX_PINNED_ENTRIES
     );
     updateInput.pinned = pinned;
   }
