@@ -39,7 +39,7 @@ export class ShareLinksService {
   list(
     userId: string,
     page = 1,
-    limit = 55
+    limit = 50
   ): Observable<ShareLinkListResponse> {
     const params = new HttpParams()
       .set('page', page.toString())

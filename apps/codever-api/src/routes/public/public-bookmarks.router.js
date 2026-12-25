@@ -11,6 +11,7 @@ const {
 } = require('../../common/share-response-headers.middleware');
 
 const PaginationQueryParamsHelper = require('../../common/pagination-query-params-helper');
+const { MAX_NUMBER_PUBLIC_TAGS } = require('../../common/constants');
 
 /**
  *  Returns the with query text
@@ -89,7 +90,10 @@ router.get(
   '/tags',
   NodeCache.cacheMiddleware(1440),
   async (request, response) => {
-    const { limit } = PaginationQueryParamsHelper.getPageAndLimit(request);
+    const { limit } = PaginationQueryParamsHelper.getPageAndLimit(
+      request,
+      MAX_NUMBER_PUBLIC_TAGS
+    );
     const publicTags = await PublicBookmarksService.getMostUsedPublicTags(
       limit
     );
