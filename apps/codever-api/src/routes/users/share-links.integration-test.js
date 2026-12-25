@@ -152,7 +152,7 @@ test('creates a reusable link only on explicit owner action and revokes it', asy
   expect(listed.status).toBe(200);
   expect(listed.body).toMatchObject({
     page: 1,
-    limit: 55,
+    limit: 50,
     total: 1,
     items: [
       {
@@ -275,9 +275,14 @@ test('lists active owned resources with strict pagination and no tokens', async 
   ]);
 
   const invalid = await request(app)
-    .get(`${base}/owner/share-links?page=1.5&limit=56`)
+    .get(`${base}/owner/share-links?page=1.5&limit=50`)
     .set('Authorization', auth());
   expect(invalid.status).toBe(400);
+
+  const tooLarge = await request(app)
+    .get(`${base}/owner/share-links?limit=101`)
+    .set('Authorization', auth());
+  expect(tooLarge.status).toBe(400);
 
   const outOfRange = await request(app)
     .get(`${base}/owner/share-links?page=3&limit=1`)

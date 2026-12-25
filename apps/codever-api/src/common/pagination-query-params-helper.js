@@ -1,11 +1,17 @@
 const constants = require('./constants');
-let getPageAndLimit = function (request) {
+
+/**
+ * Reads `page` and `limit` from the query. `limit` is always between 1 and
+ * `maxLimit`: larger values are reduced to it, and missing or invalid ones get
+ * the default. Zero must not pass, because MongoDB reads it as "no limit".
+ */
+let getPageAndLimit = function (request, maxLimit = constants.MAX_PAGE_SIZE) {
   let page = request.query.page;
-  let limit = request.query.limit;
+  const limit = parseInt(request.query.limit, 10);
 
   return {
     page: page ? parseInt(page) : 1,
-    limit: limit ? parseInt(limit) : constants.MAX_NUMBER_RETURNED_RESULTS,
+    limit: Math.min(limit > 0 ? limit : constants.DEFAULT_PAGE_SIZE, maxLimit),
   };
 };
 

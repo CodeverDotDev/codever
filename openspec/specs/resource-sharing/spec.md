@@ -201,8 +201,8 @@ Items SHALL include only that owner's active links to existing owned
 resources, ordered by sharing date descending with a stable ID tie-breaker.
 Titles and visibility SHALL reflect the current resource.
 
-Page SHALL default to 1 and limit to 55. Supplied values SHALL be positive
-integers with limit no greater than 55; invalid values SHALL return
+Page SHALL default to 1 and limit to 50. Supplied values SHALL be positive
+integers with limit no greater than 100; invalid values SHALL return
 `ValidationError`/HTTP 400. An empty or out-of-range page SHALL return an
 empty items array with accurate total, not a not-found error.
 
@@ -225,7 +225,7 @@ empty items array with accurate total, not a not-found error.
 
 #### Scenario: Invalid pagination
 - **WHEN** page or limit is nonnumeric, fractional, nonpositive, or limit
-  exceeds 55
+  exceeds 100
 - **THEN** the list API returns `ValidationError`/HTTP 400
 
 ### Requirement: Public visibility remains independent of sharing links
