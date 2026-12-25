@@ -3211,11 +3211,15 @@ components:
     limitQueryParam:
       name: limit
       in: query
-      description: Limits the number of returned results (used in combination with queryParam)
+      description: |
+        Limits the number of returned results (used in combination with queryParam).
+        Values above the maximum are reduced to it: 100, or 500 for the public tag list.
+        Zero, negative and non-numeric values use the default.
+        The sharing list is stricter: it accepts 1 to 100 and rejects other values with 400.
       required: false
       schema:
         type: integer
-        default: 55
+        default: 50
         format: int32
     locationQueryParam:
       name: location

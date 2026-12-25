@@ -235,14 +235,18 @@ const validatePagination = (request) => {
     }
   }
 
-  const { page, limit } =
-    PaginationQueryParamsHelper.getPageAndLimit(request);
+  // This list rejects a limit that is too large instead of reducing it, so
+  // the helper must not apply the maximum first.
+  const { page, limit } = PaginationQueryParamsHelper.getPageAndLimit(
+    request,
+    Number.MAX_SAFE_INTEGER
+  );
   if (
     !Number.isSafeInteger(page) ||
     !Number.isSafeInteger(limit) ||
     page < 1 ||
     limit < 1 ||
-    limit > constants.MAX_NUMBER_RETURNED_RESULTS
+    limit > constants.MAX_PAGE_SIZE
   ) {
     throw new ValidationError('Invalid sharing-list pagination');
   }
