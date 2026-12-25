@@ -63,7 +63,7 @@ const unpublishEntry = async (type, id, admin) => {
   const document = await Model.findOneAndUpdate(
     { _id, public: true },
     { $set: { public: false } },
-    { new: true, timestamps: false }
+    { returnDocument: 'after', timestamps: false }
   )
     .lean()
     .exec();

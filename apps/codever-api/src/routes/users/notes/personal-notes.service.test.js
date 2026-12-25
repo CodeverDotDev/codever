@@ -53,7 +53,7 @@ describe.each(['create', 'update'])('personal note %s tag policy', (operation) =
       expect(Note.findOneAndUpdate).toHaveBeenCalledWith(
         { _id: NOTE_ID, userId: USER_ID },
         expect.objectContaining({ tags: tags(13) }),
-        { new: true, runValidators: true }
+        { returnDocument: 'after', runValidators: true }
       );
     }
   });
@@ -150,7 +150,7 @@ describe('partial note updates', () => {
     expect(Note.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: NOTE_ID, userId: USER_ID },
       { title: 'Updated', tags: ['one', 'two'] },
-      { new: true }
+      { returnDocument: 'after' }
     );
     expect(result).toMatchObject({ title: 'Updated', tags: ['one', 'two'] });
   });
@@ -160,7 +160,7 @@ describe('partial note updates', () => {
     await expect(service.updateNotePartially(USER_ID, NOTE_ID, { title: 'Updated' }))
       .rejects.toBeInstanceOf(require('../../../error/not-found.error'));
     expect(Note.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: NOTE_ID, userId: USER_ID }, { title: 'Updated' }, { new: true }
+      { _id: NOTE_ID, userId: USER_ID }, { title: 'Updated' }, { returnDocument: 'after' }
     );
   });
 
@@ -178,7 +178,7 @@ describe('partial note updates', () => {
     expect(Note.findOneAndUpdate).toHaveBeenCalledWith(
       { _id: NOTE_ID, userId: USER_ID },
       { copyableFields: [{ label: 'Host', value: 'db-1' }, { label: 'Host', value: 'db-2' }] },
-      { new: true }
+      { returnDocument: 'after' }
     );
   });
 
@@ -186,7 +186,7 @@ describe('partial note updates', () => {
     await service.updateNotePartially(USER_ID, NOTE_ID, { copyableFields: [] });
 
     expect(Note.findOneAndUpdate).toHaveBeenCalledWith(
-      { _id: NOTE_ID, userId: USER_ID }, { copyableFields: [] }, { new: true }
+      { _id: NOTE_ID, userId: USER_ID }, { copyableFields: [] }, { returnDocument: 'after' }
     );
   });
 

@@ -111,7 +111,7 @@ const finishRequest = async (domain, answer, now = new Date()) => {
     const { refusals } = await LinkCheckDomain.findOneAndUpdate(
       { _id: domain },
       { $set: { nextRequestAt }, $inc: { refusals: 1 } },
-      { new: true }
+      { returnDocument: 'after' }
     ).lean();
     if (refusals >= MAX_REFUSALS) {
       await LinkCheckDomain.updateOne({ _id: domain }, blocked);

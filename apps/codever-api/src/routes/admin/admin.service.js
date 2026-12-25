@@ -136,7 +136,7 @@ let updateBookmark = async (bookmark) => {
       public: true,
     },
     bookmark,
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   const bookmarkNotFound = !updatedBookmark;
@@ -189,7 +189,7 @@ let updateDisplayNameForUsers = async (keycloakUsers) => {
         ],
       },
       { $set: { 'profile.displayName': keycloakUser.firstName } },
-      { new: true }
+      { returnDocument: 'after' }
     );
 
     if (updatedUser) {

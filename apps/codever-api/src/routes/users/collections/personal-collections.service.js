@@ -123,7 +123,7 @@ let updateCollection = async (userId, collectionId, collectionData) => {
         color: collectionData.color,
       },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedCollection) {
@@ -190,7 +190,7 @@ let removeItemFromCollection = async (userId, collectionId, resourceId) => {
   const updatedCollection = await Collection.findOneAndUpdate(
     { _id: collectionId, userId: userId },
     { $pull: { items: { resourceId: resourceId } } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedCollection) {

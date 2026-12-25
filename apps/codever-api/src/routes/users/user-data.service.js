@@ -44,7 +44,7 @@ let updateUserData = async function (userData, userId) {
   const updatedUserData = await User.findOneAndUpdate(
     { userId: userData.userId },
     userData,
-    { upsert: true, new: true } // options
+    { upsert: true, returnDocument: 'after' } // options
   );
 
   return updatedUserData;
@@ -80,7 +80,7 @@ let updateUserFavorite = async function (userId, favoriteMutation) {
   const updatedUserData = await User.findOneAndUpdate(
     { userId },
     update,
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedUserData) {
@@ -136,7 +136,7 @@ let updateHomeTabs = async function (homeTabs, userId) {
   const updatedUserData = await User.findOneAndUpdate(
     { userId },
     { $set: { homeTabs } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   if (!updatedUserData) {
@@ -163,7 +163,7 @@ let acknowledgeNotification = async function (userId, notificationKey) {
     {
       $addToSet: { acknowledgedNotifications: notificationKey },
     },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   return updatedUserData;
@@ -670,7 +670,7 @@ let followUser = async function (userId, followedUserId) {
   const updatedUserData = await User.findOneAndUpdate(
     { userId: userId },
     { $push: { 'following.users': followedUserId } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   await User.findOneAndUpdate(
@@ -685,7 +685,7 @@ let unfollowUser = async function (userId, followedUserId) {
   const updatedUserData = await User.findOneAndUpdate(
     { userId: userId },
     { $pull: { 'following.users': followedUserId } },
-    { new: true }
+    { returnDocument: 'after' }
   );
 
   await User.findOneAndUpdate(
