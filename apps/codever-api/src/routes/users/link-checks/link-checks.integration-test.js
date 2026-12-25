@@ -35,7 +35,7 @@ const {
 const app = support.loadApp();
 const {
   migrateLinkCheckIndexes,
-} = require('../../../../resources/db-migration/mongodb/1798070400000_create-link-check-indexes');
+} = require('../../../../resources/db-migration/mongodb/1798070400000_create-link-check-indexes-DONE');
 const mongoose = require('mongoose');
 const AdminAuditEntry = require('../../../model/admin-audit-entry');
 const Bookmark = require('../../../model/bookmark');
