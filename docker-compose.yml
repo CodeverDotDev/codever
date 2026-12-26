@@ -62,7 +62,7 @@ services:
 
   mongo:
     container_name: codever-mongo
-    image: mongo:6.0
+    image: mongo:7.0
     networks:
       - backend
     environment:
