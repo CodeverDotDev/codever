@@ -3,11 +3,8 @@ version: '3.7'
 volumes:
   postgres_data:
   # Created with MongoDB 5.0, hence the name. Renaming it starts with an empty database.
-  # MongoDB 9.0 doesn't start on 5.0 data. If yours is still from 5.0, either
-  # - start over: "docker-compose down -v" (also deletes the Keycloak data), or
-  # - keep it: start mongo:6.0, 7.0, 8.0 and 9.0 one after the other, and run
-  #   db.adminCommand({setFeatureCompatibilityVersion: '<version>', confirm: true})
-  #   on each before the next (6.0 without "confirm")
+  # If MongoDB doesn't start because the data is still from 5.0, see
+  # https://github.com/CodeverDotDev/codever/pull/155
   mongo_data_v5:
 
 networks:
