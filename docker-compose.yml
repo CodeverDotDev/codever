@@ -2,6 +2,9 @@ version: '3.7'
 
 volumes:
   postgres_data:
+  # Created with MongoDB 5.0, hence the name. Renaming it starts with an empty database.
+  # If MongoDB doesn't start because the data is still from 5.0, see
+  # https://github.com/CodeverDotDev/codever/pull/155
   mongo_data_v5:
 
 networks:
@@ -62,7 +65,7 @@ services:
 
   mongo:
     container_name: codever-mongo
-    image: mongo:5.0
+    image: mongo:9.0
     networks:
       - backend
     environment:
