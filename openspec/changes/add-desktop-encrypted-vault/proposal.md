@@ -38,6 +38,9 @@ Confirmed on 2026-12-27:
   programs, and must not make daily use harder.
 - The app is built with Electron. A mobile app is not planned for now, but
   should stay possible as another client of the later sync.
+- Only the user can read encrypted notes. The app offers no interface through
+  which other programs or AI agents can read them, not even on request. Notes
+  that an agent should read belong in normal Codever notes.
 - This change is an internal milestone. The first public beta is the vault
   together with sync, because local encryption alone does not set Codever
   apart from other apps. What does is finding sensitive notes in the same
