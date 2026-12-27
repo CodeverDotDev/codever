@@ -1,0 +1,150 @@
+# Vault format, version 1
+
+How Codever Vault stores notes on disk. With this description and the
+passphrase or recovery key, a vault can be read without the app.
+
+## Files
+
+```
+vault.json          vault ID, passphrase and recovery key data
+device.json         this computer's copy of the vault key
+notes/<id>.json     one file per note
+```
+
+- All files are UTF-8 JSON. Binary data is Base64 with padding (RFC 4648).
+- IDs are random UUIDs in lowercase.
+- A file is replaced by writing `.<name>.<random>.tmp` next to it and renaming
+  that. Leftovers of an interrupted write are deleted when the vault opens.
+- Encrypted drafts will be added here together with that feature.
+
+## Encryption
+
+Everything is encrypted with XChaCha20-Poly1305 (IETF), with 256-bit keys, as
+in libsodium's `crypto_aead_xchacha20poly1305_ietf_encrypt`. An encrypted
+value is:
+
+```
+Base64( nonce (24 random bytes) + encrypted data + tag (16 bytes) )
+```
+
+Each value is bound to its place by "associated data". It is not stored, but
+decrypting fails unless it is the same. It is the UTF-8 text of a JSON array
+without spaces:
+
+| Value | Associated data |
+|---|---|
+| vault key, by passphrase | `["codever-vault/vault-key",1,"<vaultId>","passphrase"]` |
+| vault key, by recovery key | `["codever-vault/vault-key",1,"<vaultId>","recovery-key"]` |
+| title and tags of a note | `["codever-vault/note",1,"<vaultId>","<id>",<revision>,"meta"]` |
+| rest of a note | `["codever-vault/note",1,"<vaultId>","<id>",<revision>,"body"]` |
+
+The `1` is the format version.
+
+## Keys
+
+The **vault key** is 32 random bytes. It encrypts all notes and never changes.
+It is stored only in encrypted copies:
+
+```
+passphrase --Argon2id--> key A --> copy in vault.json
+recovery key --hash----> key B --> copy in vault.json
+Keychain ------------------------> copy in device.json
+```
+
+**Key A** is `crypto_pwhash` with Argon2id version 1.3 and 32 bytes of output.
+Its input is the passphrase in Unicode form NFKC, as UTF-8. Salt (16 bytes),
+passes and memory are in `vault.json`. The app accepts 2 to 10 passes and 64
+to 1024 MiB.
+
+**Key B** is BLAKE2b (`crypto_generichash`) with 32 bytes of output, the text
+`codever-vault/recovery-key/wrap` as message and the recovery key's 32 bytes
+as key.
+
+The **recovery key** is 32 random bytes and a 3-byte checksum, written as 56
+characters in groups of four. The characters are Crockford's Base32
+(`0123456789ABCDEFGHJKMNPQRSTVWXYZ`), highest bits first. The checksum is the
+start of the 32-byte BLAKE2b hash of the 32 bytes, with
+`codever-vault/recovery-key/checksum` as key. When reading, case, spaces and
+dashes are ignored, `O` counts as `0`, and `I` and `L` as `1`.
+
+## vault.json
+
+```json
+{
+  "formatVersion": 1,
+  "vaultId": "<uuid>",
+  "passphrase": {
+    "keyDerivation": {
+      "algorithm": "argon2id",
+      "passes": 3,
+      "memoryMiB": 256,
+      "salt": "<Base64>"
+    },
+    "vaultKey": "<encrypted vault key>"
+  },
+  "recoveryKey": { "vaultKey": "<encrypted vault key>" }
+}
+```
+
+`passphrase` and `recoveryKey` are missing until the user sets them up, and
+independent of each other.
+
+## device.json
+
+```json
+{
+  "formatVersion": 1,
+  "appLock": false,
+  "vaultKey": "<protected by the system>"
+}
+```
+
+`vaultKey` is the result of Electron's `safeStorage` for the text
+`{"vaultId":"<uuid>","key":"<Base64 of the vault key>"}`. Only the app on this
+computer can read it. While the app lock is on, it is missing. This file is
+never part of a backup.
+
+## notes/&lt;id&gt;.json
+
+```json
+{
+  "formatVersion": 1,
+  "id": "<uuid>",
+  "revision": 1,
+  "deleted": false,
+  "meta": "<encrypted JSON>",
+  "body": "<encrypted JSON>"
+}
+```
+
+- `revision` starts at 1 and goes up by one with every change. Both parts are
+  encrypted again each time.
+- `meta` contains `title`, `tags`, `createdAt` and `updatedAt`. Dates are ISO
+  8601 in UTC.
+- `body` contains `content` and `contentType` (`markdown` or `notebook`), and
+  if used `notebookContent` (the raw `.ipynb` text), `copyableFields` (a list
+  of `label` and `value`), `reference` and `sourceFileName`.
+- For a deleted note, `deleted` is `true`, and `meta` and `body` are missing.
+
+Readable without a key are the number of notes, their approximate size,
+revisions and file dates. The deleted flag and an old but complete version of
+a file are not detected as changes made outside the app.
+
+## Versions
+
+The app refuses a vault whose `formatVersion` in `vault.json` is higher than
+it knows, and changes nothing. A future version must therefore raise that
+number before it writes the first file in a new format.
+
+## Sample
+
+[`sample-vault`](sample-vault) contains a Markdown note, a notebook and a
+deleted note. It has no `device.json`, since that would work on one computer
+only. Its credentials are public, so never use them for a real vault:
+
+- Passphrase: `sample passphrase`
+- Recovery key:
+  `5FH4-Q6P0-DEEG-5BZT-K1D5-3X10-MA4N-2V42-TC1Y-TKX0-V1F3-1C06-NQHX-07SF`
+
+`test/sample-vault.test.ts` opens it. The sample must never be created again:
+it proves that existing vaults stay readable.
