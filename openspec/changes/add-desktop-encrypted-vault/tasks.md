@@ -24,20 +24,20 @@
 
 ## 2. Vault format and keys
 
-- [ ] 2.1 Implement key derivation, key wrapping and the recovery key; verify
+- [x] 2.1 Implement key derivation, key wrapping and the recovery key; verify
   with unit tests for right and wrong credentials, checksums and rejected
   parameters
-- [ ] 2.2 Implement the Keychain-protected device copy of the vault key;
+- [x] 2.2 Implement the Keychain-protected device copy of the vault key;
   verify with unit tests for a missing, unreadable and removed copy, and that
   no key is saved when the Keychain is unavailable
-- [ ] 2.3 Measure Argon2id on the slowest supported Mac available and set the
+- [x] 2.3 Measure Argon2id on the slowest supported Mac available and set the
   parameters; record the result in `design.md`
-- [ ] 2.4 Implement note encryption with authenticated IDs, part, version and
+- [x] 2.4 Implement note encryption with authenticated IDs, part, version and
   revision; verify with unit tests that altered or swapped parts fail
-- [ ] 2.5 Implement the file store with atomic writes, deletion markers and a
+- [x] 2.5 Implement the file store with atomic writes, deletion markers and a
   single running instance; verify with unit tests, including an interrupted
   write and a newer format version
-- [ ] 2.6 Document the format in `apps/codever-desktop/docs/vault-format.md`
+- [x] 2.6 Document the format in `apps/codever-desktop/docs/vault-format.md`
   with a sample vault; verify a test opens the sample
 
 ## 3. Vault access

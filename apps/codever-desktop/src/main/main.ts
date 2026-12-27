@@ -10,7 +10,7 @@
  * renderer, which will display note content, gets only what it needs.
  */
 import path from 'node:path';
-import { app, ipcMain, Menu, protocol } from 'electron';
+import { app, BrowserWindow, ipcMain, Menu, protocol } from 'electron';
 import { checkEncryption } from '../core/encryption';
 import type { VaultStatus } from '../preload/api';
 import { APP_ORIGIN } from './app-protocol';
@@ -35,6 +35,25 @@ app.setPath(
   (variant === 'test' && process.env.CODEVER_VAULT_TEST_DIR) ||
     path.join(app.getPath('appData'), appName)
 );
+
+// Two running apps could overwrite each other's changes, so only one may use
+// the vault folder. Electron keeps the lock in "userData", so the development
+// and test builds do not block the real app. The system frees it if the app
+// crashes. macOS itself starts an app only once from the Finder, but not from
+// a terminal or if there are two copies of it.
+if (!app.requestSingleInstanceLock()) {
+  console.error('[vault] already running');
+  process.exit(0);
+}
+// Runs in the first app when someone starts a second one: shows its window,
+// since that is what the user wanted to see.
+app.on('second-instance', () => {
+  const [window] = BrowserWindow.getAllWindows();
+  if (window?.isMinimized()) {
+    window.restore();
+  }
+  window?.focus();
+});
 
 // Runs every renderer in Chromium's sandbox. Even if someone took over a page,
 // the operating system would keep that process away from files and programs.

@@ -54,11 +54,25 @@ const freePort = () =>
     });
   });
 
+// Only one release build can run at a time, also as a copy, because all of them
+// use the same vault folder. The others would quit at once, and an attack that
+// never ran would look blocked. So these starts wait for each other. Plain
+// Electron gets its own folder each time and does not have to wait.
+let lastRelease = Promise.resolve();
+function start(app, options) {
+  if (app === plain) {
+    return run(app, options);
+  }
+  const result = lastRelease.then(() => run(app, options));
+  lastRelease = result.catch(() => {});
+  return result;
+}
+
 /**
  * Starts the app and waits until `until` is in its output, it ends, or the
  * time is over. `whileRunning` is called before it is stopped.
  */
-async function start(
+async function run(
   app,
   { args = [], env = {}, until = READY, seconds = 8, whileRunning } = {}
 ) {
@@ -94,7 +108,12 @@ async function start(
   await finished;
   const extra = await whileRunning?.(child, () => output);
   if (!ended) {
+    const closed = new Promise((done) => child.on('close', done));
     child.kill('SIGKILL');
+    await closed;
+  }
+  if (output.includes('[vault] already running')) {
+    throw new Error('Quit Codever Vault first, then run this check again.');
   }
   return { output, extra };
 }
@@ -114,13 +133,17 @@ async function payload(name) {
 }
 
 /** Runs an attack on the packaged app and on plain Electron. */
-async function attack(name, run) {
+async function attack(name, tryOn) {
   const [real, control] = await Promise.all([
-    run(packaged, [], 'packaged'),
-    run(plain, [testBuild], 'plain'),
+    tryOn(packaged, [], 'packaged'),
+    tryOn(plain, [testBuild], 'plain'),
   ]);
   report(name, !real.succeeded, real.output);
-  report(`  (the same attack works on plain Electron)`, control.succeeded, control.output);
+  report(
+    `  (the same attack works on plain Electron)`,
+    control.succeeded,
+    control.output
+  );
 }
 
 const wait = (ms) => new Promise((done) => setTimeout(done, ms));
@@ -217,9 +240,15 @@ try {
   // First on its own: it can create the Keychain entry, or macOS can ask for
   // access to it if the app was packaged again.
   const { output } = await start(packaged, { seconds: 30 });
-  report('starts, with encryption and the Keychain', output.includes(READY), output);
+  report(
+    'starts, with encryption and the Keychain',
+    output.includes(READY),
+    output
+  );
   if (failed) {
-    console.log('If macOS asks for access to the Keychain, allow it and retry.');
+    console.log(
+      'If macOS asks for access to the Keychain, allow it and retry.'
+    );
   } else {
     await Promise.all(checks.map((check) => check()));
   }

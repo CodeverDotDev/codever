@@ -1,0 +1,16 @@
+{
+  "formatVersion": 1,
+  "vaultId": "69d7a124-132c-4781-93a0-47025c6e7a8a",
+  "passphrase": {
+    "keyDerivation": {
+      "algorithm": "argon2id",
+      "passes": 3,
+      "memoryMiB": 256,
+      "salt": "mXQF7/Poj9EoK9eLfV4tLA=="
+    },
+    "vaultKey": "VE3X0ZNDWLL4+Lqeqmc4bRecX83ZWojMKfxTtsW0W9yEfhQS9hdNp8iMdo1pdZun9vx0bqo9k4OPWa1hoCZ+FD3Fai6iNOdZ"
+  },
+  "recoveryKey": {
+    "vaultKey": "AZSZ/r0MGzBluiQthyPwFV5whWO+tp/XJ9knsWK5Nya5QlcvuRzDKh7ce4RWVxZXu8LVR6djG6smc7mVcuN2c5R0WOc2segl"
+  }
+}

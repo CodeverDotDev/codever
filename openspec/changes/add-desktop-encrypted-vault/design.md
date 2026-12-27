@@ -79,7 +79,10 @@ recovery key ---hash---> key B ------+
   saved unprotected as a fallback.
 - Argon2id starts at 256 MiB and 3 passes. The salt and parameters are in the
   header. The app rejects parameters outside fixed bounds, so that an altered
-  header can neither weaken new keys nor exhaust memory.
+  header can neither weaken new keys nor exhaust memory. Measured on
+  2026-12-27 with `npm run measure`, 256 MiB and 3 passes take 0.34 s on an
+  Apple M5 Pro, and 1.6 s on its efficiency cores in the background, as a
+  rough idea of an older Mac. No older Mac was available to measure.
 - The recovery key is 256 random bits, shown in groups with a checksum.
 - Encryption is XChaCha20-Poly1305 with a random nonce per write.
 - Apart from the Keychain-protected copy, all of it comes from libsodium.

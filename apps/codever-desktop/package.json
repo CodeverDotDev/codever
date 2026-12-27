@@ -14,7 +14,8 @@
     "pretest:e2e": "npm run build:ui && node scripts/build.mjs test",
     "test:e2e": "playwright test",
     "package": "npm run build:ui && node scripts/build.mjs release && node scripts/package.mjs",
-    "test:package": "node scripts/build.mjs test && node scripts/check-package.mjs"
+    "test:package": "node scripts/build.mjs test && node scripts/check-package.mjs",
+    "measure": "node scripts/measure-key-derivation.mjs"
   },
   "devDependencies": {
     "@electron/asar": "^4.3.4",

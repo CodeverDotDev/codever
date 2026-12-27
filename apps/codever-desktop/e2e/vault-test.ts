@@ -4,6 +4,9 @@ import path from 'node:path';
 import { _electron, test as base } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 
+/** The compiled test build. */
+export const TEST_BUILD = path.resolve(import.meta.dirname, '../build/test');
+
 /**
  * Playwright can control Electron like a browser: `page` is the window's page,
  * and `app.evaluate` runs code in the main process.
@@ -20,7 +23,7 @@ export const test = base.extend<{
   app: async ({}, use) => {
     const folder = await mkdtemp(path.join(tmpdir(), 'codever-vault-'));
     const app = await _electron.launch({
-      args: [path.resolve(import.meta.dirname, '../build/test')],
+      args: [TEST_BUILD],
       env: {
         ...(process.env as Record<string, string>),
         CODEVER_VAULT_TEST_DIR: folder,
@@ -43,8 +46,7 @@ export const test = base.extend<{
   openedLinks: async ({ app }, use) => {
     await use(() =>
       app.evaluate(
-        () =>
-          (globalThis as unknown as { openedLinks: string[] }).openedLinks
+        () => (globalThis as unknown as { openedLinks: string[] }).openedLinks
       )
     );
   },
