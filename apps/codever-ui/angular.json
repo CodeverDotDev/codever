@@ -206,6 +206,40 @@
           }
         }
       }
+    },
+    "codever-vault": {
+      "root": "src/vault",
+      "sourceRoot": "src/vault",
+      "projectType": "application",
+      "architect": {
+        "build": {
+          "builder": "@angular/build:application",
+          "options": {
+            "outputPath": "dist-vault",
+            "index": "src/vault/index.html",
+            "browser": "src/vault/main.ts",
+            "tsConfig": "src/vault/tsconfig.app.json",
+            "polyfills": [
+              "zone.js"
+            ],
+            "styles": [
+              "./node_modules/bootstrap/dist/css/bootstrap.min.css"
+            ],
+            "aot": true,
+            "extractLicenses": true,
+            "optimization": {
+              "scripts": true,
+              "styles": {
+                "minify": true,
+                "inlineCritical": false
+              },
+              "fonts": false
+            },
+            "outputHashing": "none",
+            "sourceMap": false
+          }
+        }
+      }
     }
   },
   "cli": {

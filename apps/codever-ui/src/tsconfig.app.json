@@ -5,7 +5,7 @@
     "types": ["node"],
     "typeRoots": ["../node_modules/@types"]
   },
-  "exclude": ["test.ts", "**/*.spec.ts"],
+  "exclude": ["test.ts", "**/*.spec.ts", "vault"],
   "angularCompilerOptions": {
     "extendedDiagnostics": {
       "checks": {
