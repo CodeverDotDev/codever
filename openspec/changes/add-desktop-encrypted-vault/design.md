@@ -195,6 +195,35 @@ The core can then be tested without starting Electron, and a later mobile app
 could reuse it. It becomes a package of its own only when a second app needs
 it.
 
+### 11. Notes for Windows and Linux
+
+Both are later changes, in the order Windows, then Linux if users ask. The
+screens, core module, note format and sync stay the same. What differs, based
+on Electron's documentation:
+
+| | macOS | Windows | Linux |
+|---|---|---|---|
+| Key protected from other users | yes | yes | depends on the keyring |
+| Key protected from the user's other programs | yes, unless allowed | no | depends on the keyring |
+| Screen lock event | yes | yes | no |
+| Sleep event | yes | yes | yes |
+
+- **Windows:** the setup should recommend the app lock, since other programs
+  of the user can otherwise get the key.
+- **Linux:** without a keyring, `safeStorage` uses a fixed password and
+  reports the backend `basic_text`. The app must treat this as an unavailable
+  key store, never save a key that way, and require the app lock.
+- **Linux:** the app lock has to rely on inactivity and sleep, or listen to
+  the desktop's own lock signal.
+- The app must describe the protection of the system it runs on, not that of
+  macOS.
+- Signing, installers, `codever-vault://` links and testing are separate work
+  for each system.
+
+To keep this cheap, code that is specific to macOS stays in the main process
+behind the interfaces of the core module, and the core tests should run on
+all three systems.
+
 ### Auth and cache impact
 
 No API route, `keycloak.protect()` or `UserIdValidator` use changes. The
