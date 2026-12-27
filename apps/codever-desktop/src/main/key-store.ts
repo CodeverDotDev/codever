@@ -14,9 +14,12 @@ export const systemKeyStore: KeyStore = {
   // only hold text, so the bytes are written as Base64.
   protect: async (text) =>
     (await safeStorage.encryptStringAsync(text)).toString('base64'),
-  unprotect: async (protectedText) =>
-    (await safeStorage.decryptStringAsync(Buffer.from(protectedText, 'base64')))
-      .result,
+  unprotect: async (protectedText) => {
+    const { result, shouldReEncrypt } = await safeStorage.decryptStringAsync(
+      Buffer.from(protectedText, 'base64')
+    );
+    return { text: result, outdated: shouldReEncrypt };
+  },
 };
 
 /**
@@ -26,12 +29,13 @@ export const systemKeyStore: KeyStore = {
 export async function checkKeyStore(): Promise<boolean> {
   try {
     const message = 'protected by the system';
-    return (
-      (await systemKeyStore.isAvailable()) &&
-      (await systemKeyStore.unprotect(
-        await systemKeyStore.protect(message)
-      )) === message
+    if (!(await systemKeyStore.isAvailable())) {
+      return false;
+    }
+    const { text } = await systemKeyStore.unprotect(
+      await systemKeyStore.protect(message)
     );
+    return text === message;
   } catch {
     return false;
   }

@@ -46,7 +46,9 @@
   process; verify with unit tests that note calls fail while closed and that
   invalid input is rejected
 - [ ] 3.2 Create the vault on first start and open it on later starts without
-  a passphrase; verify with a Playwright test that restarts the app
+  a passphrase, and save a new device copy when the key store reports the old
+  one as outdated; verify with a Playwright test that restarts the app, and
+  a unit test for the outdated copy
 - [ ] 3.3 Build the passphrase and recovery key setup; verify with component
   tests for its scenarios, including cancelling
 - [ ] 3.4 Add the optional app lock with its unlock screen; verify with unit

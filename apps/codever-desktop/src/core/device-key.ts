@@ -16,7 +16,16 @@ export interface KeyStore {
   isAvailable(): Promise<boolean>;
   /** Encrypts text so that only this app on this computer can read it. */
   protect(text: string): Promise<string>;
-  unprotect(protectedText: string): Promise<string>;
+  unprotect(protectedText: string): Promise<Unprotected>;
+}
+
+export interface Unprotected {
+  text: string;
+  /**
+   * The system has replaced its key or has a better one. The text could still
+   * be read, but should be protected again before the old key disappears.
+   */
+  outdated: boolean;
 }
 
 /** The content of device.json. It is never part of a backup. */
@@ -61,17 +70,21 @@ export const createLockedDeviceFile = (): DeviceFile => ({
   appLock: true,
 });
 
-/** Returns the vault key from this computer's copy. */
+/**
+ * Returns the vault key from this computer's copy. If the copy is `outdated`,
+ * the caller should save a new one from createDeviceFile().
+ */
 export async function openWithDeviceFile(
   keyStore: KeyStore,
   vaultId: string,
   file: DeviceFile | undefined
-): Promise<Uint8Array> {
+): Promise<{ vaultKey: Uint8Array; outdated: boolean }> {
   if (!file?.vaultKey) {
     throw new VaultError('device-key-missing');
   }
   try {
-    const value: unknown = JSON.parse(await keyStore.unprotect(file.vaultKey));
+    const { text, outdated } = await keyStore.unprotect(file.vaultKey);
+    const value: unknown = JSON.parse(text);
     // The copy of another vault would make every note look damaged.
     if (
       isObject(value) &&
@@ -83,7 +96,7 @@ export async function openWithDeviceFile(
         sodium.base64_variants.ORIGINAL
       );
       if (key.length === KEY_BYTES) {
-        return key;
+        return { vaultKey: key, outdated };
       }
     }
   } catch {

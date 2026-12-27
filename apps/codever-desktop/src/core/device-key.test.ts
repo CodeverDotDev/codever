@@ -10,7 +10,10 @@ import { prepareEncryption } from './encryption';
 import { createUuid, createVaultKey } from './keys';
 
 /** Stands in for the Keychain of one computer. It hides nothing. */
-function fakeKeyStore(name: string, available = true): KeyStore {
+function fakeKeyStore(
+  name: string,
+  { available = true, outdated = false } = {}
+): KeyStore {
   return {
     isAvailable: async () => available,
     protect: async (text) => `${name}:${text}`,
@@ -18,7 +21,7 @@ function fakeKeyStore(name: string, available = true): KeyStore {
       if (!text.startsWith(`${name}:`)) {
         throw new Error('Cannot decrypt');
       }
-      return text.slice(name.length + 1);
+      return { text: text.slice(name.length + 1), outdated };
     },
   };
 }
@@ -37,7 +40,19 @@ it('opens the vault after saving and reading the file', async () => {
   const file = await createDeviceFile(keyStore, vaultId, vaultKey);
   const read = parseDeviceFile(JSON.stringify(file));
   expect(read.appLock).toBe(false);
-  expect(await openWithDeviceFile(keyStore, vaultId, read)).toEqual(vaultKey);
+  expect(await openWithDeviceFile(keyStore, vaultId, read)).toEqual({
+    vaultKey,
+    outdated: false,
+  });
+});
+
+it('still opens the vault with an outdated copy, and says so', async () => {
+  const file = await createDeviceFile(keyStore, vaultId, vaultKey);
+  const rotated = fakeKeyStore('this Mac', { outdated: true });
+  expect(await openWithDeviceFile(rotated, vaultId, file)).toEqual({
+    vaultKey,
+    outdated: true,
+  });
 });
 
 it('reports a missing copy', async () => {
@@ -76,7 +91,10 @@ it('saves no key if the key store is unavailable or fails', async () => {
     ...keyStore,
     protect: () => Promise.reject(new Error('denied')),
   };
-  for (const store of [fakeKeyStore('this Mac', false), failing]) {
+  for (const store of [
+    fakeKeyStore('this Mac', { available: false }),
+    failing,
+  ]) {
     await expect(createDeviceFile(store, vaultId, vaultKey)).rejects.toThrow(
       'key-store-unavailable'
     );
