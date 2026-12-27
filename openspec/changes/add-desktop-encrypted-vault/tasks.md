@@ -12,6 +12,9 @@
   work from the repository root
 - [ ] 1.5 Package an unsigned macOS build; verify that it starts and that
   libsodium and the Keychain work in it
+- [ ] 1.6 Create the core module from design decision 10 with a lint rule
+  against Electron and Node imports; verify that lint fails for a test import
+  and that a core unit test runs without Electron
 
 ## 2. Vault format and keys
 

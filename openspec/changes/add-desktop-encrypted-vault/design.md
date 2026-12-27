@@ -41,7 +41,8 @@ TypeScript. Notes render the same on every system because Chromium is
 bundled.
 
 *Alternative:* Tauri. Much smaller downloads, but it adds Rust and a
-different web engine per system. *Alternative:* the existing PWA. It cannot
+different web engine per system. Its support for mobile systems is not needed
+for now. *Alternative:* the existing PWA. It cannot
 offer the same promise, because the server delivers its code.
 
 ### 2. The vault screens are a second Angular project in `codever-ui`
@@ -181,6 +182,18 @@ new folder.
 macOS builds for Apple silicon and Intel are signed and notarized. There are
 no automatic updates, which keeps the "no requests" promise simple. The menu
 has a "Check for updates" item that opens the download page in the browser.
+
+### 10. A core module without Electron or Node
+
+Encryption, the note format, validation and search live in
+`apps/codever-desktop/src/core/`. This module uses only TypeScript and
+libsodium's WebAssembly build, and imports neither Electron nor Node. The main
+process passes in what depends on the system: files, the Keychain, the clock
+and, with sync, network access. A lint rule enforces this.
+
+The core can then be tested without starting Electron, and a later mobile app
+could reuse it. It becomes a package of its own only when a second app needs
+it.
 
 ### Auth and cache impact
 

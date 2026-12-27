@@ -36,6 +36,8 @@ Confirmed on 2026-12-27:
 - The vault key is kept in the Keychain by default, and the passphrase lock
   is optional. Encryption on disk protects copied files and hinders other
   programs, and must not make daily use harder.
+- The app is built with Electron. A mobile app is not planned for now, but
+  should stay possible as another client of the later sync.
 - This change is an internal milestone. The first public beta is the vault
   together with sync, because local encryption alone does not set Codever
   apart from other apps. What does is finding sensitive notes in the same
@@ -43,7 +45,7 @@ Confirmed on 2026-12-27:
 
 Proposed defaults, open to change in review:
 
-- Electron, in `apps/codever-desktop` of this repository.
+- The app lives in `apps/codever-desktop` of this repository.
 - macOS as the first platform.
 - Title and tags are encrypted on disk as well.
 - With the app lock on, lock after 5 minutes of inactivity by default.

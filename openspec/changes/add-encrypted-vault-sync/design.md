@@ -110,6 +110,9 @@ The server applies a write only if the stored revision is the one it is based
 on, in a single database operation. If the stored record is identical to the
 one sent, it answers with success, which makes repeating safe.
 
+These rules belong to the core module of the desktop app, which imports
+neither Electron nor Node. The main process supplies network and file access.
+
 A conflict copy gets a new ID, and "(conflict copy <date>)" in its title. It
 is saved locally before the online version replaces the original.
 
