@@ -13,6 +13,7 @@
     "build": "ng build",
     "prebuild:aot": "node ../../git-version.js",
     "build:aot": "ng build --configuration production --aot",
+    "build:vault": "ng build codever-vault",
     "test": "ng test",
     "test:onpush": "ng run codever-ui:test-onpush",
     "test:main-link-shortcut": "ng run codever-ui:test-main-link-shortcut",

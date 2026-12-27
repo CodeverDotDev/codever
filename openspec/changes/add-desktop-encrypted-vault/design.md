@@ -169,7 +169,8 @@ therefore:
   app does not know, such as `--remote-debugging-port`, for which there is no
   fuse
 - use the hardened runtime of macOS without exceptions for foreign libraries
-  or debugging
+  or debugging, as soon as they are signed: without a developer signature,
+  macOS then refuses to load Electron's own framework
 
 Playwright controls Electron through these debugging options. The UI tests
 therefore use a separate test build with its own name, Keychain entry and

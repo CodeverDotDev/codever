@@ -1,0 +1,34 @@
+{
+  "name": "codever-desktop",
+  "version": "0.1.0",
+  "description": "Codever Vault - encrypted notes that stay on your computer",
+  "license": "MIT",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build:ui": "cd ../codever-ui && npm run build:vault",
+    "prestart": "npm run build:ui && node scripts/build.mjs dev",
+    "start": "electron build/dev",
+    "lint": "eslint . && tsc -p tsconfig.json && tsc -p src/core/tsconfig.json",
+    "test": "vitest run",
+    "pretest:e2e": "npm run build:ui && node scripts/build.mjs test",
+    "test:e2e": "playwright test",
+    "package": "npm run build:ui && node scripts/build.mjs release && node scripts/package.mjs",
+    "test:package": "node scripts/build.mjs test && node scripts/check-package.mjs"
+  },
+  "devDependencies": {
+    "@electron/asar": "^4.3.4",
+    "@electron/fuses": "^2.1.3",
+    "@electron/packager": "^20.3.1",
+    "@eslint/js": "^10.0.1",
+    "@playwright/test": "^1.66.1",
+    "@types/node": "^22.20.8",
+    "electron": "^45.8.2",
+    "esbuild": "^0.28.2",
+    "eslint": "^10.17.0",
+    "libsodium-wrappers-sumo": "^0.9.0",
+    "typescript": "^6.0.3",
+    "typescript-eslint": "^8.77.0",
+    "vitest": "^5.1.2"
+  }
+}

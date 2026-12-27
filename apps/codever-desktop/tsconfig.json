@@ -1,0 +1,14 @@
+{
+  "compilerOptions": {
+    "strict": true,
+    "noEmit": true,
+    "target": "es2023",
+    "module": "esnext",
+    "moduleResolution": "bundler",
+    "lib": ["es2023", "dom"],
+    "types": ["node"],
+    "isolatedModules": true,
+    "skipLibCheck": true
+  },
+  "include": ["src", "test", "e2e", "*.ts"]
+}

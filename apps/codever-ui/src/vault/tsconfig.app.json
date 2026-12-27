@@ -1,0 +1,10 @@
+{
+  "extends": "../tsconfig.app.json",
+  "compilerOptions": {
+    "outDir": "../../out-tsc/vault",
+    "typeRoots": ["../../node_modules/@types"]
+  },
+  "files": ["main.ts"],
+  "include": ["**/*.d.ts"],
+  "exclude": ["**/*.spec.ts"]
+}

@@ -1,25 +1,26 @@
 ## 1. Project setup
 
-- [ ] 1.1 Create `apps/codever-desktop` with Electron, TypeScript, lint and
+- [x] 1.1 Create `apps/codever-desktop` with Electron, TypeScript, lint and
   Vitest; verify `npm run lint` and `npm test` pass there
-- [ ] 1.2 Add the `codever-vault` project with an empty start page to
+- [x] 1.2 Add the `codever-vault` project with an empty start page to
   `codever-ui`; verify it and the web app both build
-- [ ] 1.3 Load the vault build in Electron through the app protocol with the
+- [x] 1.3 Load the vault build in Electron through the app protocol with the
   security settings from design decision 6; verify with a Playwright test
   that Node is unavailable and that requests, navigation and new windows are
   blocked
-- [ ] 1.4 Add root scripts to start and test the desktop app; verify they
+- [x] 1.4 Add root scripts to start and test the desktop app; verify they
   work from the repository root
-- [ ] 1.5 Package an unsigned macOS build; verify that it starts and that
+- [x] 1.5 Package an unsigned macOS build; verify that it starts and that
   libsodium and the Keychain work in it
-- [ ] 1.6 Create the core module from design decision 10 with a lint rule
+- [x] 1.6 Create the core module from design decision 10 with a lint rule
   against Electron and Node imports; verify that lint fails for a test import
   and that a core unit test runs without Electron
-- [ ] 1.7 Protect the packaged app against being started for debugging, as in
-  design decision 6, and add the separate test build; verify with a script
-  that tries `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, `--inspect`,
-  `--remote-debugging-port` and changed app code on the packaged app, and
-  that none of them runs foreign code or opens the vault
+- [x] 1.7 Protect the packaged app against being started for debugging, as in
+  design decision 6 except for the hardened runtime (task 6.5), and add the
+  separate test build; verify with a script that tries `ELECTRON_RUN_AS_NODE`,
+  `NODE_OPTIONS`, `--inspect`, `--remote-debugging-port` and changed app code
+  on the packaged app, and that none of them runs foreign code or opens the
+  vault
 
 ## 2. Vault format and keys
 
@@ -102,10 +103,12 @@
   request with all three systems
 - [ ] 6.4 Run a security review of the key handling, preload API and
   rendering; verify that all serious findings are fixed
-- [ ] 6.5 Sign and notarize the Apple silicon and Intel builds; verify that a
+- [ ] 6.5 Sign and notarize the Apple silicon and Intel builds, with the
+  hardened runtime from design decision 6; verify that a
   downloaded build opens on another Mac without a warning about an unknown
   developer, that an updated build still opens the vault from the Keychain,
-  and that the script from task 1.7 passes on the signed build
+  and that the script from task 1.7, extended by loading a foreign library,
+  passes on the signed build
 - [ ] 6.6 Write the user guide, covering recovery, backups, FileVault and what
   is not protected with and without the app lock, and add the app to
   `AGENTS.md`; verify by following the guide from installation to restore
