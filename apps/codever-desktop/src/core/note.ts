@@ -1,0 +1,28 @@
+// Types only, so that the vault screens can use them as well.
+
+/** What will be readable online after syncing. */
+export interface NoteMeta {
+  title: string;
+  tags: string[];
+  /** Dates as ISO 8601 text, such as 2026-12-27T10:00:00.000Z. */
+  createdAt: string;
+  updatedAt: string;
+}
+
+/** What stays encrypted everywhere. */
+export interface NoteBody {
+  content: string;
+  contentType: 'markdown' | 'notebook';
+  /** The raw .ipynb file of a notebook note. */
+  notebookContent?: string;
+  copyableFields?: { label: string; value: string }[];
+  reference?: string;
+  sourceFileName?: string;
+}
+
+/** What the page sends to save a note. Without an ID, it is a new one. */
+export interface NoteInput extends NoteBody {
+  id?: string;
+  title: string;
+  tags: string[];
+}

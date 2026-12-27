@@ -3,32 +3,53 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { _electron, test as base } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
+import type { VaultApi } from '../src/preload/api';
 
 /** The compiled test build. */
 export const TEST_BUILD = path.resolve(import.meta.dirname, '../build/test');
+
+/** For code inside `page.evaluate`, which runs in the page. */
+export type VaultWindow = Window & { vault: VaultApi };
+
+/** Starts the test build. The folder is where the app keeps its files. */
+export const launch = (folder: string): Promise<ElectronApplication> =>
+  _electron.launch({
+    args: [TEST_BUILD],
+    env: {
+      ...(process.env as Record<string, string>),
+      CODEVER_VAULT_TEST_DIR: folder,
+    },
+  });
+
+/** The page of the window, once it shows the state of the vault. */
+export async function openPage(app: ElectronApplication): Promise<Page> {
+  const page = await app.firstWindow();
+  await page.getByRole('heading', { name: 'Codever Vault' }).waitFor();
+  await page.getByText('Opening your vault').waitFor({ state: 'detached' });
+  return page;
+}
 
 /**
  * Playwright can control Electron like a browser: `page` is the window's page,
  * and `app.evaluate` runs code in the main process.
  *
- * Starts the test build with an empty vault folder. Links the app would open
- * in the system are recorded in `openedLinks` instead.
+ * Starts the test build with an empty folder. Links the app would open in the
+ * system are recorded in `openedLinks` instead.
  */
 export const test = base.extend<{
+  folder: string;
   app: ElectronApplication;
   page: Page;
   openedLinks: () => Promise<string[]>;
 }>({
   // eslint-disable-next-line no-empty-pattern
-  app: async ({}, use) => {
+  folder: async ({}, use) => {
     const folder = await mkdtemp(path.join(tmpdir(), 'codever-vault-'));
-    const app = await _electron.launch({
-      args: [TEST_BUILD],
-      env: {
-        ...(process.env as Record<string, string>),
-        CODEVER_VAULT_TEST_DIR: folder,
-      },
-    });
+    await use(folder);
+    await rm(folder, { recursive: true, force: true });
+  },
+  app: async ({ folder }, use) => {
+    const app = await launch(folder);
     await app.evaluate(({ shell }) => {
       const opened: string[] = [];
       Object.assign(globalThis, { openedLinks: opened });
@@ -36,12 +57,9 @@ export const test = base.extend<{
     });
     await use(app);
     await app.close();
-    await rm(folder, { recursive: true, force: true });
   },
   page: async ({ app }, use) => {
-    const page = await app.firstWindow();
-    await page.getByRole('heading', { name: 'Codever Vault' }).waitFor();
-    await use(page);
+    await use(await openPage(app));
   },
   openedLinks: async ({ app }, use) => {
     await use(() =>

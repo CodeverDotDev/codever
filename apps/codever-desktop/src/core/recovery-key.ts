@@ -1,4 +1,4 @@
- import sodium from 'libsodium-wrappers-sumo';
+import sodium from 'libsodium-wrappers-sumo';
 import { KEY_BYTES } from './encryption';
 import { VaultError } from './errors';
 
@@ -47,17 +47,32 @@ export function createRecoveryKey(): string {
 }
 
 /**
- * Reads a recovery key as the user typed it. Case, spaces and dashes do not
- * matter, and the letters missing in the alphabet are read as the digits they
- * look like. A typing error fails here, so the app can tell it from the key of
- * another vault.
+ * Makes equal keys equal texts. Case, spaces and dashes do not matter, and the
+ * letters missing in the alphabet are read as the digits they look like.
  */
-export function parseRecoveryKey(input: string): Uint8Array {
-  const text = input
+const normalize = (input: string): string =>
+  input
     .toUpperCase()
     .replace(/[\s-]/g, '')
     .replace(/O/g, '0')
     .replace(/[IL]/g, '1');
+
+/** How many groups of 4 characters a recovery key has. */
+export const RECOVERY_KEY_GROUPS = LENGTH / 4;
+
+/** Whether `input` is one group of the key. Groups are counted from 1. */
+export const isRecoveryKeyGroup = (
+  recoveryKey: string,
+  group: number,
+  input: string
+): boolean => normalize(input) === recoveryKey.split('-')[group - 1];
+
+/**
+ * Reads a recovery key as the user typed it. A typing error fails here, so the
+ * app can tell it from the key of another vault.
+ */
+export function parseRecoveryKey(input: string): Uint8Array {
+  const text = normalize(input);
   const bytes: number[] = [];
   let bits = 0;
   let value = 0;

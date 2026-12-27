@@ -14,26 +14,7 @@ import {
   isUuid,
   parseVersioned,
 } from './json';
-
-/** What will be readable online after syncing. */
-export interface NoteMeta {
-  title: string;
-  tags: string[];
-  /** Dates as ISO 8601 text, such as 2026-12-27T10:00:00.000Z. */
-  createdAt: string;
-  updatedAt: string;
-}
-
-/** What stays encrypted everywhere. */
-export interface NoteBody {
-  content: string;
-  contentType: 'markdown' | 'notebook';
-  /** The raw .ipynb file of a notebook note. */
-  notebookContent?: string;
-  copyableFields?: { label: string; value: string }[];
-  reference?: string;
-  sourceFileName?: string;
-}
+import type { NoteBody, NoteMeta } from './note';
 
 interface RecordInfo {
   formatVersion: number;

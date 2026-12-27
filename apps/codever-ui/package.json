@@ -19,7 +19,8 @@
     "test:main-link-shortcut": "ng run codever-ui:test-main-link-shortcut",
     "test:collection-contents": "ng run codever-ui:test-collection-contents",
     "test:my-collections": "ng run codever-ui:test-my-collections",
-    "lint": "eslint src/app --ext .ts",
+    "test:vault": "ng run codever-ui:test-vault",
+    "lint": "eslint src/app src/vault --ext .ts",
     "e2e": "playwright test",
     "e2e:public": "playwright test --project=public",
     "e2e:ui": "playwright test --ui"
