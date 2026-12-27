@@ -194,6 +194,20 @@ pages show the same component. "Open in desktop app" uses
 `codever-vault://note/<vaultNoteId>`. The app accepts only this form with a
 valid UUID.
 
+A website cannot reliably tell whether the app is installed, so the link to
+get it is always next to the button. On systems without a desktop app, the
+button is replaced by a text. iPads report themselves as Macs and are
+recognized by their touch screen.
+
+"Copy link" in the desktop app copies the same address. DOMPurify removes
+unknown schemes from note content, so the shared Markdown sanitizing has to
+allow exactly this form. Some other programs do not make such an address
+clickable.
+
+*Alternative:* copy the address of the note's page on codever.dev, which is
+clickable everywhere. It works only for synced notes, needs a login, and
+takes a second click to get to the app.
+
 The API address for deleting stays the same, so list updates and cache
 clearing in `PersonalNotesService` work as they do today. No encrypted data
 gets into the `localStorage` cache, since the API does not send any.

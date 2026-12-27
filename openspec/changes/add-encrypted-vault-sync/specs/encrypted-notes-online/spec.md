@@ -143,19 +143,41 @@ tags MUST NOT be sent to the AI provider.
 
 The web app SHALL show encrypted notes with a lock, title, tags and dates, in
 lists and on the details page. It SHALL say that the content can be read only
-in the desktop app, and offer to open the note there and to get the app. It
-SHALL offer pinning, favorites, collections and deleting. It SHALL NOT offer
-editing, cloning, sharing, publishing, or copying or downloading content, by
-button, shortcut or URL.
+in the desktop app, and offer to open the note there and to get the app. On a
+device for which there is no desktop app, such as a phone, it SHALL instead
+say on which computers the note can be opened. It SHALL offer pinning,
+favorites, collections and deleting. It SHALL NOT offer editing, cloning,
+sharing, publishing, or copying or downloading content, by button, shortcut
+or URL.
 
 #### Scenario: Details page
 - **WHEN** the owner opens an encrypted note
-- **THEN** the page shows the locked note with "Open in desktop app"
+- **THEN** the page shows the locked note with "Open in desktop app", and a
+  link next to it to get the app
+
+#### Scenario: Phone
+- **WHEN** the owner opens an encrypted note on a phone
+- **THEN** the page shows the locked note, says that it can be opened only on
+  a computer with the desktop app, and does not offer to open it
 
 #### Scenario: Edit URL or shortcut
 - **WHEN** the owner uses the edit shortcut or opens the edit or clone URL of
   an encrypted note
 - **THEN** no editor opens and the locked note is shown
+
+### Requirement: Links to encrypted notes in normal notes
+
+A link to an encrypted note that was copied in the desktop app SHALL stay
+usable in the content of a normal note and open the note in the app. Other
+links with the app's scheme SHALL be removed like any unknown scheme.
+
+#### Scenario: Link in a normal note
+- **WHEN** the owner clicks a copied link in the content of a normal note
+- **THEN** the desktop app opens the encrypted note
+
+#### Scenario: Other link with the scheme
+- **WHEN** a note contains a link with the app's scheme but another form
+- **THEN** it is shown as text that cannot be clicked
 
 ### Requirement: Delete an encrypted note on the web
 

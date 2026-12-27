@@ -18,6 +18,8 @@ encrypted note apps, and what a later subscription could pay for.
 - Show encrypted notes in the web app as locked entries that can be found,
   pinned, favorited, put in collections, deleted and opened in the desktop
   app, but not read or edited.
+- Let users copy a link to an encrypted note in the desktop app and use it
+  elsewhere, for example in a normal Codever note.
 - Refuse every other way to change, share or publish an encrypted note,
   including over MCP.
 - Let users turn sync off and remove everything encrypted from the server.
@@ -64,8 +66,9 @@ Linux builds.
 
 ### Modified Capabilities
 
-- `desktop-vault-notes`: the app may contact Codever for sync, and the hint
-  about title and tags describes the actual sync state.
+- `desktop-vault-notes`: the app may contact Codever for sync, the hint about
+  title and tags describes the actual sync state, and copied links to notes
+  stay in the clipboard.
 - `desktop-vault-access`: turning on sync also needs the recovery key setup.
 - `mcp-note-creation`: encrypted notes can be found but not read or changed.
 - `resource-sharing`: encrypted notes cannot be shared.

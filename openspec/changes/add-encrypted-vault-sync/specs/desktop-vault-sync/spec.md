@@ -188,10 +188,11 @@ notes that were deleted since. The app SHALL say this before restoring.
 - **THEN** notes changed online since show their online version, without
   conflict copies
 
-### Requirement: Open a note from the web
+### Requirement: Open a note through a link
 
-The app SHALL open a note through a link from the web app. The link SHALL
-only be able to show a note, and SHALL respect the app lock.
+The app SHALL open a note through a link, from the web app or any other
+place. The link SHALL only be able to show a note, and SHALL respect the app
+lock.
 
 #### Scenario: Note exists
 - **WHEN** the user follows such a link on a computer that has the note
@@ -200,3 +201,18 @@ only be able to show a note, and SHALL respect the app lock.
 #### Scenario: Unknown note
 - **WHEN** the link is malformed or the note is not on this computer
 - **THEN** the app says so and does nothing else
+
+#### Scenario: Link inside an encrypted note
+- **WHEN** the user clicks such a link in a note in the app
+- **THEN** the app shows the linked note
+
+### Requirement: Copy a link to a note
+
+The user SHALL be able to copy a link to a note, with sync on or off. The
+link SHALL contain only the note's random ID, and MUST NOT contain its title,
+tags or content.
+
+#### Scenario: Link is copied
+- **WHEN** the user copies the link of a note and opens it on a computer that
+  has the note
+- **THEN** the app shows that note

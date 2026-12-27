@@ -48,8 +48,13 @@
   component tests
 - [ ] 4.3 Adapt the delete confirmation and the notes export dialog; verify
   with component tests
-- [ ] 4.4 Add "Open in desktop app" and the download page; verify with a
-  component test for the link, and manually with the app installed
+- [ ] 4.4 Add "Open in desktop app" with the link to get the app next to it,
+  the text for devices without a desktop app, and the download page; verify
+  with component tests for a Mac, a phone and an iPad, and manually with the
+  app installed
+- [ ] 4.5 Allow links to encrypted notes in the content of normal notes;
+  verify with unit tests that this exact form is kept and that other schemes
+  and forms are still removed
 
 ## 5. Desktop login
 
@@ -83,10 +88,12 @@
   online copy; verify with tests on two vault folders
 - [ ] 6.9 Show the sync state, notes that are only local, and problems;
   verify with component tests per state
-- [ ] 6.10 Open notes from web links; verify with tests for valid, unknown
-  and malformed links and for a locked vault
+- [ ] 6.10 Open notes from links, also inside notes of the app; verify with
+  tests for valid, unknown and malformed links and for a locked vault
 - [ ] 6.11 Update the editor hint for sync on and off; verify with component
   tests
+- [ ] 6.12 Add "Copy link" to notes; verify with unit tests that the link has
+  only the ID, and that the clipboard is not cleared after copying it
 
 ## 7. Beta release
 

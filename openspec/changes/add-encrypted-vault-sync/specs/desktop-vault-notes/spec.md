@@ -46,3 +46,23 @@ that they would become readable online if the user turned sync on.
 - **WHEN** the user creates or edits a note while sync is off
 - **THEN** the editor says that title and tags are encrypted on this computer
   and would become readable online with sync
+
+### Requirement: Clear copied values
+
+Text copied with a copy action of the app SHALL be removed from the clipboard
+after 60 seconds, and when the vault locks or the app quits. The app MUST NOT
+remove other text that was copied since. A copied link to a note contains
+nothing sensitive and SHALL stay in the clipboard.
+
+#### Scenario: Clipboard still has the value
+- **WHEN** 60 seconds pass after copying a field and the clipboard is
+  unchanged
+- **THEN** the clipboard is cleared
+
+#### Scenario: Something else was copied
+- **WHEN** the user copies other text before the 60 seconds pass
+- **THEN** that text stays in the clipboard
+
+#### Scenario: Link to a note was copied
+- **WHEN** 60 seconds pass after copying the link to a note
+- **THEN** the link is still in the clipboard
