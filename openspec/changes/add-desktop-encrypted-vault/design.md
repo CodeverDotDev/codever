@@ -156,6 +156,25 @@ paths. The main process validates every call and its sender.
 With the app lock on, locking reloads the renderer after its unsaved changes
 are saved as a draft, so that no decrypted note stays in the page.
 
+**Starting the app must not be a way to the key.** The Keychain trusts the
+app, so another program, such as a script or an AI agent with terminal
+access, could start it with debugging options and run its own code in it,
+without a Keychain prompt. Electron allows this by default. Release builds
+therefore:
+
+- switch off the fuses `runAsNode`, `nodeOptions` and `nodeCliInspect`
+- switch on `onlyLoadAppFromAsar` and `embeddedAsarIntegrityValidation`, so
+  that only the app's own unmodified code is loaded
+- quit before reading any key if started with a command-line switch that the
+  app does not know, such as `--remote-debugging-port`, for which there is no
+  fuse
+- use the hardened runtime of macOS without exceptions for foreign libraries
+  or debugging
+
+Playwright controls Electron through these debugging options. The UI tests
+therefore use a separate test build with its own name, Keychain entry and
+vault folder. The release build has its own test for the points above.
+
 ### 7. Drafts
 
 The renderer sends unsaved changes to the main process 2 seconds after typing
@@ -237,9 +256,10 @@ vault does not use `HttpClientLocalStorageService` or `localStorage`.
 - [A user loses both passphrase and recovery key] → With the app lock off,
   the vault still opens and a new passphrase can be set. With it on, the
   notes are lost. Setup says so and checks the recovery key.
-- [The Keychain does not stop every program: malware can control the app or
-  trick the user into allowing access] → The documentation says so and
-  recommends the app lock for very sensitive notes.
+- [The Keychain does not stop every program: malware, or an AI agent that may
+  control the screen, can use the open app or trick the user into allowing
+  access] → The documentation says so and recommends the app lock for very
+  sensitive notes.
 - [Keychain access depends on the app's name and signature, so changing
   either can make the device copy unreadable] → Fix both before the first
   beta. The passphrase or recovery key still opens the vault.

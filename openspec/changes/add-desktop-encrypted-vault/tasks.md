@@ -15,6 +15,11 @@
 - [ ] 1.6 Create the core module from design decision 10 with a lint rule
   against Electron and Node imports; verify that lint fails for a test import
   and that a core unit test runs without Electron
+- [ ] 1.7 Protect the packaged app against being started for debugging, as in
+  design decision 6, and add the separate test build; verify with a script
+  that tries `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, `--inspect`,
+  `--remote-debugging-port` and changed app code on the packaged app, and
+  that none of them runs foreign code or opens the vault
 
 ## 2. Vault format and keys
 
@@ -99,7 +104,8 @@
   rendering; verify that all serious findings are fixed
 - [ ] 6.5 Sign and notarize the Apple silicon and Intel builds; verify that a
   downloaded build opens on another Mac without a warning about an unknown
-  developer, and that an updated build still opens the vault from the Keychain
+  developer, that an updated build still opens the vault from the Keychain,
+  and that the script from task 1.7 passes on the signed build
 - [ ] 6.6 Write the user guide, covering recovery, backups, FileVault and what
   is not protected with and without the app lock, and add the app to
   `AGENTS.md`; verify by following the guide from installation to restore
