@@ -112,3 +112,8 @@
 - [ ] 6.6 Write the user guide, covering recovery, backups, FileVault and what
   is not protected with and without the app lock, and add the app to
   `AGENTS.md`; verify by following the guide from installation to restore
+- [ ] 6.7 Test the signed build from task 6.5 in the App Sandbox of macOS;
+  verify that the vault, the Keychain, the single running instance, links,
+  import, backup, restore and export work, and that the app cannot read a
+  file the user did not pick; record in `design.md` whether it is used, and
+  if not, why

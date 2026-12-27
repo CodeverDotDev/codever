@@ -203,6 +203,14 @@ macOS builds for Apple silicon and Intel are signed and notarized. There are
 no automatic updates, which keeps the "no requests" promise simple. The menu
 has a "Check for updates" item that opens the download page in the browser.
 
+Chromium's sandbox confines only the renderer. The main process has all rights
+of the user's account. The App Sandbox of macOS would confine it as well: the
+app could then reach only its own folder and files the user picks. It needs a
+signed build. Whether it works outside the Mac App Store has to be tested,
+since Electron documents its support for such apps, such as access to picked
+files, for its Mac App Store build. It also moves the vault folder, so the
+decision must be made before the first beta.
+
 ### 10. A core module without Electron or Node
 
 Encryption, the note format, validation and search live in
