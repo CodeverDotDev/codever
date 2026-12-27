@@ -92,8 +92,9 @@
   finds none
 - [ ] 6.2 Check speed with 2,000 notes and 20 large notebooks; verify search
   answers within 200 ms and record the opening time in the README
-- [ ] 6.3 Build and test the vault in CI; verify the workflow passes on a
-  pull request
+- [ ] 6.3 Build and test the vault in CI on macOS, and run the core module's
+  tests on macOS, Windows and Linux; verify the workflow passes on a pull
+  request with all three systems
 - [ ] 6.4 Run a security review of the key handling, preload API and
   rendering; verify that all serious findings are fixed
 - [ ] 6.5 Sign and notarize the Apple silicon and Intel builds; verify that a
