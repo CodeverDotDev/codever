@@ -16,10 +16,11 @@
   against Electron and Node imports; verify that lint fails for a test import
   and that a core unit test runs without Electron
 - [x] 1.7 Protect the packaged app against being started for debugging, as in
-  design decision 6 except for the hardened runtime (task 6.5), and add the separate test build; verify with a script
-  that tries `ELECTRON_RUN_AS_NODE`, `NODE_OPTIONS`, `--inspect`,
-  `--remote-debugging-port` and changed app code on the packaged app, and
-  that none of them runs foreign code or opens the vault
+  design decision 6 except for the hardened runtime (task 6.5), and add the
+  separate test build; verify with a script that tries `ELECTRON_RUN_AS_NODE`,
+  `NODE_OPTIONS`, `--inspect`, `--remote-debugging-port` and changed app code
+  on the packaged app, and that none of them runs foreign code or opens the
+  vault
 
 ## 2. Vault format and keys
 
