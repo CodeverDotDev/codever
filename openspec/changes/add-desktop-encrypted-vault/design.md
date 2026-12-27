@@ -19,13 +19,15 @@ proposed. What shapes the design in the current code:
 **Goals:**
 
 - Protect notes when someone gets the files, a backup or the switched-off
-  computer.
+  computer, and hinder other programs of the same user from reading them.
+- Need no passphrase in daily use.
 - Keep keys and file access out of the part that renders note content.
 - Let later sync read existing vaults without a migration.
 
 **Non-Goals:**
 
-- Protection against malware or another person using the unlocked computer.
+- Protection against malware on the computer, or, while the app lock is off,
+  against another person using the unlocked computer.
 - Hiding the number of notes, their approximate size and file times from
   someone who has the files.
 - Designing the sync protocol or the server's data model.
@@ -58,20 +60,35 @@ and renderer, so the web component stays as it is.
 ### 3. Keys
 
 ```
-passphrase --Argon2id--> key A --+
-                                 +--unwraps--> vault key --> encrypts notes
-recovery key ---hash---> key B --+
+Keychain (default) ---> device key --+
+passphrase --Argon2id--> key A ------+--unwraps--> vault key --> notes
+recovery key ---hash---> key B ------+
 ```
 
 - The vault key is 256 random bits and never changes in this version.
-- Key A and key B each encrypt a copy of it, stored in the vault header.
-  Changing the passphrase or recovery key rewrites only that copy.
+- By default, Electron's `safeStorage` encrypts a copy of it with a key from
+  the macOS Keychain. This copy is in `device.json`, works only on this Mac
+  and is never part of a backup.
+- Key A and key B exist only after the user sets up a passphrase. Each
+  encrypts another copy, stored in the vault header. Changing the passphrase
+  or recovery key rewrites only that copy.
+- Turning on the app lock deletes the device copy, so the lock is not just a
+  screen in front of an open vault. Turning it off creates the copy again.
+- If the Keychain is unavailable, no vault is created. The key is never
+  saved unprotected as a fallback.
 - Argon2id starts at 256 MiB and 3 passes. The salt and parameters are in the
   header. The app rejects parameters outside fixed bounds, so that an altered
   header can neither weaken new keys nor exhaust memory.
 - The recovery key is 256 random bits, shown in groups with a checksum.
 - Encryption is XChaCha20-Poly1305 with a random nonce per write.
-- All of it comes from libsodium. There is no self-made cryptography.
+- Apart from the Keychain-protected copy, all of it comes from libsodium.
+  There is no self-made cryptography.
+
+*Alternative:* always require a passphrase. It protects better, but every
+start or lock would need it, for a benefit many users get from FileVault and
+their Mac's own lock. *Alternative:* plain local files that are encrypted only
+for sync. Any program of the user could read them, and sync needs the
+encrypted format anyway.
 
 *Alternative:* encrypt directly with the passphrase key. Every passphrase
 change would rewrite all notes, and a recovery key would be impossible.
@@ -82,7 +99,9 @@ renderer, and would put keys next to rendered content.
 
 ```
 vault/
-  vault.json          format version, vault ID, KDF settings, wrapped keys
+  vault.json          format version, vault ID, KDF settings, keys A and B's
+                      copies of the vault key, if set up
+  device.json         Keychain-protected copy of the vault key, app lock
   notes/<uuid>.json   note record
   drafts/<uuid>.json  encrypted draft
 ```
@@ -112,7 +131,7 @@ could lose all of it.
 
 ### 5. Search in memory
 
-After unlocking, the main process decrypts all notes once and builds an
+After opening the vault, the main process decrypts all notes once and builds an
 in-memory list of searchable text. Raw notebooks are read only when opened.
 Locking drops the list. Nothing is indexed on disk.
 
@@ -133,8 +152,8 @@ paths. The main process validates every call and its sender.
   text.
 - Development tools are disabled in release builds.
 
-Locking reloads the renderer after its unsaved changes are saved as a draft,
-so that no decrypted note stays in the page.
+With the app lock on, locking reloads the renderer after its unsaved changes
+are saved as a draft, so that no decrypted note stays in the page.
 
 ### 7. Drafts
 
@@ -145,12 +164,14 @@ at most 1 second even without an answer.
 
 ### 8. Backup, restore and export
 
-A backup is one file with the header, all readable note records and an
+A backup needs keys A and B, since the device copy is useless on another
+computer. It is one file with the header, all readable note records and an
 authenticated list of its contents, so missing records are noticed. Records
 are copied encrypted. Drafts are not included, and the backup screen says so.
 
 Restore works in a new folder. Only after every record is checked does that
-folder take the vault's place, and the old one is renamed.
+folder take the vault's place, and the old one is renamed. A new device copy
+is created unless the app lock is on.
 
 The readable export makes safe, unique file names from titles and writes to a
 new folder.
@@ -168,8 +189,18 @@ vault does not use `HttpClientLocalStorageService` or `localStorage`.
 
 ## Risks / Trade-offs
 
-- [A user loses both passphrase and recovery key] → The notes are lost.
-  Setup says so and checks the recovery key before finishing.
+- [The Mac or its Keychain entry is lost before the first backup] → The notes
+  are lost. First start says so, and the backup reminder appears as soon as
+  there are notes.
+- [A user loses both passphrase and recovery key] → With the app lock off,
+  the vault still opens and a new passphrase can be set. With it on, the
+  notes are lost. Setup says so and checks the recovery key.
+- [The Keychain does not stop every program: malware can control the app or
+  trick the user into allowing access] → The documentation says so and
+  recommends the app lock for very sensitive notes.
+- [Keychain access depends on the app's name and signature, so changing
+  either can make the device copy unreadable] → Fix both before the first
+  beta. The passphrase or recovery key still opens the vault.
 - [A weak passphrase can be guessed from stolen files] → Argon2id and the
   minimum length slow this down but cannot prevent it. The sync phase must
   decide whether a new computer also needs a generated secret.
@@ -190,12 +221,14 @@ vault does not use `HttpClientLocalStorageService` or `localStorage`.
 
 ## Migration Plan
 
-Nothing existing is migrated. The app is released separately from the web app
-and API, first as a beta download. If a release is faulty, the previous one
+Nothing existing is migrated. This change ends with an internal
+build. The first public beta follows with the sync change, and is released
+separately from the web app and API. If a release is faulty, the previous one
 can be installed again as long as the format version is the same. An app that
 finds a newer format version refuses to open the vault and changes nothing.
 
 ## Open Questions
 
 - Where are downloads published: GitHub releases or codever.dev?
-- Is "Codever Vault" the final name?
+- Is "Codever Vault" the final name? It must be settled before the first
+  beta, because the Keychain entry depends on it.

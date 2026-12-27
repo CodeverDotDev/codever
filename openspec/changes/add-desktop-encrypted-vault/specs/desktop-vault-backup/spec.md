@@ -7,14 +7,21 @@ lets them take their notes out of the app in a readable form at any time.
 
 ### Requirement: Create an encrypted backup
 
-In an unlocked vault the user SHALL be able to save the whole vault to one
-encrypted file. The file SHALL open with the passphrase or recovery key that
-was valid when it was made, and MUST NOT reveal titles, tags or content.
+In an open vault the user SHALL be able to save the whole vault to one
+encrypted file. If no passphrase exists, the user SHALL set one up first. The
+file MUST be usable without the computer it was made on. It SHALL open with the
+passphrase or recovery key that was valid when it was made, and MUST NOT reveal
+titles, tags or content.
 
 #### Scenario: Backup is saved
 - **WHEN** the user creates a backup at a chosen location
 - **THEN** one file with all readable notes is saved there and the app shows
   the backup date
+
+#### Scenario: First backup without a passphrase
+- **WHEN** the user creates a backup and has no passphrase yet
+- **THEN** the app sets up the passphrase and recovery key before it saves
+  the backup
 
 #### Scenario: Backup cannot be written
 - **WHEN** the location is full or not writable
@@ -28,7 +35,7 @@ dismissed for 7 days if there is no backup, or if notes changed and the last
 backup is older than 30 days.
 
 #### Scenario: No backup yet
-- **WHEN** the user unlocks a vault that has notes but no backup
+- **WHEN** the user opens a vault that has notes but no backup
 - **THEN** the app shows the reminder with an action to create a backup
 
 ### Requirement: Restore a backup
@@ -36,12 +43,15 @@ backup is older than 30 days.
 The user SHALL be able to restore a backup on a computer with or without a
 vault. The backup SHALL be opened and checked completely before anything is
 replaced. If a vault exists, the user SHALL confirm the replacement, and the
-app SHALL keep the previous vault files until the user removes them.
+app SHALL keep the previous vault files until the user removes them. The
+computer's app lock setting SHALL stay as it is, which is off without an
+existing vault.
 
 #### Scenario: Restore on a new computer
 - **WHEN** the user selects a valid backup and enters its passphrase or
   recovery key
-- **THEN** all notes from the backup are available
+- **THEN** all notes from the backup are available, and the vault opens
+  without a passphrase from the next start on
 
 #### Scenario: Restore over an existing vault
 - **WHEN** the user restores a valid backup and confirms the replacement
@@ -54,17 +64,17 @@ app SHALL keep the previous vault files until the user removes them.
 
 ### Requirement: Export readable notes
 
-The user SHALL be able to export all notes as readable files after entering
-the passphrase and confirming a warning that the export is not encrypted. The
-export SHALL contain a `.md` or `.ipynb` file per note and one JSON file with
-all note fields.
+The user SHALL be able to export all notes as readable files after confirming a
+warning that the export is not encrypted. While the app lock is on, the export
+SHALL also require the passphrase. It SHALL contain a `.md` or `.ipynb` file
+per note and one JSON file with all note fields.
 
 #### Scenario: Export is confirmed
-- **WHEN** the user enters the passphrase, confirms the warning and chooses a
-  folder
+- **WHEN** the user confirms the warning, enters the passphrase if required,
+  and chooses a folder
 - **THEN** a new folder there contains every readable note, including its
   tags and copyable fields
 
 #### Scenario: Passphrase is wrong
-- **WHEN** the user enters a wrong passphrase
+- **WHEN** the app lock is on and the user enters a wrong passphrase
 - **THEN** nothing is exported

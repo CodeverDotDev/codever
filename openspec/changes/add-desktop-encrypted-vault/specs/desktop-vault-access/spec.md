@@ -1,108 +1,155 @@
 ## Purpose
 
-Lets a user create a vault on their own computer that only they can open,
-keeps it locked when they are away, and lets them regain access without
-Codever being able to.
+Lets a user keep an encrypted vault on their own computer that opens without
+extra steps, add a passphrase lock if they want one, and regain access
+without Codever being able to.
 
 ## ADDED Requirements
 
-### Requirement: Create a vault without an account
+### Requirement: Create a vault without an account or passphrase
 
-On first start the app SHALL let the user create a vault by choosing a
-passphrase of at least 12 characters and entering it twice. It MUST NOT
-require a Codever account or an internet connection. It SHALL state that
-Codever cannot reset the passphrase.
+On first start the app SHALL create an encrypted vault whose key is protected
+by the system's key store. It MUST NOT require a passphrase, a Codever
+account or an internet connection. It SHALL state that the notes exist only
+on this computer until the user makes a backup.
 
 #### Scenario: Vault is created offline
-- **WHEN** a user without an internet connection enters the same valid
-  passphrase twice and completes setup
-- **THEN** an empty vault is created and unlocked
+- **WHEN** a user without an internet connection starts the app for the first
+  time
+- **THEN** an empty encrypted vault is created and open, without the user
+  choosing a passphrase
 
-#### Scenario: Passphrase is too short or does not match
-- **WHEN** the passphrase has fewer than 12 characters or the two entries
-  differ
+#### Scenario: System key store is unavailable
+- **WHEN** the system's key store cannot be used at first start
 - **THEN** the app explains the problem and creates no vault
 
-### Requirement: Recovery key at setup
+### Requirement: Open the vault without a passphrase by default
 
-Setup SHALL show a randomly generated recovery key that the user can copy or
-save to a file. Setup SHALL finish only after the user re-enters a requested
-part of the key. The app MUST NOT store the key in readable form.
+While the app lock is off, the vault SHALL open when the app starts, using
+the system's key store. If the key cannot be read, the app SHALL leave the
+vault unchanged, and offer the passphrase or recovery key if they are set up.
 
-#### Scenario: User confirms the recovery key
-- **WHEN** the user enters the requested part of the key correctly
-- **THEN** setup finishes and the key is no longer shown
+#### Scenario: App is started again
+- **WHEN** the app lock is off and the user starts the app
+- **THEN** the vault opens with its notes and asks for no passphrase
 
-#### Scenario: User enters the wrong part
-- **WHEN** the entered part does not match
-- **THEN** setup does not finish and the user can view the key again
+#### Scenario: Key is missing but a passphrase exists
+- **WHEN** the key cannot be read and the user enters the passphrase or
+  recovery key
+- **THEN** the vault opens and its key is saved in the system's key store
+  again, unless the app lock is on
 
-### Requirement: Unlock with the passphrase
+#### Scenario: Key is missing and no passphrase exists
+- **WHEN** the key cannot be read and no passphrase was set up
+- **THEN** the app explains that the vault cannot be opened, changes nothing,
+  and offers to try again or restore a backup
 
-A locked vault SHALL open only with the current passphrase or recovery key.
-While it is locked, the app MUST NOT show titles, tags, content or the
-number of notes.
+### Requirement: Set up a passphrase and recovery key when needed
 
-#### Scenario: Correct passphrase
-- **WHEN** the user enters the current passphrase
-- **THEN** the vault opens and shows its notes
+The app SHALL ask for a passphrase the first time the user creates an
+encrypted backup or turns on the app lock. The passphrase SHALL have at least
+12 characters and be entered twice. The app SHALL then show a randomly
+generated recovery key that the user can copy or save, and finish only after
+the user re-enters a requested part of it. It SHALL state that Codever cannot
+reset either of them, and MUST NOT store them in readable form.
+
+#### Scenario: Setup is completed
+- **WHEN** the user enters a valid passphrase twice and the requested part of
+  the recovery key
+- **THEN** both are active, the recovery key is no longer shown, and the
+  backup or app lock continues
+
+#### Scenario: Input is not valid
+- **WHEN** the passphrase is too short, its entries differ, or the part of
+  the recovery key is wrong
+- **THEN** the app explains the problem and setup does not finish
+
+#### Scenario: Setup is cancelled
+- **WHEN** the user cancels before finishing
+- **THEN** no passphrase or recovery key is active, no backup is made and the
+  app lock stays off
+
+### Requirement: Optional app lock
+
+The user SHALL be able to turn on an app lock, which is off by default. While
+it is on, the vault SHALL open only with the passphrase or recovery key, and
+the system's key store alone MUST NOT be enough. While the vault is locked,
+the app MUST NOT show titles, tags, content or the number of notes. Turning
+the lock off SHALL require the passphrase.
+
+#### Scenario: App lock is on
+- **WHEN** the app lock is on and the user starts the app
+- **THEN** no note data is shown until the user enters the passphrase or
+  recovery key
 
 #### Scenario: Wrong passphrase
 - **WHEN** the user enters a wrong passphrase
 - **THEN** the vault stays locked, its data is unchanged, and the app says
   that the passphrase is wrong
 
-### Requirement: Regain access with the recovery key
-
-The user SHALL be able to open the vault with the recovery key, and SHALL
-then have to set a new passphrase. The old passphrase SHALL stop opening the
-vault, and all notes SHALL be kept.
-
-#### Scenario: Forgotten passphrase
-- **WHEN** the user enters a valid recovery key and sets a new passphrase
-- **THEN** the vault opens with all notes, and later unlocks accept only the
-  new passphrase or the recovery key
-
-#### Scenario: Invalid recovery key
-- **WHEN** the user enters an invalid recovery key
-- **THEN** the vault stays locked and no passphrase can be set
-
-### Requirement: Change the passphrase and recovery key
-
-In an unlocked vault, the user SHALL be able to change the passphrase or
-replace the recovery key after entering the current passphrase. The app
-SHALL state that earlier backups still open with the credentials that were
-valid when they were made.
-
-#### Scenario: Passphrase is changed
-- **WHEN** the user enters the current passphrase and a valid new one
-- **THEN** only the new passphrase opens the vault from then on, and the
-  recovery key stays valid
-
-#### Scenario: Recovery key is replaced
-- **WHEN** the user replaces the recovery key and confirms the new one
-- **THEN** the old recovery key no longer opens the vault
-
-#### Scenario: Current passphrase is wrong
-- **WHEN** the user enters a wrong current passphrase
-- **THEN** neither the passphrase nor the recovery key changes
+#### Scenario: App lock is turned off
+- **WHEN** the user turns the lock off and enters the passphrase
+- **THEN** the vault opens without a passphrase from the next start on
 
 ### Requirement: Lock automatically
 
-The vault SHALL lock after a period without input in the app, when the
-computer sleeps, when its screen locks, when the app quits, and when the
-user chooses to lock it. The period SHALL be 5 minutes by default, and the
-user SHALL be able to choose 1, 5, 15 or 60 minutes.
+While the app lock is on, the vault SHALL lock after a period without input
+in the app, when the computer sleeps, when its screen locks, when the app
+quits, and when the user chooses to lock it. The period SHALL be 5 minutes by
+default, and the user SHALL be able to choose 1, 5, 15 or 60 minutes.
 
 #### Scenario: Inactivity
-- **WHEN** the chosen period passes without input in the app
+- **WHEN** the app lock is on and the chosen period passes without input
 - **THEN** the vault locks and no note data stays visible
 
 #### Scenario: Computer sleeps
-- **WHEN** the computer sleeps or its screen locks while the vault is open
+- **WHEN** the app lock is on and the computer sleeps or its screen locks
 - **THEN** the vault is locked when the user returns
+
+#### Scenario: App lock is off
+- **WHEN** the app lock is off and the period passes or the computer sleeps
+- **THEN** the vault stays open
 
 #### Scenario: Unsaved changes when locking
 - **WHEN** the vault locks while a note has unsaved changes
 - **THEN** the changes are kept as an encrypted draft and offered after the
   next unlock
+
+### Requirement: Regain access with the recovery key
+
+After opening a vault with the recovery key, the user SHALL have to set a new
+passphrase. The old passphrase SHALL stop opening the vault, and all notes
+SHALL be kept.
+
+#### Scenario: Forgotten passphrase
+- **WHEN** the user enters a valid recovery key and sets a new passphrase
+- **THEN** the vault opens with all notes, and only the new passphrase and
+  the recovery key are accepted from then on
+
+#### Scenario: Invalid recovery key
+- **WHEN** the user enters an invalid recovery key
+- **THEN** the vault does not open and no passphrase can be set
+
+### Requirement: Change the passphrase and recovery key
+
+In an open vault with a passphrase, the user SHALL be able to change the
+passphrase or replace the recovery key. While the app lock is on, this SHALL
+require the current passphrase. The app SHALL state that earlier backups
+still open with the credentials that were valid when they were made.
+
+#### Scenario: Passphrase is changed
+- **WHEN** the user sets a valid new passphrase
+- **THEN** the old passphrase is no longer accepted and the recovery key
+  stays valid
+
+#### Scenario: Recovery key is replaced
+- **WHEN** the user replaces the recovery key and confirms the new one
+- **THEN** the old recovery key no longer opens the vault
+
+#### Scenario: Forgotten passphrase while the app lock is off
+- **WHEN** the app lock is off and the user sets a new passphrase
+- **THEN** the current passphrase is not required
+
+#### Scenario: Current passphrase is wrong
+- **WHEN** the app lock is on and the user enters a wrong current passphrase
+- **THEN** neither the passphrase nor the recovery key changes

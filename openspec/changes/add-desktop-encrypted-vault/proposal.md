@@ -9,12 +9,14 @@ encrypted notes as a paid feature.
 
 - Add a desktop app, Codever Vault, for macOS first. It holds only encrypted
   notes and works without a Codever account or an internet connection.
-- Protect the vault with a passphrase, and give the user a recovery key at
-  setup. Nobody else, including Codever, can open the vault.
+- Encrypt the vault with a key kept in the macOS Keychain, so that it opens
+  without a passphrase. Codever never has the key.
+- Ask for a passphrase, and create a recovery key, only when the user makes
+  an encrypted backup or turns on the optional app lock.
 - Create, edit, tag, search and delete Markdown notes with copyable fields,
   and import `.md` and `.ipynb` files.
-- Lock the vault after inactivity, when the computer sleeps or its screen
-  locks, and on request.
+- With the app lock on, lock the vault after inactivity, when the computer
+  sleeps or its screen locks, and on request.
 - Keep unsaved changes as encrypted drafts only.
 - Add encrypted backup and restore, and a readable export.
 - Store notes in a versioned format that later sync can use without
@@ -29,19 +31,30 @@ Confirmed with the user on 2026-12-25:
 - Once sync exists, title and tags are readable online so that they stay
   searchable there. All other note data stays encrypted.
 
+Confirmed on 2026-12-27:
+
+- The vault key is kept in the Keychain by default, and the passphrase lock
+  is optional. Encryption on disk protects copied files and hinders other
+  programs, and must not make daily use harder.
+- This change is an internal milestone. The first public beta is the vault
+  together with sync, because local encryption alone does not set Codever
+  apart from other apps. What does is finding sensitive notes in the same
+  search as bookmarks and normal notes.
+
 Proposed defaults, open to change in review:
 
 - Electron, in `apps/codever-desktop` of this repository.
 - macOS as the first platform.
 - Title and tags are encrypted on disk as well.
-- Lock after 5 minutes of inactivity by default.
+- With the app lock on, lock after 5 minutes of inactivity by default.
 - The app itself is free. A later subscription would pay for sync, and
   ending it must never stop users from reading or exporting their notes.
 
 ### Later phases, not part of this change
 
 1. Sync of encrypted notes, with Keycloak login only for syncing and locked
-   cards in the web app, first for allowlisted users.
+   cards in the web app, first for allowlisted users. It is planned as its
+   own change and completes the first public beta.
 2. Billing for sync.
 
 ### Out of scope
@@ -54,8 +67,8 @@ could not remove their old plaintext from database backups.
 
 ### New Capabilities
 
-- `desktop-vault-access`: creating, unlocking and locking the vault, and
-  regaining access with the recovery key.
+- `desktop-vault-access`: creating and opening the vault, the passphrase and
+  recovery key, and the optional app lock.
 - `desktop-vault-notes`: working with encrypted notes offline, including
   search, import, drafts, copying and privacy while rendering.
 - `desktop-vault-backup`: encrypted backup, restore and readable export.
@@ -73,7 +86,7 @@ None. The behavior of the web app and the API does not change.
 - **APIs and Mongoose models**: no changes.
 - **Dependencies**: Electron, its packaging tool and a libsodium build, in
   `apps/codever-desktop` only.
-- **Release**: needs an Apple Developer membership to sign and notarize the
-  app, and a place to publish downloads.
+- **Release**: no public release in this phase. Signing and notarizing need
+  an Apple Developer membership. The beta needs a place for downloads.
 - **Legal**: Codever receives no data from the app in this phase. The sync
   phase will need Privacy Policy and Terms changes.

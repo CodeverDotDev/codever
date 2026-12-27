@@ -7,7 +7,7 @@ nothing readable on disk and nothing sent over the network.
 
 ### Requirement: Manage encrypted notes
 
-In an unlocked vault the user SHALL be able to create, view, edit and delete
+In an open vault the user SHALL be able to create, view, edit and delete
 Markdown notes with a title, content, tags, a reference and copyable fields.
 Title and content SHALL be required. The limits SHALL match online notes:
 100,000 characters of content, 13 unique tags, and 10 copyable fields with
@@ -16,7 +16,7 @@ trimmed and saved in lowercase.
 
 #### Scenario: Note is saved
 - **WHEN** the user saves a note with a title and content
-- **THEN** the note is in the vault after the app is restarted and unlocked
+- **THEN** the note is in the vault after the app is restarted
 
 #### Scenario: Invalid note
 - **WHEN** the user saves a note without a title or content, or above a limit
@@ -47,7 +47,7 @@ SHALL report them, keep their files and MUST NOT show altered data as valid.
 All other notes SHALL stay usable.
 
 #### Scenario: One note is damaged
-- **WHEN** the user unlocks a vault in which one note's data was altered
+- **WHEN** the user opens a vault in which one note's data was altered
 - **THEN** the app reports one unreadable note and opens all other notes
 
 #### Scenario: App stops while saving
@@ -56,7 +56,7 @@ All other notes SHALL stay usable.
 
 ### Requirement: Search the whole vault
 
-In an unlocked vault, search SHALL cover title, tags, content, reference and
+In an open vault, search SHALL cover title, tags, content, reference and
 copyable fields, and the text extracted from notebooks. The user SHALL also
 be able to filter by tag.
 
@@ -90,12 +90,12 @@ original file is unchanged and still readable.
 ### Requirement: Encrypted drafts
 
 The app SHALL regularly keep unsaved changes to new and existing notes as
-encrypted drafts. After a restart or lock it SHALL offer them following the
-next unlock. Saving or discarding a note's changes SHALL remove its draft.
+encrypted drafts. After a restart or lock it SHALL offer them once the vault
+is open again. Saving or discarding a note's changes SHALL remove its draft.
 
 #### Scenario: App stops unexpectedly
 - **WHEN** the app stops at least 5 seconds after the last unsaved change
-- **THEN** that change is offered after the next unlock
+- **THEN** that change is offered when the vault is next open
 
 #### Scenario: Draft is discarded
 - **WHEN** the user discards a draft
@@ -104,8 +104,8 @@ next unlock. Saving or discarding a note's changes SHALL remove its draft.
 ### Requirement: Clear copied values
 
 Text copied with a copy action of the app SHALL be removed from the clipboard
-after 60 seconds, and when the vault locks. The app MUST NOT remove other
-text that was copied since.
+after 60 seconds, and when the vault locks or the app quits. The app MUST NOT
+remove other text that was copied since.
 
 #### Scenario: Clipboard still has the value
 - **WHEN** 60 seconds pass after copying a field and the clipboard is

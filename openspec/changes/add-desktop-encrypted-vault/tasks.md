@@ -11,37 +11,45 @@
 - [ ] 1.4 Add root scripts to start and test the desktop app; verify they
   work from the repository root
 - [ ] 1.5 Package an unsigned macOS build; verify that it starts and that
-  libsodium works in it
+  libsodium and the Keychain work in it
 
 ## 2. Vault format and keys
 
 - [ ] 2.1 Implement key derivation, key wrapping and the recovery key; verify
   with unit tests for right and wrong credentials, checksums and rejected
   parameters
-- [ ] 2.2 Measure Argon2id on the slowest supported Mac available and set the
+- [ ] 2.2 Implement the Keychain-protected device copy of the vault key;
+  verify with unit tests for a missing, unreadable and removed copy, and that
+  no key is saved when the Keychain is unavailable
+- [ ] 2.3 Measure Argon2id on the slowest supported Mac available and set the
   parameters; record the result in `design.md`
-- [ ] 2.3 Implement note encryption with authenticated IDs, part, version and
+- [ ] 2.4 Implement note encryption with authenticated IDs, part, version and
   revision; verify with unit tests that altered or swapped parts fail
-- [ ] 2.4 Implement the file store with atomic writes, deletion markers and a
+- [ ] 2.5 Implement the file store with atomic writes, deletion markers and a
   single running instance; verify with unit tests, including an interrupted
   write and a newer format version
-- [ ] 2.5 Document the format in `apps/codever-desktop/docs/vault-format.md`
+- [ ] 2.6 Document the format in `apps/codever-desktop/docs/vault-format.md`
   with a sample vault; verify a test opens the sample
 
 ## 3. Vault access
 
 - [ ] 3.1 Add the validated preload API and vault session in the main
-  process; verify with unit tests that note calls fail while locked and that
+  process; verify with unit tests that note calls fail while closed and that
   invalid input is rejected
-- [ ] 3.2 Build setup with passphrase and recovery key check; verify with
-  component tests for the setup scenarios
-- [ ] 3.3 Build unlock and recovery with a new passphrase; verify with
+- [ ] 3.2 Create the vault on first start and open it on later starts without
+  a passphrase; verify with a Playwright test that restarts the app
+- [ ] 3.3 Build the passphrase and recovery key setup; verify with component
+  tests for its scenarios, including cancelling
+- [ ] 3.4 Add the optional app lock with its unlock screen; verify with unit
+  tests that the device copy is gone while it is on
+- [ ] 3.5 Build opening with the passphrase or recovery key when the Keychain
+  key is missing, and setting a new passphrase after recovery; verify with
   component tests, and unit tests that the old passphrase fails
-- [ ] 3.4 Build changing the passphrase and replacing the recovery key;
+- [ ] 3.6 Build changing the passphrase and replacing the recovery key;
   verify with unit tests for all scenarios of that requirement
-- [ ] 3.5 Lock on inactivity, sleep, screen lock, quit and request, with the
-  setting for the period; verify with unit tests using simulated events, and
-  manually with real sleep
+- [ ] 3.7 With the app lock on, lock on inactivity, sleep, screen lock, quit
+  and request, with the setting for the period; verify with unit tests using
+  simulated events, also with the app lock off, and manually with real sleep
 
 ## 4. Notes
 
@@ -66,8 +74,9 @@
 
 ## 5. Backup and export
 
-- [ ] 5.1 Add encrypted backup and its reminder; verify with unit tests for
-  the content, failed writes and reminder dates
+- [ ] 5.1 Add encrypted backup and its reminder, with passphrase setup before
+  the first one; verify with unit tests for the content, failed writes and
+  reminder dates, and that the device copy is not included
 - [ ] 5.2 Add restore with complete checking and kept previous files; verify
   with unit tests for new, existing, damaged and wrong-credential cases
 - [ ] 5.3 Add the readable export; verify with a test that all fields are
@@ -79,14 +88,14 @@
   search, quits, and searches all app files for the plaintext; verify that it
   finds none
 - [ ] 6.2 Check speed with 2,000 notes and 20 large notebooks; verify search
-  answers within 200 ms and record the unlock time in the README
+  answers within 200 ms and record the opening time in the README
 - [ ] 6.3 Build and test the vault in CI; verify the workflow passes on a
   pull request
 - [ ] 6.4 Run a security review of the key handling, preload API and
   rendering; verify that all serious findings are fixed
 - [ ] 6.5 Sign and notarize the Apple silicon and Intel builds; verify that a
   downloaded build opens on another Mac without a warning about an unknown
-  developer
-- [ ] 6.6 Write the user guide, covering recovery, backups, FileVault and
-  what is not protected, and add the app to `AGENTS.md`; verify by following
-  the guide from download to restore
+  developer, and that an updated build still opens the vault from the Keychain
+- [ ] 6.6 Write the user guide, covering recovery, backups, FileVault and what
+  is not protected with and without the app lock, and add the app to
+  `AGENTS.md`; verify by following the guide from installation to restore
