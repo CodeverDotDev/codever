@@ -23,6 +23,8 @@ export default tseslint.config(
       },
     },
   },
+  // Keeps src/core free of Electron and Node, so that it can be tested without
+  // Electron and reused in another app. test/core-boundary.test.ts checks it.
   {
     files: ['src/core/**/*.ts'],
     ignores: ['**/*.test.ts'],

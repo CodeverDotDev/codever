@@ -13,6 +13,35 @@ so far it only starts, with an empty page. The plan is in
 - The vault screens are the Angular project `codever-vault` in
   `apps/codever-ui/src/vault`.
 
+## How it fits together
+
+If Electron is new to you: an app is a Node.js program and a Chromium browser
+in one package, split into separate processes.
+
+```
+main process (Node.js)              renderer process (Chromium)
++--------------------------+        +------------------------------+
+| src/main                 |        | Angular vault screens        |
+| files, Keychain, keys,   |        | no Node, no files, no network|
+| opens the window         |        |             |                |
+|                          |  IPC   |             v window.vault   |
+| ipcMain.handle(...)  <---+--------+--- src/preload               |
++--------------------------+        +------------------------------+
+```
+
+1. Electron starts `src/main/main.ts`.
+2. It protects the session and opens a window with `app://vault/index.html`.
+3. `src/main/app-protocol.ts` answers that address with the Angular files.
+4. `src/preload/preload.ts` runs before the page and offers it `window.vault`.
+5. When the page calls a function of it, a message goes to the main process,
+   which does the work and sends back the result.
+
+The code comments explain the details. A good order to read them: `main.ts`,
+`window.ts`, `app-protocol.ts`, `preload.ts`, `key-store.ts`, and then
+`scripts/package.mjs`. Electron's own introductions:
+[process model](https://www.electronjs.org/docs/latest/tutorial/process-model)
+and [security](https://www.electronjs.org/docs/latest/tutorial/security).
+
 ## Commands
 
 Run `npm install` here and in `apps/codever-ui` first. From the repository

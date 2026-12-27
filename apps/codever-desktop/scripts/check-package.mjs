@@ -30,6 +30,7 @@ const REFUSED = '[vault] refused';
 // The second message appears if another program uses the default port.
 const DEBUGGER = /Debugger listening|Starting inspector/;
 
+// Everything the check writes goes here and is deleted at the end.
 const work = await mkdtemp(path.join(tmpdir(), 'codever-vault-check-'));
 let failed = 0;
 
@@ -41,6 +42,7 @@ const report = (name, ok, output = '') => {
   }
 };
 
+// A Mac app is a folder. This is the program file inside it.
 const executable = (app) =>
   path.join(app, 'Contents/MacOS', path.basename(app, '.app'));
 
@@ -97,6 +99,10 @@ async function start(
   return { output, extra };
 }
 
+/**
+ * A foreign script that leaves a file behind when it runs. If the file exists
+ * after an attack, foreign code ran inside the app.
+ */
 async function payload(name) {
   const marker = path.join(work, `${name}.marker`);
   const file = path.join(work, `${name}.cjs`);
@@ -171,6 +177,7 @@ const checks = [
       const refused = output.includes(REFUSED) && !output.includes(READY);
       return { succeeded: extra || !refused, output };
     }),
+  // Changes text inside the app's code, as someone manipulating it would.
   async () => {
     const copy = path.join(work, 'changed/Codever Vault.app');
     await cp(packaged, copy, { recursive: true, verbatimSymlinks: true });
@@ -188,6 +195,7 @@ const checks = [
       output
     );
   },
+  // Puts a folder with other code in the place where Electron looks for it.
   async () => {
     const copy = path.join(work, 'replaced/Codever Vault.app');
     await cp(packaged, copy, { recursive: true, verbatimSymlinks: true });

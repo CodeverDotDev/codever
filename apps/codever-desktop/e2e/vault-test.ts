@@ -5,6 +5,9 @@ import { _electron, test as base } from '@playwright/test';
 import type { ElectronApplication, Page } from '@playwright/test';
 
 /**
+ * Playwright can control Electron like a browser: `page` is the window's page,
+ * and `app.evaluate` runs code in the main process.
+ *
  * Starts the test build with an empty vault folder. Links the app would open
  * in the system are recorded in `openedLinks` instead.
  */

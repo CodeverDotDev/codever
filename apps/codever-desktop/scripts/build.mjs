@@ -1,4 +1,10 @@
 // Bundles the app into build/<variant>: `node scripts/build.mjs dev|test|release`
+//
+// The result is a complete Electron app folder:
+//   package.json   its "main" tells Electron which file to start
+//   main.cjs       the main process
+//   preload.cjs    the preload script
+//   renderer/      the built Angular project codever-vault
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { build } from 'esbuild';
@@ -18,6 +24,10 @@ const { version, description, license } = JSON.parse(
 await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
+// esbuild puts each entry point and everything it imports, such as libsodium,
+// into one file, so the app needs no node_modules. "electron" stays outside
+// because Electron provides it at runtime. Both files are CommonJS (.cjs),
+// which sandboxed preload scripts require.
 await build({
   entryPoints: {
     main: path.join(root, 'src/main/main.ts'),

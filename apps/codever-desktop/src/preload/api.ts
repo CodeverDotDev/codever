@@ -1,4 +1,8 @@
-/** What the main process offers to the vault screens as `window.vault`. */
+/**
+ * What the main process offers to the vault screens as `window.vault`. This is
+ * the contract between both sides, and everything a page could ever call. All
+ * functions return promises, because each call is a message to another process.
+ */
 export interface VaultApi {
   getStatus(): Promise<VaultStatus>;
 }
