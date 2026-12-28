@@ -1,0 +1,76 @@
+<h2 class="h4">Restore a backup</h2>
+@if (summary(); as summary) {
+  <p>
+    The backup is complete. It is from
+    <strong>{{ summary.createdAt | date: 'medium' }}</strong> and has
+    <strong>{{ noteCount(summary.notes) }}</strong
+    >.
+  </p>
+  <p class="alert alert-warning">
+    It replaces all notes and unsaved changes in the vault on this computer.
+    The current vault files are kept in a folder of their own.
+  </p>
+  @if (action.error()) {
+    <p class="text-danger" role="alert">{{ action.error() }}</p>
+  }
+  <button
+    type="button"
+    class="btn btn-danger"
+    [disabled]="action.busy()"
+    (click)="restore()"
+  >
+    {{ action.busy() ? 'Restoring…' : 'Replace the vault' }}
+  </button>
+  <button
+    type="button"
+    class="btn btn-link"
+    [disabled]="action.busy()"
+    (click)="cancel()"
+  >
+    Cancel
+  </button>
+} @else if (fileName()) {
+  <p>
+    Enter the passphrase or recovery key that was valid when
+    <strong>{{ fileName() }}</strong> was made.
+  </p>
+  <app-credential-form
+    submitLabel="Check the backup"
+    [busy]="action.busy()"
+    [error]="action.error()"
+    (submitted)="check($event)"
+    (switched)="action.error.set('')"
+  />
+  <button
+    type="button"
+    class="btn btn-link px-0"
+    [disabled]="action.busy()"
+    (click)="cancel()"
+  >
+    Cancel
+  </button>
+} @else {
+  <p>
+    Choose the backup file. It is checked first, and nothing changes before you
+    confirm.
+  </p>
+  @if (action.error()) {
+    <p class="text-danger" role="alert">{{ action.error() }}</p>
+  }
+  <button
+    type="button"
+    class="btn btn-primary"
+    [disabled]="action.busy()"
+    (click)="choose()"
+  >
+    {{ action.busy() ? 'Please wait…' : 'Choose a file' }}
+  </button>
+  <button
+    type="button"
+    class="btn btn-link"
+    [disabled]="action.busy()"
+    (click)="cancel()"
+  >
+    Cancel
+  </button>
+}

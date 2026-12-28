@@ -110,9 +110,17 @@ export const decryptBody = (
 
 /** Reads a note file. The ID must be the one in the file's name. */
 export function parseNoteRecord(text: string, expectedId: string): NoteRecord {
-  const value = parseVersioned(text);
+  const record = toNoteRecord(parseVersioned(text));
+  if (record.id !== expectedId) {
+    throw new VaultError('damaged');
+  }
+  return record;
+}
+
+/** Checks the readable part of a record, from a note file or a backup. */
+export function toNoteRecord(value: Record<string, unknown>): NoteRecord {
   const { id, revision, deleted, meta, body } = value;
-  if (!isUuid(id) || id !== expectedId || !isPositiveInteger(revision)) {
+  if (!isUuid(id) || !isPositiveInteger(revision)) {
     throw new VaultError('damaged');
   }
   const info = { formatVersion: value.formatVersion as number, id, revision };

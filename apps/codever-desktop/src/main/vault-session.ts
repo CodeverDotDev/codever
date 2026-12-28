@@ -12,6 +12,14 @@
  * so the unit tests can run it with fakes.
  */
 import sodium from 'libsodium-wrappers-sumo';
+import type { Backup } from '../core/backup';
+import { checkBackup, createBackupLines } from '../core/backup';
+import type { BackupStatus } from '../core/backup-status';
+import {
+  dismissReminder,
+  isBackupDue,
+  statusAfterBackup,
+} from '../core/backup-status';
 import type { DeviceFile, KeyStore } from '../core/device-key';
 import {
   createDeviceFile,
@@ -34,8 +42,8 @@ import {
 } from '../core/keys';
 import type { LockPeriod } from '../core/limits';
 import { DEFAULT_LOCK_PERIOD } from '../core/limits';
-import type { NoteInput } from '../core/note';
-import type { NoteRecord } from '../core/note-record';
+import type { BackupSummary, NoteInput } from '../core/note';
+import type { NoteRecord, SavedNoteRecord } from '../core/note-record';
 import {
   createDeletedRecord,
   decryptBody,
@@ -50,6 +58,8 @@ import {
 import type { NoteFilter } from '../core/search';
 import { SearchIndex } from '../core/search';
 import type {
+  BackupInfo,
+  CopyResult,
   Credential,
   DraftList,
   NewRecoveryKey,
@@ -57,6 +67,14 @@ import type {
   NoteList,
   VaultState,
 } from '../preload/api';
+import { writeFileAtomically } from './atomic-file';
+import { readBackupFile } from './backup-file';
+import { writeExport } from './export-folder';
+import {
+  findPreviousVaults,
+  finishRestore,
+  replaceVaultFolder,
+} from './restore-folder';
 import { VaultStore } from './vault-store';
 
 export interface SessionOptions {
@@ -80,6 +98,13 @@ interface Pending extends NewRecoveryKey {
   header: VaultHeader;
 }
 
+/** A backup that the user wants to restore. */
+interface Restore {
+  backup: Backup;
+  /** Set once the backup was opened and checked completely. */
+  checked?: { vaultKey: Uint8Array; recovering: boolean; createdAt: string };
+}
+
 interface OpenVault {
   store: VaultStore;
   header: VaultHeader;
@@ -98,6 +123,7 @@ export class VaultSession {
   private vaultKey?: Uint8Array;
   private pending?: Pending;
   private notes?: LoadedNotes;
+  private restore?: Restore;
   private state: VaultState = { kind: 'failed', code: 'vault-closed' };
   private lastTask: Promise<unknown> = Promise.resolve();
 
@@ -131,6 +157,7 @@ export class VaultSession {
       }
       try {
         await prepareEncryption();
+        await finishRestore(this.options.folder);
         return (await VaultStore.exists(this.options.folder))
           ? await this.openExisting()
           : await this.createNew();
@@ -253,7 +280,12 @@ export class VaultSession {
       await this.saveDrafts();
     }
     return this.run(() => {
-      if (!this.vaultKey || !this.vault?.device?.appLock) {
+      if (!this.vault?.device?.appLock) {
+        return this.state;
+      }
+      // Also while the vault is locked: a checked backup has a key as well.
+      this.forgetRestore();
+      if (!this.vaultKey) {
         return this.state;
       }
       this.forgetKey();
@@ -292,6 +324,14 @@ export class VaultSession {
     // The readable text of all notes. JavaScript cannot overwrite texts, but
     // without a reference to them, their memory is freed.
     this.notes = undefined;
+    this.forgetRestore();
+  }
+
+  private forgetRestore(): void {
+    if (this.restore?.checked) {
+      wipe(this.restore.checked.vaultKey);
+    }
+    this.restore = undefined;
   }
 
   private showOpen(keyNotSaved = false): VaultState {
@@ -531,16 +571,11 @@ export class VaultSession {
 
   getNote(id: string): Promise<NoteDetails> {
     return this.run(async () => {
-      const { store, header, vaultKey } = this.requireOpen();
-      const record = await store.readNote(id);
+      const record = await this.requireOpen().store.readNote(id);
       if (!record || record.deleted) {
         throw new VaultError('note-missing');
       }
-      return {
-        id,
-        ...decryptMeta(vaultKey, header.vaultId, record),
-        ...decryptBody(vaultKey, header.vaultId, record),
-      };
+      return this.decryptRecord(record);
     });
   }
 
@@ -604,8 +639,12 @@ export class VaultSession {
     });
   }
 
+  private date(): Date {
+    return this.options.now?.() ?? new Date();
+  }
+
   private now(): string {
-    return (this.options.now?.() ?? new Date()).toISOString();
+    return this.date().toISOString();
   }
 
   // --- Drafts ---
@@ -672,5 +711,215 @@ export class VaultSession {
 
   discardDraft(id: string): Promise<void> {
     return this.run(() => this.requireOpen().store.removeDraft(id));
+  }
+
+  // --- Backup, restore and export ---
+
+  getBackupInfo(): Promise<BackupInfo> {
+    return this.run(async () => {
+      this.requireOpen();
+      const status = await this.readBackupStatus();
+      const { index } = await this.loadNotes();
+      const changes = index.find().map((note) => note.updatedAt);
+      return {
+        lastBackupAt: status?.lastBackupAt,
+        due: isBackupDue(status, changes, this.date()),
+        previousVaults: (await this.previousVaults()).length,
+      };
+    });
+  }
+
+  /** A damaged file only means that the user is reminded again. */
+  private readBackupStatus(): Promise<BackupStatus | undefined> {
+    return this.requireOpen()
+      .store.readBackupStatus()
+      .catch(() => undefined);
+  }
+
+  dismissBackupReminder(): Promise<void> {
+    return this.run(async () => {
+      const status = await this.readBackupStatus();
+      await this.requireOpen().store.writeBackupStatus(
+        dismissReminder(status, this.date())
+      );
+    });
+  }
+
+  /** Where the vaults are that a restore has replaced. */
+  previousVaults(): Promise<string[]> {
+    return findPreviousVaults(this.options.folder);
+  }
+
+  /**
+   * Saves the vault to one file. The records are copied encrypted, but each is
+   * decrypted once as a check: a damaged one would make the whole backup fail
+   * its check when it is needed.
+   */
+  createBackup(file: string): Promise<CopyResult> {
+    return this.run(async () => {
+      const { store, header, vaultKey } = this.requireOpen();
+      if (!header.passphrase || !header.recoveryKey) {
+        // Nobody could open it on another computer.
+        throw new VaultError('setup-needed');
+      }
+      const { saved, deleted, skipped } = await this.readForCopy();
+      const createdAt = this.now();
+      await writeFileAtomically(
+        file,
+        createBackupLines(header, vaultKey, [...saved, ...deleted], createdAt)
+      );
+      // The backup exists either way. Without the date, only the reminder
+      // comes too early.
+      await store
+        .writeBackupStatus(statusAfterBackup(createdAt))
+        .catch(() => undefined);
+      return { notes: saved.length, skipped };
+    });
+  }
+
+  /** Reads all notes from their files and leaves out damaged ones. */
+  private async readForCopy(): Promise<{
+    saved: SavedNoteRecord[];
+    deleted: NoteRecord[];
+    skipped: number;
+  }> {
+    const { store } = this.requireOpen();
+    const { records, unreadable } = await store.readNotes();
+    const saved: SavedNoteRecord[] = [];
+    const deleted: NoteRecord[] = [];
+    let skipped = unreadable.length;
+    for (const record of records) {
+      if (record.deleted) {
+        deleted.push(record);
+        continue;
+      }
+      try {
+        this.decryptRecord(record);
+        saved.push(record);
+      } catch {
+        skipped += 1;
+      }
+    }
+    return { saved, deleted, skipped };
+  }
+
+  private decryptRecord(record: SavedNoteRecord): NoteDetails {
+    const { header, vaultKey } = this.requireOpen();
+    return {
+      id: record.id,
+      ...decryptMeta(vaultKey, header.vaultId, record),
+      ...decryptBody(vaultKey, header.vaultId, record),
+    };
+  }
+
+  /**
+   * Restoring takes three steps, and only the last one changes anything:
+   * reading the file, checking it completely, and replacing the vault. It also
+   * works while the vault is locked or cannot be opened, which is when a backup
+   * is needed most. The old vault is kept, so nobody can destroy it this way.
+   */
+  readBackup(file: string): Promise<void> {
+    return this.run(async () => {
+      this.forgetRestore();
+      this.restore = { backup: await readBackupFile(file) };
+    });
+  }
+
+  checkBackup(credential: Credential): Promise<BackupSummary> {
+    return this.run(() => {
+      const backup = this.restore?.backup;
+      if (!backup) {
+        throw new VaultError('restore-missing');
+      }
+      const recovering = 'recoveryKey' in credential;
+      const vaultKey = recovering
+        ? openWithRecoveryKey(backup.header, credential.recoveryKey)
+        : openWithPassphrase(backup.header, credential.passphrase);
+      try {
+        const summary = checkBackup(backup, vaultKey);
+        this.forgetRestore();
+        this.restore = {
+          backup,
+          checked: { vaultKey, recovering, createdAt: summary.createdAt },
+        };
+        return summary;
+      } catch (error) {
+        wipe(vaultKey);
+        throw error;
+      }
+    });
+  }
+
+  cancelRestore(): Promise<void> {
+    return this.run(() => this.forgetRestore());
+  }
+
+  restoreBackup(): Promise<VaultState> {
+    return this.run(async () => {
+      if (!this.restore?.checked) {
+        throw new VaultError('restore-missing');
+      }
+      const { folder, keyStore } = this.options;
+      const { header, records } = this.restore.backup;
+      const { vaultKey, recovering, createdAt } = this.restore.checked;
+      // The app lock is a setting of this computer, not of the backup. If the
+      // file cannot be read, the app treats the lock as off, as when opening.
+      const old = await VaultStore.readDevice(folder).catch(() => undefined);
+      const device: DeviceFile = {
+        ...(old?.appLock
+          ? createLockedDeviceFile()
+          : await createDeviceFile(keyStore, header.vaultId, vaultKey)),
+        lockAfterMinutes: old?.lockAfterMinutes,
+      };
+      await replaceVaultFolder(folder, this.date(), async (target) => {
+        const store = await VaultStore.create(target, header, device);
+        await store.writeNewNotes(records);
+        await store.writeBackupStatus(statusAfterBackup(createdAt));
+      });
+
+      // From here on, the old key belongs to another folder. It must be gone
+      // before anything can be written with it.
+      this.restore = undefined;
+      this.forgetKey();
+      this.vault = undefined;
+      try {
+        const { store } = await VaultStore.open(folder);
+        this.vault = { store, header, device };
+      } catch {
+        wipe(vaultKey);
+        return this.setState({ kind: 'failed', code: 'file-unreadable' });
+      }
+      this.vaultKey = vaultKey;
+      // As after unlock(): whoever needs the recovery key has lost the
+      // passphrase.
+      return recovering
+        ? this.setState({ kind: 'new-passphrase' })
+        : this.showOpen();
+    });
+  }
+
+  /** Asked before the user chooses a folder, and again by exportNotes(). */
+  checkExportAllowed(passphrase?: string): Promise<void> {
+    return this.run(() => {
+      this.requireOpen();
+      this.checkCurrentPassphrase(passphrase);
+    });
+  }
+
+  /** Writes all notes as readable files into a new folder in `parent`. */
+  exportNotes(parent: string, passphrase?: string): Promise<CopyResult> {
+    return this.run(async () => {
+      this.requireOpen();
+      this.checkCurrentPassphrase(passphrase);
+      const { saved, skipped } = await this.readForCopy();
+      const decryptRecord = (record: SavedNoteRecord) =>
+        this.decryptRecord(record);
+      await writeExport(parent, this.date(), function* () {
+        for (const record of saved) {
+          yield decryptRecord(record);
+        }
+      });
+      return { notes: saved.length, skipped };
+    });
   }
 }

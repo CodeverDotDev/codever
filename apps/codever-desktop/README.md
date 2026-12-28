@@ -1,8 +1,9 @@
 # Codever Vault (codever-desktop)
 
 Desktop app for encrypted notes, built with Electron. It is in development:
-so far you can write, search and import notes, with an optional app lock.
-Backup and export are still missing. The plan is in
+you can write, search and import notes, back them up, restore and export them,
+with an optional app lock.
+The app is not released yet. The plan is in
 [`openspec/changes/add-desktop-encrypted-vault`](../../openspec/changes/add-desktop-encrypted-vault).
 
 ## Structure
@@ -11,7 +12,7 @@ Backup and export are still missing. The plan is in
   not import Electron or Node; lint checks this.
 - `src/main`: main process with the window, security settings, Keychain,
   vault files and the open vault.
-- `docs/vault-format.md`: what is in the vault files, with a sample vault.
+- `docs/vault-format.md`: what is in the vault and backup files, with samples.
 - `src/preload`: what the vault screens can call, as `window.vault`.
 - The vault screens are the Angular project `codever-vault` in
   `apps/codever-ui/src/vault`.
@@ -135,6 +136,50 @@ To read this code: `notes.component.ts` in `apps/codever-ui/src/vault` connects
 the list, the note and the editor. Then `note-editor.component.ts` and
 `draft-saver.ts`, and here `draft-request.ts`, `copied-text.ts` and the notes
 part of `vault-session.ts`.
+
+## How backup, restore and export work
+
+A **backup** is one file with a copy of `vault.json` and all notes, still
+encrypted. It leaves out this Mac's copy of the key, which would be useless
+elsewhere. That is why the first backup asks for a passphrase: without one,
+only this Mac's Keychain could open the notes.
+
+- The last line of the file is an encrypted list of all notes in it. Each note
+  is protected on its own already, but only the list shows that one is missing
+  or was replaced by an older version.
+- Damaged notes are left out and counted. Unsaved changes are not included.
+- A backup opens with the passphrase that was valid when it was made, even
+  after you change it.
+
+A **restore** changes nothing until you confirm it:
+
+```
+choose the file --> check every note --> confirm --> write a new folder
+                                                          |
+       vault.previous-<time>  <--rename--  vault  <--rename
+```
+
+- The old vault is only renamed, never deleted. To go back to it, quit the
+  app, rename `vault` to something else and `vault.previous-<time>` to `vault`.
+  With the app lock on, it needs the passphrase from before the restore.
+- Renaming is one step for the file system, and writing many files is not. If
+  the app stops in between, the next start finishes or removes the rest
+  (`restore-folder.ts`).
+- It also works from the screens of a locked or damaged vault.
+- It writes about 300 notes per second, because each file is forced onto the
+  disk before the old vault is moved.
+
+The **export** writes readable files, so it warns first, and asks for the
+passphrase while the app lock is on. If it fails, it deletes what it has
+written. File names are made from the titles in `src/core/file-names.ts`,
+because a title such as `../../x` must not lead out of the folder.
+
+The page never learns or chooses a path. It asks for "a backup", and the main
+process opens the file dialog.
+
+To read this code: `src/core/backup.ts`, then the last part of
+`vault-session.ts` and `restore-folder.ts`. The screens start with
+`backup.component.ts` in `apps/codever-ui/src/vault`.
 
 ## Commands
 

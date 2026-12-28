@@ -11,10 +11,13 @@ const TEMPORARY = /^\..+\.tmp$/;
  * Writing directly into the file would first empty it. Instead, the new
  * content goes to a temporary file next to it. Renaming that file over the old
  * one is a single step for the file system: it happens completely or not.
+ *
+ * Several texts are written one after the other, for files that are too large
+ * to be one text in memory.
  */
 export async function writeFileAtomically(
   file: string,
-  content: string
+  content: string | Iterable<string>
 ): Promise<void> {
   const folder = path.dirname(file);
   const temporary = path.join(
@@ -22,28 +25,58 @@ export async function writeFileAtomically(
     `.${path.basename(file)}.${randomUUID()}.tmp`
   );
   try {
-    // "wx" creates the file and fails if it exists. 0o600 means that only the
-    // user's own account may read and write it.
-    const handle = await open(temporary, 'wx', 0o600);
-    try {
-      await handle.writeFile(content);
-      // The system keeps written data in memory for a while. sync() waits
-      // until it is on the disk, so that the rename cannot get there first.
-      await handle.sync();
-    } finally {
-      await handle.close();
-    }
+    // On the disk first, so that the rename cannot get there before it.
+    await writeNewFile(temporary, content, { sync: true });
     await rename(temporary, file);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;
   }
-  // The rename itself is a change of the folder, which is saved separately.
-  const handle = await open(folder, 'r');
+  await syncFolder(folder);
+}
+
+/**
+ * Creates a file. The system keeps written data in memory for a while. With
+ * `sync`, this waits until it is on the disk, which takes much longer.
+ */
+export async function writeNewFile(
+  file: string,
+  content: string | Iterable<string>,
+  { sync }: { sync: boolean }
+): Promise<void> {
+  // "wx" fails if the file exists. 0o600 means that only the user's own
+  // account may read and write it.
+  const handle = await open(file, 'wx', 0o600);
   try {
-    await handle.sync();
+    await handle.writeFile(content);
+    if (sync) {
+      await handle.sync();
+    }
   } finally {
     await handle.close();
+  }
+}
+
+/** Some network drives and folders do not allow syncFolder(). */
+const NOT_SUPPORTED = ['EINVAL', 'ENOTSUP', 'EACCES', 'EPERM'];
+
+/**
+ * Waits until a rename is on the disk. It is a change of the folder, which the
+ * system saves separately from the file.
+ */
+export async function syncFolder(folder: string): Promise<void> {
+  try {
+    const handle = await open(folder, 'r');
+    try {
+      await handle.sync();
+    } finally {
+      await handle.close();
+    }
+  } catch (error) {
+    // The file itself is complete and has its name, so this is no failure.
+    if (!NOT_SUPPORTED.includes((error as NodeJS.ErrnoException).code ?? '')) {
+      throw error;
+    }
   }
 }
 

@@ -26,3 +26,10 @@ export interface NoteInput extends NoteBody {
   title: string;
   tags: string[];
 }
+
+/** What a backup contains, once it was opened. */
+export interface BackupSummary {
+  createdAt: string;
+  /** How many notes it has, without deleted ones. */
+  notes: number;
+}

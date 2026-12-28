@@ -1,13 +1,16 @@
 import path from 'node:path';
 import { beforeAll, expect, it } from 'vitest';
+import { checkBackup } from '../src/core/backup';
 import { prepareEncryption } from '../src/core/encryption';
 import { openWithPassphrase, openWithRecoveryKey } from '../src/core/keys';
+import type { NoteRecord } from '../src/core/note-record';
 import { decryptBody, decryptMeta } from '../src/core/note-record';
+import { readBackupFile } from '../src/main/backup-file';
 import { VaultStore } from '../src/main/vault-store';
 
-// The sample was written once and must never be created again. If this test
-// fails, the app can no longer read vaults that users already have.
-const SAMPLE = path.resolve(import.meta.dirname, '../docs/sample-vault');
+// The samples were written once and must never be created again. If a test
+// fails, the app can no longer read vaults or backups that users already have.
+const DOCS = path.resolve(import.meta.dirname, '../docs');
 const PASSPHRASE = 'sample passphrase';
 const RECOVERY_KEY =
   '5FH4-Q6P0-DEEG-5BZT-K1D5-3X10-MA4N-2V42-TC1Y-TKX0-V1F3-1C06-NQHX-07SF';
@@ -15,18 +18,37 @@ const RECOVERY_KEY =
 beforeAll(prepareEncryption);
 
 it('opens the documented sample vault', async () => {
-  const { store, header } = await VaultStore.open(SAMPLE);
+  const { store, header } = await VaultStore.open(`${DOCS}/sample-vault`);
   const vaultKey = openWithPassphrase(header, PASSPHRASE);
   expect(openWithRecoveryKey(header, RECOVERY_KEY)).toEqual(vaultKey);
 
   const { records, unreadable } = await store.readNotes();
   expect(unreadable).toEqual([]);
+  checkNotes(vaultKey, header.vaultId, records);
+});
+
+it('opens the documented sample backup', async () => {
+  const backup = await readBackupFile(`${DOCS}/sample.codever-backup`);
+  const vaultKey = openWithPassphrase(backup.header, PASSPHRASE);
+  expect(openWithRecoveryKey(backup.header, RECOVERY_KEY)).toEqual(vaultKey);
+  expect(checkBackup(backup, vaultKey)).toEqual({
+    createdAt: '2026-12-28T10:00:00.000Z',
+    notes: 2,
+  });
+  checkNotes(vaultKey, backup.header.vaultId, backup.records);
+});
+
+function checkNotes(
+  vaultKey: Uint8Array,
+  vaultId: string,
+  records: NoteRecord[]
+): void {
   const notes = records
     .filter((record) => !record.deleted)
     .map((record) => ({
       revision: record.revision,
-      ...decryptMeta(vaultKey, header.vaultId, record),
-      ...decryptBody(vaultKey, header.vaultId, record),
+      ...decryptMeta(vaultKey, vaultId, record),
+      ...decryptBody(vaultKey, vaultId, record),
     }))
     .sort((a, b) => a.title.localeCompare(b.title));
 
@@ -62,4 +84,4 @@ it('opens the documented sample vault', async () => {
       deleted: true,
     },
   ]);
-});
+}

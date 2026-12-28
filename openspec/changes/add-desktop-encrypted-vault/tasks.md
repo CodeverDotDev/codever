@@ -88,13 +88,13 @@
 
 ## 5. Backup and export
 
-- [ ] 5.1 Add encrypted backup and its reminder, with passphrase setup before
+- [x] 5.1 Add encrypted backup and its reminder, with passphrase setup before
   the first one; verify with unit tests for the content, failed writes and
   reminder dates, and that the device copy is not included
-- [ ] 5.2 Add restore with complete checking and kept previous files; verify
+- [x] 5.2 Add restore with complete checking and kept previous files; verify
   with unit tests for new, existing, damaged and wrong-credential cases, and
   offer it on the screen of a vault that cannot be opened
-- [ ] 5.3 Add the readable export; verify with a test that all fields are
+- [x] 5.3 Add the readable export; verify with a test that all fields are
   present and that equal or unusual titles get safe file names
 
 ## 6. Release readiness

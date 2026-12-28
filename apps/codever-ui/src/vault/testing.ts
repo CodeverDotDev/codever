@@ -48,6 +48,17 @@ const createApi = () => ({
   getDraft: vi.fn(),
   discardDraft: vi.fn(() => ok()),
   copyText: vi.fn<(text: string) => Promise<unknown>>(() => ok()),
+  getBackupInfo: vi.fn((): Promise<unknown> =>
+    ok({ due: false, previousVaults: 0 })
+  ),
+  dismissBackupReminder: vi.fn(() => ok()),
+  createBackup: vi.fn(),
+  chooseBackup: vi.fn(),
+  checkBackup: vi.fn(),
+  restoreBackup: vi.fn(),
+  cancelRestore: vi.fn(() => ok()),
+  showPreviousVaults: vi.fn(() => ok()),
+  exportNotes: vi.fn(),
   onSaveDrafts: vi.fn<(save: () => Promise<void>) => void>(),
 });
 

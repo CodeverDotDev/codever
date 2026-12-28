@@ -3,9 +3,9 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import type { KeyStore } from '../core/device-key';
 import type { NoteInput } from '../core/note';
 import type { VaultState } from '../preload/api';
+import { FakeKeyStore } from '../../test/fake-key-store';
 import { VaultSession } from './vault-session';
 
 const PASSPHRASE = 'a long passphrase';
@@ -29,29 +29,6 @@ vi.mock('../core/keys', async (importOriginal) => {
     ) => keys.setPassphrase(header, key, text, cheap),
   };
 });
-
-/** Stands in for the Keychain. Its settings can change during a test. */
-class FakeKeyStore implements KeyStore {
-  available = true;
-  readable = true;
-  outdated = false;
-  protectedCount = 0;
-
-  isAvailable = async () => this.available;
-  protect = async (text: string) => {
-    this.protectedCount += 1;
-    return Buffer.from(text).toString('base64');
-  };
-  unprotect = async (text: string) => {
-    if (!this.readable) {
-      throw new Error('Cannot decrypt');
-    }
-    return {
-      text: Buffer.from(text, 'base64').toString(),
-      outdated: this.outdated,
-    };
-  };
-}
 
 let work: string;
 let folder: string;

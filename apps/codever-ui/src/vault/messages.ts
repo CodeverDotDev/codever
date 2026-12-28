@@ -4,6 +4,7 @@ import {
   PASSPHRASE_MIN_LENGTH,
 } from '../../../codever-desktop/src/core/limits';
 import type { NoteProblem } from '../../../codever-desktop/src/core/note-rules';
+import type { CopyResult } from '../../../codever-desktop/src/preload/api';
 
 export type Messages = Partial<Record<VaultErrorCode, string>>;
 
@@ -45,6 +46,45 @@ export const NOTE_MESSAGES: Messages = {
   'file-unreadable': 'The file of this note cannot be read.',
   'note-missing': 'This note does not exist anymore.',
 };
+
+const BACKUP_FAILED =
+  'The backup could not be saved. Check that you can write to this place and that there is free space, then try again.';
+
+export const BACKUP_MESSAGES: Messages = {
+  unexpected: BACKUP_FAILED,
+  'file-unreadable': BACKUP_FAILED,
+};
+
+export const RESTORE_MESSAGES: Messages = {
+  damaged:
+    'This file is damaged, incomplete or not a backup of Codever Vault. Your vault was not changed.',
+  'newer-format':
+    'This backup was made by a newer version of Codever Vault. Update the app to restore it.',
+  'file-unreadable': 'This file cannot be read. Your vault was not changed.',
+  'wrong-passphrase':
+    'This passphrase is wrong. If you changed it after making the backup, enter the old one.',
+  'wrong-recovery-key':
+    'This recovery key does not belong to this backup. If you replaced it after making the backup, enter the old one.',
+  'unsupported-key-derivation':
+    'The passphrase settings in the backup were changed outside the app. Use the recovery key instead.',
+  'restore-missing': 'The restore was interrupted. Cancel and start it again.',
+  unexpected:
+    'The backup could not be restored. Your vault was not changed. Check that there is free disk space, then try again.',
+};
+
+export const EXPORT_MESSAGES: Messages = {
+  unexpected:
+    'The notes could not be exported. Check that you can write to this folder and that there is free space, then try again.',
+};
+
+/** For the result of a backup or export. Empty if nothing was left out. */
+export const skippedMessage = ({ skipped }: CopyResult): string =>
+  skipped > 0
+    ? ` ${noteCount(skipped)} could not be read and ${skipped === 1 ? 'is' : 'are'} not included.`
+    : '';
+
+export const noteCount = (value: number): string =>
+  `${count(value)} ${value === 1 ? 'note' : 'notes'}`;
 
 const count = (value: number): string => value.toLocaleString('en-US');
 
