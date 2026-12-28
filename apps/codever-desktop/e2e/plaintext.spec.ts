@@ -1,12 +1,11 @@
 import { randomBytes } from 'node:crypto';
-import { readdir, readFile } from 'node:fs/promises';
+import { readdir, readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import { prepareEncryption } from '../src/core/encryption';
 import { openWithPassphrase, parseVaultHeader } from '../src/core/keys';
 import { findAppFiles, findInFiles } from './app-files';
-import type { VaultWindow } from './vault-test';
-import { expect, restarted, test } from './vault-test';
+import { expect, restarted, setUpPassphrase, test } from './vault-test';
 
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
@@ -42,23 +41,26 @@ test('nothing readable is written to the disk', async ({
   page,
   folder,
 }) => {
-  // File systems may round times down.
-  const since = new Date(Date.now() - 2000);
+  // The folder was created before the app started. File systems may round times
+  // down.
+  const since = new Date((await stat(folder)).birthtimeMs - 2000);
   const vaultFile = path.join(folder, 'vault/vault.json');
   const drafts = () => readdir(path.join(folder, 'vault/drafts'));
 
-  // A passphrase without the app lock, so that all kinds of keys are in use:
-  // passphrase, recovery key and the copy of the vault key for this computer.
-  const recoveryKey = await page.evaluate(async (passphrase) => {
-    const { vault } = window as unknown as VaultWindow;
-    const setup = await vault.beginSetup(passphrase);
-    if (!setup.ok) {
-      throw new Error(setup.code);
-    }
-    const { recoveryKey, requestedGroup } = setup.value;
-    await vault.confirmRecoveryKey(recoveryKey.split('-')[requestedGroup - 1]);
-    return recoveryKey;
-  }, secrets.passphrase);
+  // The first backup asks for a passphrase and leaves the app lock off, so that
+  // all kinds of keys are in use: passphrase, recovery key and the copy of the
+  // vault key for this computer. The backup is searched as well.
+  await app.evaluate(({ dialog }, filePath) => {
+    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+  }, path.join(folder, 'my.codever-backup'));
+  const createBackup = async () => {
+    await button(page, 'Backup').click();
+    await button(page, 'Create a backup').click();
+  };
+  await createBackup();
+  const recoveryKey = await setUpPassphrase(page, secrets.passphrase);
+  await expect(page.getByText('The backup was saved.')).toBeVisible();
+  await button(page, 'Notes').click();
   await prepareEncryption();
   const header = parseVaultHeader(await readFile(vaultFile, 'utf8'));
   // The page never gets the vault key, so the test opens the vault itself.
@@ -123,6 +125,11 @@ test('nothing readable is written to the disk', async ({
   await page.getByLabel('Tag', { exact: true }).selectOption(secrets.tag);
   await expect(list).toHaveCount(1);
 
+  // Now with all the notes.
+  await createBackup();
+  await expect(page.getByText('The backup was saved.')).toBeVisible();
+  await button(page, 'Notes').click();
+
   // Quitting while a new note is open keeps it as a draft.
   await button(page, 'New note').click();
   await page.getByLabel('Title', { exact: true }).fill(secrets.draftTitle);
@@ -138,12 +145,30 @@ test('nothing readable is written to the disk', async ({
       secrets.draftTitle
     );
     await expect(again.locator('[data-notes] button')).toHaveCount(2);
+
+    // Entering the passphrase, to turn on the app lock and to unlock.
+    const enterPassphrase = async (submit: string) => {
+      await again
+        .getByLabel('Passphrase', { exact: true })
+        .fill(secrets.passphrase);
+      await button(again, submit).click();
+    };
+    await button(again, 'Security').click();
+    await button(again, 'Turn on the app lock').click();
+    await enterPassphrase('Turn on');
+    await button(again, 'Lock now').click();
+    await expect(again.getByText('The vault is locked.')).toBeVisible();
+    await enterPassphrase('Unlock');
+    await expect(again.locator('[data-notes] button')).toHaveCount(2);
   });
   expect(await findSecrets()).toEqual([]);
 
   // Without this, a search in the wrong place would find nothing either.
   const files = await findAppFiles(folder, since);
-  expect(await findInFiles(files, { vaultId: header.vaultId })).toEqual([
-    `vaultId in ${vaultFile}`,
-  ]);
+  expect(await findInFiles(files, { vaultId: header.vaultId })).toEqual(
+    expect.arrayContaining([
+      `vaultId in ${vaultFile}`,
+      `vaultId in ${path.join(folder, 'my.codever-backup')}`,
+    ])
+  );
 });

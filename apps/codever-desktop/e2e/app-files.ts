@@ -3,7 +3,7 @@ import { homedir } from 'node:os';
 import path from 'node:path';
 
 /** macOS keeps settings, caches and window states of apps in these folders. */
-const SYSTEM_FOLDERS = [
+export const SYSTEM_FOLDERS = [
   'Application Support',
   'Caches',
   'HTTPStorages',
@@ -11,19 +11,39 @@ const SYSTEM_FOLDERS = [
   'Preferences',
   'Saved Application State',
   'WebKit',
-].map((name) => path.join(homedir(), 'Library', name));
+];
 /** The names under which macOS knows the test build. */
 const APP_NAME = /electron|codever vault test/i;
 
+/**
+ * For files and folders that do not exist, or were deleted during the search.
+ *
+ * Any other error must stop the test: a search that skips what it cannot open
+ * would report "nothing found" for the very file that has the text.
+ */
+function ifMissing<T>(value: T): (error: NodeJS.ErrnoException) => T {
+  return (error) => {
+    if (error.code === 'ENOENT') {
+      return value;
+    }
+    throw error;
+  };
+}
+
 async function filesIn(folder: string): Promise<string[]> {
-  const entries = await readdir(folder, {
-    recursive: true,
-    withFileTypes: true,
-    // macOS closes some folders to other programs, and not every one exists.
-  }).catch(() => []);
-  return entries
-    .filter((entry) => entry.isFile())
-    .map((entry) => path.join(entry.parentPath, entry.name));
+  const entries = await readdir(folder, { withFileTypes: true }).catch(
+    ifMissing([])
+  );
+  const files: string[] = [];
+  for (const entry of entries) {
+    const file = path.join(folder, entry.name);
+    if (entry.isDirectory()) {
+      files.push(...(await filesIn(file)));
+    } else if (entry.isFile()) {
+      files.push(file);
+    }
+  }
+  return files;
 }
 
 /**
@@ -32,15 +52,21 @@ async function filesIn(folder: string): Promise<string[]> {
  */
 export async function findAppFiles(
   folder: string,
-  since: Date
+  since: Date,
+  library = path.join(homedir(), 'Library')
 ): Promise<string[]> {
+  // Fails if the folder of the app does not exist.
+  await stat(folder);
   const files = await filesIn(folder);
-  for (const parent of SYSTEM_FOLDERS) {
-    const names = await readdir(parent).catch(() => []);
+  for (const parent of SYSTEM_FOLDERS.map((name) => path.join(library, name))) {
+    const names = await readdir(parent).catch(ifMissing([]));
     for (const name of names.filter((name) => APP_NAME.test(name))) {
       const entry = path.join(parent, name);
-      for (const file of [entry, ...(await filesIn(entry))]) {
-        const info = await stat(file).catch(() => undefined);
+      const isFolder = (
+        await stat(entry).catch(ifMissing(undefined))
+      )?.isDirectory();
+      for (const file of isFolder ? await filesIn(entry) : [entry]) {
+        const info = await stat(file).catch(ifMissing(undefined));
         if (info?.isFile() && info.mtime >= since) {
           files.push(file);
         }
@@ -92,8 +118,7 @@ export async function findInFiles(
   );
   const found: string[] = [];
   for (const file of files) {
-    // A file may disappear in between, such as a temporary one.
-    const content = await readFile(file).catch(() => Buffer.alloc(0));
+    const content = await readFile(file).catch(ifMissing(Buffer.alloc(0)));
     const searched = Buffer.concat([Buffer.from(`${file}\n`), content]);
     for (const [name, forms] of wanted) {
       if (forms.some((form) => searched.includes(form))) {

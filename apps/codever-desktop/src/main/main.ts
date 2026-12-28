@@ -34,6 +34,7 @@ import { CopiedText } from './copied-text';
 import { DraftRequest } from './draft-request';
 import { checkKeyStore, systemKeyStore } from './key-store';
 import { findSwitches } from './launch-arguments';
+import { createMenu } from './menu';
 import { appName, variant } from './variant';
 import type { SystemActions } from './vault-api';
 import { createVaultCalls } from './vault-api';
@@ -110,6 +111,13 @@ const session = new VaultSession({
       message: 'Your latest changes could not be saved.',
       detail:
         'The vault locked while they could not be written to the disk. Check that there is free disk space.',
+    });
+  },
+  onExportStopped: () => {
+    void dialog.showMessageBox({
+      type: 'info',
+      message: 'The export was stopped because the vault locked.',
+      detail: 'The files it had already written were deleted.',
     });
   },
   onLock: () => {
@@ -240,17 +248,7 @@ app.on('window-all-closed', () => app.quit());
 // "Ready" means that Electron has started. Windows, sessions and safeStorage
 // can only be used from here on.
 void app.whenReady().then(async () => {
-  // A "role" is a ready-made menu with its usual shortcuts. Without the edit
-  // menu, not even Cmd+C and Cmd+V would work on macOS. The view menu contains
-  // the developer tools, so release builds leave it out.
-  Menu.setApplicationMenu(
-    Menu.buildFromTemplate([
-      { role: 'appMenu' },
-      { role: 'editMenu' },
-      ...(variant === 'release' ? [] : [{ role: 'viewMenu' as const }]),
-      { role: 'windowMenu' },
-    ])
-  );
+  Menu.setApplicationMenu(createMenu());
   // powerMonitor reports what the computer does. Both do nothing while the app
   // lock is off.
   powerMonitor.on('suspend', () => void session.lock());

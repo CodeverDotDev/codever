@@ -46,8 +46,8 @@
   <fieldset class="mb-3" formArrayName="copyableFields">
     <legend class="fs-6">Copyable fields</legend>
     <p class="form-text mt-0">
-      For values you want to copy with one click, such as a password or an
-      account number. They are removed from the clipboard after 60 seconds.
+      For values you want to copy with one click, such as a customer
+      number or an IBAN. They are removed from the clipboard after 60 seconds.
     </p>
     @for (field of fields.controls; track field; let index = $index) {
       <div class="row g-2 mb-2" [formGroupName]="index">

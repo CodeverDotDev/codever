@@ -31,6 +31,30 @@ export async function openPage(app: ElectronApplication): Promise<Page> {
   return page;
 }
 
+/**
+ * Chooses a passphrase and confirms the recovery key in the real screens, from
+ * the moment they ask for a new passphrase. Returns the recovery key.
+ */
+export async function setUpPassphrase(
+  page: Page,
+  passphrase: string,
+  whileShown?: (recoveryKey: string) => Promise<void>
+): Promise<string> {
+  const click = (name: string) => page.getByRole('button', { name }).click();
+  await page.getByLabel('New passphrase', { exact: true }).fill(passphrase);
+  await page.getByLabel('Repeat new passphrase').fill(passphrase);
+  await click('Continue');
+  const shown = await page.locator('[data-recovery-key]').textContent();
+  const recoveryKey = shown!.trim();
+  await whileShown?.(recoveryKey);
+  await click('I have saved it');
+  const label = await page.locator('label').textContent();
+  const group = Number(label!.match(/group (\d+)/)![1]);
+  await page.locator('#group').fill(recoveryKey.split('-')[group - 1]);
+  await click('Finish');
+  return recoveryKey;
+}
+
 /** Runs `use` with the app started again in the same folder. */
 export async function restarted(
   folder: string,

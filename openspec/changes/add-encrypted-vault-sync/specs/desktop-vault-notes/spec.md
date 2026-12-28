@@ -8,7 +8,8 @@ NOT send note content, copyable fields, references, file names, search terms
 or keys in readable form. Viewing a note SHALL never cause a request,
 including for images, fonts or embedded content. Remote images SHALL appear
 as a link to their address. Web and email links SHALL open in the system's
-default app only when the user clicks them.
+default app only when the user clicks them or presses Enter on them. A note
+MUST NOT change how the app around it looks.
 
 #### Scenario: Sync is off
 - **WHEN** the user works with notes while sync is off and does not sign in
@@ -26,6 +27,14 @@ default app only when the user clicks them.
 #### Scenario: Link is clicked
 - **WHEN** the user clicks a web link in a note
 - **THEN** it opens in the default browser and the app stays on the note
+
+#### Scenario: Code opens a link
+- **WHEN** code in the page follows a link without an action of the user
+- **THEN** nothing opens
+
+#### Scenario: Styles in a note
+- **WHEN** a note contains a `<style>` element
+- **THEN** it is removed, and formulas look as before
 
 #### Scenario: Active content in a note
 - **WHEN** a note contains scripts or event handlers

@@ -57,26 +57,24 @@ const contentsContext = ({ formatVersion, vaultId }: VaultHeader) => [
 ];
 
 /**
- * The lines of a backup file. "function*" is a generator: it creates the next
- * line only when the caller asks for it, here after writing the one before.
+ * The lines of a backup file.
+ *
+ * The key is used only while this function runs. The lines it returns are all
+ * encrypted, so writing them can go on after the vault has locked.
  */
-export function* createBackupLines(
+export function createBackupLines(
   header: VaultHeader,
   vaultKey: Uint8Array,
   records: NoteRecord[],
   { createdAt, skipped }: { createdAt: string; skipped: number }
-): Generator<string> {
+): Iterable<string> {
   const line = (value: object) => `${JSON.stringify(value)}\n`;
-  yield line({ formatVersion: FORMAT_VERSION, type: TYPE, vault: header });
-  for (const record of records) {
-    yield line(record);
-  }
   const contents: Contents = {
     createdAt,
     notes: listNotes(records),
     skipped,
   };
-  yield line({
+  const lastLine = line({
     formatVersion: FORMAT_VERSION,
     contents: encrypt(
       vaultKey,
@@ -84,6 +82,15 @@ export function* createBackupLines(
       contentsContext(header)
     ),
   });
+  // "function*" is a generator: it creates the next line only when the caller
+  // asks for it, here after writing the one before.
+  return (function* () {
+    yield line({ formatVersion: FORMAT_VERSION, type: TYPE, vault: header });
+    for (const record of records) {
+      yield line(record);
+    }
+    yield lastLine;
+  })();
 }
 
 /** Reads a backup file. Notices one that is incomplete or something else. */

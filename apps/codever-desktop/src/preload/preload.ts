@@ -32,7 +32,8 @@ const api: VaultApi = {
 
   changePassphrase: (passphrase, current) =>
     ipcRenderer.invoke('vault:changePassphrase', passphrase, current),
-  turnOnAppLock: () => ipcRenderer.invoke('vault:turnOnAppLock'),
+  turnOnAppLock: (passphrase) =>
+    ipcRenderer.invoke('vault:turnOnAppLock', passphrase),
   turnOffAppLock: (passphrase) =>
     ipcRenderer.invoke('vault:turnOffAppLock', passphrase),
   setLockPeriod: (minutes) =>

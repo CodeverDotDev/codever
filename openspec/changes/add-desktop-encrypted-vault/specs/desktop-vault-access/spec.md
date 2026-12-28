@@ -75,7 +75,8 @@ The user SHALL be able to turn on an app lock, which is off by default. While
 it is on, the vault SHALL open only with the passphrase or recovery key, and
 the system's key store alone MUST NOT be enough. While the vault is locked,
 the app MUST NOT show titles, tags, content or the number of notes. Turning
-the lock off SHALL require the passphrase.
+the lock on or off SHALL require the passphrase, except right after the user
+has set it up.
 
 #### Scenario: App lock is on
 - **WHEN** the app lock is on and the user starts the app
@@ -86,6 +87,10 @@ the lock off SHALL require the passphrase.
 - **WHEN** the user enters a wrong passphrase
 - **THEN** the vault stays locked, its data is unchanged, and the app says
   that the passphrase is wrong
+
+#### Scenario: Existing passphrase is forgotten
+- **WHEN** the user turns the lock on and enters a wrong passphrase
+- **THEN** the lock stays off, and the app says how to choose a new passphrase
 
 #### Scenario: App lock is turned off
 - **WHEN** the user turns the lock off and enters the passphrase
@@ -110,7 +115,8 @@ the form or switches to another window.
 While the app lock is on, the vault SHALL lock after a period without input
 in the app, when the computer sleeps, when its screen locks, when the app
 quits, and when the user chooses to lock it. The period SHALL be 5 minutes by
-default, and the user SHALL be able to choose 1, 5, 15 or 60 minutes.
+default, and the user SHALL be able to choose 1, 5, 15 or 60 minutes. Locking
+SHALL NOT wait for a backup or export that is being written.
 
 #### Scenario: Inactivity
 - **WHEN** the app lock is on and the chosen period passes without input
@@ -119,6 +125,15 @@ default, and the user SHALL be able to choose 1, 5, 15 or 60 minutes.
 #### Scenario: Computer sleeps
 - **WHEN** the app lock is on and the computer sleeps or its screen locks
 - **THEN** the vault is locked when the user returns
+
+#### Scenario: Backup is being written
+- **WHEN** the vault locks while a backup is being written
+- **THEN** it locks at once, and the backup is still finished
+
+#### Scenario: Export is being written
+- **WHEN** the vault locks while an export is being written
+- **THEN** it locks at once, the export stops, its files are deleted, and the
+  app says so
 
 #### Scenario: App lock is off
 - **WHEN** the app lock is off and the period passes or the computer sleeps

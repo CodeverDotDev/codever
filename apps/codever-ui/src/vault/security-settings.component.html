@@ -2,7 +2,7 @@
   @case ('setup') {
     <app-recovery-key-setup
       [withPassphrase]="true"
-      (finished)="turnOn()"
+      (finished)="turnOnAfterSetup($event)"
       (cancelled)="show()"
     />
   }
@@ -29,10 +29,22 @@
       (cancelled)="show()"
     />
   }
-  @case ('turn-off') {
-    <h2 class="h4">Turn off the app lock</h2>
-    <p>The vault will then open without a passphrase on this Mac.</p>
-    <form (submit)="$event.preventDefault(); turnOff()">
+  @case ('app-lock') {
+    @if (state().appLock) {
+      <h2 class="h4">Turn off the app lock</h2>
+      <p>The vault will then open without a passphrase on this Mac.</p>
+    } @else {
+      <h2 class="h4">Turn on the app lock</h2>
+      <p>
+        Enter the passphrase you already have. The vault will then open only
+        with it or your recovery key.
+      </p>
+      <p>
+        If you forgot it, cancel and choose "Change the passphrase". While the
+        app lock is off, this works without the old one.
+      </p>
+    }
+    <form (submit)="$event.preventDefault(); switchAppLock()">
       <div class="mb-3">
         <label class="form-label" for="passphrase">Passphrase</label>
         <app-passphrase-field>
@@ -54,7 +66,13 @@
         class="btn btn-primary"
         [disabled]="action.busy()"
       >
-        {{ action.busy() ? 'Please wait…' : 'Turn off' }}
+        {{
+          action.busy()
+            ? 'Please wait…'
+            : state().appLock
+              ? 'Turn off'
+              : 'Turn on'
+        }}
       </button>
       <button
         type="button"
@@ -103,7 +121,7 @@
       <button
         type="button"
         class="btn btn-outline-secondary"
-        (click)="show('turn-off')"
+        (click)="show('app-lock')"
       >
         Turn off the app lock
       </button>
@@ -113,17 +131,11 @@
         Mac's Keychain, so anyone who uses your unlocked Mac can read the
         notes. With the app lock, it asks for a passphrase.
       </p>
-      @if (state().hasPassphrase) {
-        <p>
-          The app lock uses the passphrase you already have. If you are not
-          sure that you remember it, change it first.
-        </p>
-      }
       <button
         type="button"
         class="btn btn-primary"
         [disabled]="action.busy()"
-        (click)="state().hasPassphrase ? turnOn() : show('setup')"
+        (click)="show(state().hasPassphrase ? 'app-lock' : 'setup')"
       >
         Turn on the app lock
       </button>

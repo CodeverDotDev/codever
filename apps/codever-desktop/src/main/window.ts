@@ -2,6 +2,7 @@ import path from 'node:path';
 import { BrowserWindow, session, shell } from 'electron';
 import type { Session, WebContents } from 'electron';
 import { handleAppProtocol, START_URL } from './app-protocol';
+import { LinkPermission } from './link-permission';
 import { isAllowedRequest, isExternalLink } from './request-policy';
 import { variant } from './variant';
 
@@ -33,10 +34,11 @@ function protectSession(vaultSession: Session): void {
 
 /**
  * Hands a link to the default browser or mail app. shell.openExternal can also
- * start programs through other kinds of URLs, so only known ones get through.
+ * start programs through other kinds of URLs, so only known ones get through,
+ * and only right after a click of the user (link-permission.ts).
  */
-function openInSystem(url: string): void {
-  if (isExternalLink(url)) {
+function openInSystem(url: string, links: LinkPermission): void {
+  if (isExternalLink(url) && links.use()) {
     void shell.openExternal(url);
   }
 }
@@ -49,11 +51,13 @@ function openInSystem(url: string): void {
  * preload script. That is why all navigation is blocked.
  */
 function protectContents(contents: WebContents): void {
+  const links = new LinkPermission();
+  contents.on('input-event', (_event, input) => links.inputReceived(input));
   // WebRTC (video calls) uses UDP and bypasses the request rules above.
   contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   // For window.open() and links with target="_blank".
   contents.setWindowOpenHandler(({ url }) => {
-    openInSystem(url);
+    openInSystem(url, links);
     return { action: 'deny' };
   });
   // For links without a target and changes of window.location, in the page and
@@ -61,7 +65,7 @@ function protectContents(contents: WebContents): void {
   contents.on('will-frame-navigate', (event) => {
     event.preventDefault();
     if (event.isMainFrame) {
-      openInSystem(event.url);
+      openInSystem(event.url, links);
     }
   });
   // A redirect is a server sending the page elsewhere, and a <webview> is a

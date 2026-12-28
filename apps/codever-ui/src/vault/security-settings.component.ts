@@ -19,7 +19,7 @@ import { VaultService } from './vault.service';
 
 type OpenState = Extract<VaultState, { kind: 'open' }>;
 /** What is shown instead of the overview. */
-type Step = 'setup' | 'turn-off' | 'passphrase' | 'recovery-key';
+type Step = 'setup' | 'app-lock' | 'passphrase' | 'recovery-key';
 
 /** App lock, passphrase and recovery key of an open vault. */
 @Component({
@@ -52,17 +52,22 @@ export class SecuritySettingsComponent {
     this.action.error.set('');
   }
 
-  turnOn(): Promise<void> {
+  /** The user has just chosen the passphrase, so there is no need to ask. */
+  turnOnAfterSetup(passphrase: string): Promise<void> {
     this.show();
     return this.action.run(() =>
-      this.vault.update(this.vault.api.turnOnAppLock())
+      this.vault.update(this.vault.api.turnOnAppLock(passphrase))
     );
   }
 
-  turnOff(): Promise<void> {
+  switchAppLock(): Promise<void> {
+    const { api } = this.vault;
+    const passphrase = this.passphrase.value;
     return this.action.run(async () => {
       await this.vault.update(
-        this.vault.api.turnOffAppLock(this.passphrase.value)
+        this.state().appLock
+          ? api.turnOffAppLock(passphrase)
+          : api.turnOnAppLock(passphrase)
       );
       this.show();
     });

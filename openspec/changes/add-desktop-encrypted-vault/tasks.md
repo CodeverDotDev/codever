@@ -146,16 +146,16 @@ without it.
   settings that the app cannot read; verify with files of a newer version
 - [x] 7.6 Take no input while a note is being saved, and treat a note as deleted
   if only its draft could not be removed; verify with component and unit tests
-- [ ] 7.7 Lock without waiting for a running backup or export; verify with a
+- [x] 7.7 Lock without waiting for a running backup or export; verify with a
   write that does not finish
-- [ ] 7.8 Ask for the existing passphrase before turning on the app lock; verify
+- [x] 7.8 Ask for the existing passphrase before turning on the app lock; verify
   that a wrong one leaves the lock off
-- [ ] 7.9 Open links only right after a click or key press that the main process
+- [x] 7.9 Open links only right after a click or key press that the main process
   received; verify that code in the page cannot open an address by itself
-- [ ] 7.10 Remove `<style>` from notes; verify that formulas still look right
-- [ ] 7.11 Let the search for readable text fail if it cannot open a file, start
+- [x] 7.10 Remove `<style>` from notes; verify that formulas still look right
+- [x] 7.11 Let the search for readable text fail if it cannot open a file, start
   before the app and use the real passphrase screens; verify with a file that
   cannot be read
-- [ ] 7.12 Remove the notebook import from the proposal, and add the "Check for
+- [x] 7.12 Remove the notebook import from the proposal, and add the "Check for
   updates" menu item from design decision 9; verify that the item opens the
   download page in the browser

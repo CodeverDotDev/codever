@@ -130,7 +130,7 @@ describe('backup', () => {
   it('needs a passphrase and an open vault', async () => {
     await expect(session.createBackup(backup)).rejects.toThrow('setup-needed');
     await setUp();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await session.lock();
     await expect(session.createBackup(backup)).rejects.toThrow('vault-closed');
     expect(await files('.')).toEqual(['old']);
@@ -304,7 +304,7 @@ describe('restore', () => {
     const other = computer('new');
     await other.start();
     await setUp(other, OTHER);
-    await other.turnOnAppLock();
+    await other.turnOnAppLock(OTHER);
     await other.setLockPeriod(15);
     await other.lock();
     expect(await restore(other)).toMatchObject({
@@ -437,7 +437,7 @@ describe('restore', () => {
   });
 
   it('is forgotten when cancelled or when the vault locks', async () => {
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     for (const end of [() => session.cancelRestore(), () => session.lock()]) {
       await session.readBackup(backup);
       await session.checkBackup({ passphrase: PASSPHRASE });
@@ -509,7 +509,7 @@ describe('export', () => {
   it('needs the passphrase while the app lock is on', async () => {
     await session.saveNote(note);
     await setUp();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     for (const passphrase of [undefined, OTHER]) {
       await expect(session.checkExportAllowed(passphrase)).rejects.toThrow(
         'wrong-passphrase'

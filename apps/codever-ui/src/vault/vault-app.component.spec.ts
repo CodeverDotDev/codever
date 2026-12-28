@@ -67,7 +67,7 @@ describe('setup', () => {
     await enterPassphrase();
     expect(api.beginSetup).toHaveBeenCalledWith(PASSPHRASE);
     expect(text()).toContain(RECOVERY_KEY);
-    expect(text()).toContain('nobody can open your notes, not even Codever');
+    expect(text()).toContain('lock on, not even Codever');
 
     await click('Copy');
     expect(api.copyRecoveryKey).toHaveBeenCalled();
@@ -81,6 +81,7 @@ describe('setup', () => {
     await click('Finish');
     expect(api.confirmRecoveryKey).toHaveBeenCalledWith('BBBB');
     expect(api.turnOnAppLock).toHaveBeenCalledTimes(1);
+    expect(api.turnOnAppLock).toHaveBeenCalledWith(PASSPHRASE);
     await expectAppLock('on');
     expect(text()).not.toContain(RECOVERY_KEY);
   });
@@ -274,6 +275,23 @@ describe('settings', () => {
     await click('Finish');
     expect(text()).toContain('The new recovery key is valid now.');
     expect(api.turnOnAppLock).not.toHaveBeenCalled();
+  });
+
+  it('turn the app lock on only with the existing passphrase', async () => {
+    await show(open({ hasPassphrase: true }));
+    await click('Security');
+    await click('Turn on the app lock');
+    expect(text()).toContain('If you forgot it');
+    expect(api.turnOnAppLock).not.toHaveBeenCalled();
+    api.turnOnAppLock.mockReturnValueOnce(fail('wrong-passphrase'));
+    type('Passphrase', 'wrong');
+    await click('Turn on');
+    expect(text()).toContain('This passphrase is wrong.');
+    api.turnOnAppLock.mockReturnValueOnce(ok(locked));
+    type('Passphrase', PASSPHRASE);
+    await click('Turn on');
+    expect(api.turnOnAppLock).toHaveBeenLastCalledWith(PASSPHRASE);
+    await expectAppLock('on');
   });
 
   it('turn the app lock off with the passphrase', async () => {

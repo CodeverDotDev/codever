@@ -55,6 +55,7 @@ afterEach(() => vi.useRealTimers());
 it('says in an empty vault what belongs in it', async () => {
   await show(open());
   expect(text()).toContain('for notes that nobody else should read');
+  expect(text()).toContain('For passwords, use a password manager.');
   expect(root().querySelector('a').href).toBe('https://www.codever.dev/');
 
   type('Search all notes', 'something');
@@ -163,6 +164,17 @@ describe('remote content', () => {
     expect(content().querySelectorAll('img')).toHaveLength(1);
     expect(links()).toEqual([]);
     expect(content().textContent).toContain('Chart (img/chart.png)');
+  });
+
+  it('has no <style>, which would change the whole app', async () => {
+    await openBank({
+      content: 'a\n\n<style>button { display: none }</style>\n\n<p>b</p>\n\n$x^2$',
+    });
+    expect(content().querySelector('style')).toBeNull();
+    expect(content().textContent).not.toContain('display');
+    expect(content().textContent).toContain('b');
+    // Formulas keep their "style" attributes.
+    expect(content().querySelector('.katex [style]')).not.toBeNull();
   });
 
   it('and scripts are removed', async () => {

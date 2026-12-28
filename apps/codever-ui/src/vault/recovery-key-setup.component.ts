@@ -38,10 +38,12 @@ export class RecoveryKeySetupComponent {
   /** True for the first setup, false for replacing only the recovery key. */
   readonly withPassphrase = input.required<boolean>();
   readonly askCurrent = input(false);
-  readonly finished = output<void>();
+  /** With the new passphrase, or an empty text if there is none. */
+  readonly finished = output<string>();
   readonly cancelled = output<void>();
 
   private readonly vault = inject(VaultService);
+  private passphrase = '';
   readonly action = new Action();
   readonly created = signal<NewRecoveryKey | undefined>(undefined);
   readonly confirming = signal(false);
@@ -50,9 +52,10 @@ export class RecoveryKeySetupComponent {
   readonly group = new FormControl('', { nonNullable: true });
 
   begin({ passphrase }: NewPassphrase): Promise<void> {
-    return this.action.run(async () =>
-      this.created.set(await unwrap(this.vault.api.beginSetup(passphrase)))
-    );
+    return this.action.run(async () => {
+      this.created.set(await unwrap(this.vault.api.beginSetup(passphrase)));
+      this.passphrase = passphrase;
+    });
   }
 
   beginReplacing(): Promise<void> {
@@ -89,7 +92,7 @@ export class RecoveryKeySetupComponent {
       await this.vault.update(
         this.vault.api.confirmRecoveryKey(this.group.value)
       );
-      this.finished.emit();
+      this.finished.emit(this.passphrase);
     });
   }
 
