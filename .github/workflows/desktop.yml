@@ -1,5 +1,8 @@
 name: "Desktop app"
 
+# The fast checks. The tests in the real app need a Mac and are in
+# desktop-macos.yml.
+#
 # The vault screens are in codever-ui and use its shared rendering code, so
 # changes there can break the desktop app as well.
 on:
@@ -22,42 +25,10 @@ concurrency:
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  # Encryption, note format, rules and search. This part must stay free of
-  # anything that exists only on macOS, for later Windows and Linux versions.
-  core:
-    name: Core (${{ matrix.os }})
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 10
-    strategy:
-      # Shows the result of every system, even if one fails.
-      fail-fast: false
-      matrix:
-        os: [ macos-latest, windows-latest, ubuntu-latest ]
-    defaults:
-      run:
-        working-directory: apps/codever-desktop
-
-    steps:
-    - name: Checkout repository
-      uses: actions/checkout@v7
-
-    - name: Set up Node
-      uses: actions/setup-node@v7
-      with:
-        node-version: 22
-        cache: npm
-        cache-dependency-path: apps/codever-desktop/package-lock.json
-
-    - name: Install dependencies
-      run: npm ci
-
-    - name: Run the tests of the core module
-      run: npx vitest run src/core
-
-  macos:
-    name: App (macOS)
-    runs-on: macos-latest
-    timeout-minutes: 25
+  linux:
+    name: Lint and tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
     defaults:
       run:
         working-directory: apps/codever-desktop
@@ -82,11 +53,6 @@ jobs:
       working-directory: apps/codever-ui
       run: npm ci
 
-    # "npm ci" installs only the package. Without this, every test would try
-    # to download the program at the same time.
-    - name: Download Electron
-      run: npx install-electron
-
     - name: Lint
       run: npm run lint
 
@@ -97,13 +63,33 @@ jobs:
       working-directory: apps/codever-ui
       run: npx eslint src/vault --ext .ts && npm run test:vault
 
-    - name: Test the app
-      run: npm run test:e2e
+    - name: Build the app
+      run: npm run build:ui && node scripts/build.mjs release
 
-    # The packaged app has other settings than the test build. This checks that
-    # it starts, can use the Keychain, and refuses to run foreign code.
-    - name: Package the app
-      run: npm run package
+  # Encryption, note format, rules and search. This part must stay free of
+  # anything that does not exist on Windows, for a later version there. The job
+  # above covers it on Linux.
+  windows:
+    name: Core tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/codever-desktop
 
-    - name: Check the packaged app
-      run: npm run test:package
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: apps/codever-desktop/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Run the tests of the core module
+      run: npx vitest run src/core
