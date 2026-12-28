@@ -106,7 +106,7 @@
   finds none
 - [ ] 6.2 Check speed with 2,000 notes and 20 large notebooks; verify search
   answers within 200 ms and record the opening time in the README
-- [ ] 6.3 Lint and test the vault in CI on Linux, run the core module's tests on
+- [x] 6.3 Lint and test the vault in CI on Linux, run the core module's tests on
   Windows, and add a workflow for all macOS checks that is started by hand;
   verify that the checks pass on a pull request
 - [ ] 6.4 Run a security review of the key handling, preload API and
