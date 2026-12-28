@@ -55,6 +55,7 @@ afterEach(() => vi.useRealTimers());
 it('says in an empty vault what belongs in it', async () => {
   await show(open());
   expect(text()).toContain('for notes that nobody else should read');
+  expect(text()).toContain('For passwords, use a password manager.');
   expect(root().querySelector('a').href).toBe('https://www.codever.dev/');
 
   type('Search all notes', 'something');

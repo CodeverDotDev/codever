@@ -8,12 +8,14 @@ nothing readable on disk and nothing sent over the network.
 ### Requirement: Explain what the vault is for
 
 While the vault has no notes, the app SHALL say that it is meant for notes
-that nobody else should read, and that all other notes belong in the Codever
-web app. It SHALL NOT repeat this once there are notes.
+that nobody else should read, that all other notes belong in the Codever web
+app, and that passwords belong in a password manager. It SHALL NOT repeat this
+once there are notes.
 
 #### Scenario: Vault without notes
 - **WHEN** the user opens a vault that has no notes
-- **THEN** the app explains what belongs in it and links to codever.dev
+- **THEN** the app explains what belongs in it, links to codever.dev, and
+  recommends a password manager for passwords
 
 ### Requirement: Manage encrypted notes
 

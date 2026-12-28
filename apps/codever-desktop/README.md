@@ -2,7 +2,7 @@
 
 Desktop app for encrypted notes, built with Electron. It is meant only for
 sensitive notes. All others belong in the web app, where they can be read and
-shared in any browser.
+shared in any browser. Passwords belong in a password manager.
 
 You can write, search and import notes, back them up, restore and export them,
 with an optional app lock. The app is not released yet. The plan is in
