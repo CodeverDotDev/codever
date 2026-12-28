@@ -150,14 +150,19 @@ paths. The main process validates every call and its sender.
   allows no remote source.
 - The session blocks all requests except the app protocol and `data:` and
   `blob:` images, denies permissions, and is kept in memory only.
-- New windows and navigation are blocked. Clicked `http`, `https` and
-  `mailto` links go to the system.
+- New windows and navigation are blocked. `http`, `https` and `mailto` links
+  go to the system, one for each click or Enter key that the main process
+  received itself. Code in the page could otherwise send notes away in an
+  address. There is no further question, since people would stop reading it.
+- `<style>` is removed from notes, because it would apply to the whole window.
 - Spell checking and crash reports are off, since both can store or send
   text.
 - Development tools are disabled in release builds.
 
 With the app lock on, locking reloads the renderer after its unsaved changes
-are saved as a draft, so that no decrypted note stays in the page.
+are saved as a draft, so that no decrypted note stays in the page. It does not
+wait for a backup or export that is being written: a backup has only encrypted
+data and is finished, and an export stops and deletes its files.
 
 **Starting the app must not be a way to the key.** The Keychain trusts the
 app, so another program, such as a script or an AI agent with terminal
@@ -204,7 +209,8 @@ new folder.
 
 macOS builds for Apple silicon and Intel are signed and notarized. There are
 no automatic updates, which keeps the "no requests" promise simple. The menu
-has a "Check for updates" item that opens the download page in the browser.
+has a "Check for updates" item that opens the download page in the browser,
+for now the releases page of the repository on GitHub.
 
 Chromium's sandbox confines only the renderer. The main process has all rights
 of the user's account. The App Sandbox of macOS would confine it as well: the

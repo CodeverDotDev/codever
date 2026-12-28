@@ -78,8 +78,8 @@ existing vault.
 
 The user SHALL be able to export all notes as readable files after confirming a
 warning that the export is not encrypted. While the app lock is on, the export
-SHALL also require the passphrase. It SHALL contain a `.md` or `.ipynb` file
-per note and one JSON file with all note fields.
+SHALL also require the passphrase. It SHALL contain a `.md` file per note and
+one JSON file with all note fields.
 
 #### Scenario: Export is confirmed
 - **WHEN** the user confirms the warning, enters the passphrase if required,

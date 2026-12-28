@@ -23,6 +23,13 @@ function keepInsideApp(node: Node): void {
   if (!(node instanceof Element)) {
     return;
   }
+  if (node.matches('style')) {
+    // Its rules would apply to the whole window. A note could hide the buttons of
+    // the app, or make itself look like the screen that asks for a passphrase.
+    // Formulas do not need it, they use "style" attributes.
+    node.remove();
+    return;
+  }
   if (node.matches('a[href]')) {
     // DOMPurify removes "target". With it, a click asks for a new window, which
     // the main process turns into opening the browser. Without it, the page
@@ -59,8 +66,10 @@ function keepInsideApp(node: Node): void {
 }
 
 /**
- * Shows images from the web as links to their address. Loading one would tell
- * its server that the note was opened, and when.
+ * Changes how DOMPurify cleans notes.
+ *
+ * It removes <style>, and shows images from the web as links to their address.
+ * Loading one would tell its server that the note was opened, and when.
  *
  * DOMPurify removes scripts from all Markdown before it reaches the page. A
  * "hook" is called for each element on the way. At this point the
@@ -68,7 +77,7 @@ function keepInsideApp(node: Node): void {
  * this, the main process would block the request, but the user would only see
  * a broken image.
  */
-export function showRemoteContentAsLinks(): void {
+export function keepNotesInsideApp(): void {
   DOMPurify.removeHook('afterSanitizeAttributes', keepInsideApp);
   DOMPurify.addHook('afterSanitizeAttributes', keepInsideApp);
 }

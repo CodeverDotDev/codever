@@ -219,7 +219,7 @@ const turnOnAppLock = (page: Page) =>
         recoveryKey.split('-')[requestedGroup - 1]
       );
     }
-    return (await vault.turnOnAppLock()).ok;
+    return (await vault.turnOnAppLock(passphrase)).ok;
   }, PASSPHRASE);
 
 const suspend = (app: ElectronApplication) =>

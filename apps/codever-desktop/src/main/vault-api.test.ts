@@ -34,6 +34,7 @@ const names = [
   'previousVaults',
   'checkExportAllowed',
   'exportNotes',
+  'turnOnAppLock',
 ] as const;
 const session = {
   ...Object.fromEntries(names.map((name) => [name, vi.fn()])),
@@ -72,6 +73,7 @@ it.each<[(typeof names)[number], ...unknown[]]>([
   ['confirmRecoveryKey', 1234],
   ['changePassphrase', undefined, 'x'],
   ['changePassphrase', 'x', {}],
+  ['turnOnAppLock'],
   ['turnOffAppLock'],
   ['setLockPeriod', 2],
   ['setLockPeriod', '5'],

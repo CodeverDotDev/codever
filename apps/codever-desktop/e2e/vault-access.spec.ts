@@ -2,7 +2,7 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { VaultWindow } from './vault-test';
-import { expect, restarted, test } from './vault-test';
+import { expect, restarted, setUpPassphrase, test } from './vault-test';
 
 const PASSPHRASE = 'a long passphrase';
 
@@ -57,29 +57,18 @@ test('the app lock needs the passphrase after sleep and a restart', async ({
   await openSecurity(page);
   // Setup in the real screens, with the real key derivation.
   await page.getByRole('button', { name: 'Turn on the app lock' }).click();
-  await page.getByLabel('New passphrase', { exact: true }).fill(PASSPHRASE);
-  await page.getByLabel('Repeat new passphrase').fill(PASSPHRASE);
-  await page.getByRole('button', { name: 'Continue' }).click();
-  const recoveryKey = (await page
-    .locator('[data-recovery-key]')
-    .textContent())!.trim();
-  expect(recoveryKey).toMatch(/^([0-9A-Z]{4}-){13}[0-9A-Z]{4}$/);
-
-  // The save dialog belongs to the system, so the test answers for the user.
-  const target = path.join(folder, 'recovery key.txt');
-  await app.evaluate(({ dialog }, filePath) => {
-    dialog.showSaveDialog = async () => ({ canceled: false, filePath });
-  }, target);
-  await page.getByRole('button', { name: 'Save as a text file' }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  expect(await readFile(target, 'utf8')).toContain(recoveryKey);
-  expect((await stat(target)).mode & 0o777).toBe(0o600);
-
-  await page.getByRole('button', { name: 'I have saved it' }).click();
-  const label = await page.locator('label').textContent();
-  const group = Number(label!.match(/group (\d+)/)![1]);
-  await page.locator('#group').fill(recoveryKey.split('-')[group - 1]);
-  await page.getByRole('button', { name: 'Finish' }).click();
+  const recoveryKey = await setUpPassphrase(page, PASSPHRASE, async (shown) => {
+    expect(shown).toMatch(/^([0-9A-Z]{4}-){13}[0-9A-Z]{4}$/);
+    // The save dialog belongs to the system, so the test answers for the user.
+    const target = path.join(folder, 'recovery key.txt');
+    await app.evaluate(({ dialog }, filePath) => {
+      dialog.showSaveDialog = async () => ({ canceled: false, filePath });
+    }, target);
+    await page.getByRole('button', { name: 'Save as a text file' }).click();
+    await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    expect(await readFile(target, 'utf8')).toContain(shown);
+    expect((await stat(target)).mode & 0o777).toBe(0o600);
+  });
   await expect(page.getByText('The app lock is on.')).toBeVisible();
   expect(await readDevice(folder)).toEqual({ formatVersion: 1, appLock: true });
 

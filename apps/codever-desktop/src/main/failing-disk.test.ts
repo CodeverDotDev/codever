@@ -16,6 +16,10 @@ const faults = vi.hoisted(() => ({
   remove: undefined as ((file: string) => void) | undefined,
   /** Whether waiting for a changed folder fails. */
   syncFolder: false,
+  /** Before a file is created. What it returns is waited for. */
+  create: undefined as
+    | ((file: string) => Promise<void> | undefined)
+    | undefined,
 }));
 vi.mock('node:fs/promises', async (importOriginal) => {
   const fs = await importOriginal<typeof import('node:fs/promises')>();
@@ -33,6 +37,9 @@ vi.mock('node:fs/promises', async (importOriginal) => {
       // Only folders are opened for reading this way, in syncFolder().
       if (faults.syncFolder && flags === 'r') {
         throw diskError();
+      }
+      if (flags === 'wx') {
+        await faults.create?.(file);
       }
       return fs.open(file, flags, mode);
     },
@@ -63,9 +70,14 @@ const note: NoteInput = {
 let work: string;
 let keyStore: FakeKeyStore;
 let session: VaultSession;
+const onExportStopped = vi.fn();
 
 const createSession = (name: string, keys: FakeKeyStore) =>
-  new VaultSession({ folder: path.join(work, name), keyStore: keys });
+  new VaultSession({
+    folder: path.join(work, name),
+    keyStore: keys,
+    onExportStopped,
+  });
 const titles = async () => {
   const { notes, unreadable } = await session.listNotes();
   expect(unreadable).toEqual([]);
@@ -78,6 +90,7 @@ async function restart() {
 }
 
 beforeEach(async () => {
+  onExportStopped.mockClear();
   work = await mkdtemp(path.join(tmpdir(), 'codever-vault-disk-'));
   keyStore = new FakeKeyStore();
   session = createSession('vault', keyStore);
@@ -88,6 +101,7 @@ afterEach(async () => {
   faults.rename = undefined;
   faults.remove = undefined;
   faults.syncFolder = false;
+  faults.create = undefined;
   await session.close();
   await rm(work, { recursive: true, force: true });
 });
@@ -204,4 +218,103 @@ it('does not touch files of a newer version of the app', async () => {
     await rm(path.join(folder, kept[0]));
   }
   expect((await session.listDrafts()).drafts).toMatchObject([{ id }]);
+});
+
+describe('a disk that does not answer', () => {
+  let recoveryKey: string;
+  let backup: string;
+
+  /** Stops at the next file with this in its path, like a lost network drive. */
+  function hang(name: string) {
+    let answer: () => void = () => undefined;
+    const answered = new Promise<void>((done) => (answer = done));
+    const reached = new Promise<void>((done) => {
+      faults.create = (file) => {
+        if (!file.includes(name)) {
+          return undefined;
+        }
+        done();
+        return answered;
+      };
+    });
+    return { reached, answer };
+  }
+
+  beforeEach(async () => {
+    const setup = await session.beginSetup(PASSPHRASE);
+    recoveryKey = setup.recoveryKey;
+    await session.confirmRecoveryKey(
+      recoveryKey.split('-')[setup.requestedGroup - 1]
+    );
+    await session.turnOnAppLock(PASSPHRASE);
+    await session.saveNote(note);
+    await session.saveNote({ ...note, title: 'Second' });
+    backup = path.join(work, 'my.codever-backup');
+  });
+
+  it('does not keep the vault open during a backup', async () => {
+    const disk = hang('codever-backup');
+    const creating = session.createBackup(backup);
+    await disk.reached;
+    expect(await session.lock()).toEqual({ kind: 'locked' });
+    await expect(session.listNotes()).rejects.toThrow('vault-closed');
+
+    // Everything in a backup was encrypted before, so it can be finished.
+    disk.answer();
+    expect(await creating).toEqual({ notes: 2, skipped: 0 });
+    await session.readBackup(backup);
+    expect(await session.checkBackup({ recoveryKey })).toMatchObject({
+      notes: 2,
+    });
+    await session.cancelRestore();
+    await session.unlock({ passphrase: PASSPHRASE });
+    expect((await session.getBackupInfo()).lastBackupAt).toBeDefined();
+  });
+
+  it('does not keep the vault open during an export', async () => {
+    const disk = hang('Second.md');
+    const exporting = session.exportNotes(work, PASSPHRASE);
+    const failure = expect(exporting).rejects.toThrow('vault-closed');
+    await disk.reached;
+    expect(await session.lock()).toEqual({ kind: 'locked' });
+    // Opening it again must not let the old export go on.
+    await session.unlock({ passphrase: PASSPHRASE });
+    disk.answer();
+    await failure;
+    expect(onExportStopped).toHaveBeenCalledTimes(1);
+    expect(await readdir(work)).toEqual(['vault']);
+  });
+
+  it('gets a last chance when the app quits', async () => {
+    const disk = hang('Second.md');
+    const failure = expect(
+      session.exportNotes(work, PASSPHRASE)
+    ).rejects.toThrow('vault-closed');
+    await disk.reached;
+    let closed = false;
+    const closing = session.close().then(() => (closed = true));
+    await new Promise((done) => setTimeout(done, 50));
+    expect(closed).toBe(false);
+    disk.answer();
+    await closing;
+    // Nothing readable is left behind.
+    expect(await readdir(work)).toEqual(['vault']);
+    await failure;
+    expect(onExportStopped).not.toHaveBeenCalled();
+  });
+
+  it('does not count a backup for a vault restored since', async () => {
+    await session.createBackup(backup);
+    const disk = hang('late-backup');
+    const creating = session.createBackup(path.join(work, 'late-backup'));
+    await disk.reached;
+    await session.readBackup(backup);
+    await session.checkBackup({ passphrase: PASSPHRASE });
+    await session.restoreBackup();
+    const file = path.join(work, 'vault/backup.json');
+    const before = await readFile(file, 'utf8').catch(() => 'none');
+    disk.answer();
+    await creating;
+    expect(await readFile(file, 'utf8').catch(() => 'none')).toBe(before);
+  });
 });

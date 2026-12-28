@@ -56,7 +56,8 @@ export interface VaultCalls {
     passphrase: string,
     currentPassphrase?: string
   ): Reply<VaultState>;
-  turnOnAppLock(): Reply<VaultState>;
+  /** With the existing passphrase, to be sure that the user knows it. */
+  turnOnAppLock(passphrase: string): Reply<VaultState>;
   turnOffAppLock(passphrase: string): Reply<VaultState>;
   setLockPeriod(minutes: LockPeriod): Reply<VaultState>;
 

@@ -156,7 +156,7 @@ describe('note calls', () => {
     await expectClosed();
     await session.start();
     await setUp();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await session.lock();
     await expectClosed();
     await session.unlock({ passphrase: PASSPHRASE });
@@ -209,7 +209,7 @@ describe('note calls', () => {
   it('finish before the vault locks', async () => {
     await session.start();
     await setUp();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     const saving = session.saveNote(note);
     const locking = session.lock();
     const id = await saving;
@@ -255,7 +255,7 @@ describe('setup of passphrase and recovery key', () => {
       session.confirmRecoveryKey(recoveryKey.split('-')[requestedGroup - 1])
     ).rejects.toMatchObject({ code: 'setup-missing' });
     expect(await file('vault.json')).toBe(before);
-    await expect(session.turnOnAppLock()).rejects.toMatchObject({
+    await expect(session.turnOnAppLock(PASSPHRASE)).rejects.toMatchObject({
       code: 'setup-needed',
     });
   });
@@ -287,7 +287,9 @@ describe('app lock', () => {
 
   it('removes this computer’s copy of the key while it is on', async () => {
     expect((await device()).vaultKey).toBeDefined();
-    expect(await session.turnOnAppLock()).toMatchObject({ appLock: true });
+    expect(await session.turnOnAppLock(PASSPHRASE)).toMatchObject({
+      appLock: true,
+    });
     expect(await device()).toEqual({ formatVersion: 1, appLock: true });
 
     expect(await restart()).toEqual({ kind: 'locked' });
@@ -302,9 +304,19 @@ describe('app lock', () => {
     expect((await device()).vaultKey).toBeUndefined();
   });
 
+  it('stays off if the passphrase is wrong', async () => {
+    const before = await device();
+    await expect(session.turnOnAppLock(OTHER)).rejects.toMatchObject({
+      code: 'wrong-passphrase',
+    });
+    expect(await session.getState()).toMatchObject({ appLock: false });
+    expect(await device()).toEqual(before);
+    expect(await restart()).toMatchObject({ kind: 'open' });
+  });
+
   it('ignores a key that is still in the file', async () => {
     const { vaultKey } = await device();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await writeFile(
       path.join(folder, 'device.json'),
       JSON.stringify({ formatVersion: 1, appLock: true, vaultKey })
@@ -313,7 +325,7 @@ describe('app lock', () => {
   });
 
   it('is turned off only with the passphrase', async () => {
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await session.setLockPeriod(15);
     await expect(session.turnOffAppLock(OTHER)).rejects.toMatchObject({
       code: 'wrong-passphrase',
@@ -329,7 +341,7 @@ describe('app lock', () => {
   });
 
   it('stays on if the key store fails while turning it off', async () => {
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     keyStore.available = false;
     await expect(session.turnOffAppLock(PASSPHRASE)).rejects.toMatchObject({
       code: 'key-store-unavailable',
@@ -341,14 +353,14 @@ describe('app lock', () => {
   it('is what makes lock() do something', async () => {
     expect(await session.lock()).toMatchObject({ kind: 'open' });
     expect(onLock).not.toHaveBeenCalled();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     expect(await session.lock()).toEqual({ kind: 'locked' });
     await session.lock();
     expect(onLock).toHaveBeenCalledTimes(1);
   });
 
   it('ends an unfinished change of the recovery key when locking', async () => {
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await session.beginRecoveryKey(PASSPHRASE);
     await session.lock();
     expect(() => session.pendingRecoveryKey()).toThrow('setup-missing');
@@ -402,7 +414,7 @@ describe('recovery', () => {
       const recoveryKey = await setUp();
       const id = await session.saveNote(note);
       if (appLock) {
-        await session.turnOnAppLock();
+        await session.turnOnAppLock(PASSPHRASE);
       } else {
         await rm(path.join(folder, 'device.json'));
       }
@@ -419,7 +431,7 @@ describe('recovery', () => {
 
       if (!appLock) {
         expect(await restart()).toMatchObject({ kind: 'open' });
-        await session.turnOnAppLock();
+        await session.turnOnAppLock(OTHER);
       }
       await session.lock();
       await expect(
@@ -440,7 +452,7 @@ describe('recovery', () => {
   it('refuses invalid and foreign recovery keys', async () => {
     await session.start();
     await setUp();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await session.lock();
     for (const [recoveryKey, code] of [
       ['ABCD', 'invalid-recovery-key'],
@@ -468,7 +480,7 @@ describe('changing passphrase and recovery key', () => {
   });
 
   it('replaces only the passphrase', async () => {
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await session.changePassphrase(OTHER, PASSPHRASE);
     await session.lock();
     await expect(
@@ -484,7 +496,7 @@ describe('changing passphrase and recovery key', () => {
   });
 
   it('replaces only the recovery key, once it is confirmed', async () => {
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     const next = await session.beginRecoveryKey(PASSPHRASE);
     await session.confirmRecoveryKey(
       next.recoveryKey.split('-')[next.requestedGroup - 1]
@@ -504,7 +516,7 @@ describe('changing passphrase and recovery key', () => {
 
   it('needs no current passphrase while the app lock is off', async () => {
     await session.changePassphrase(OTHER);
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(OTHER);
     await session.lock();
     expect(await session.unlock({ passphrase: OTHER })).toMatchObject({
       kind: 'open',
@@ -512,7 +524,7 @@ describe('changing passphrase and recovery key', () => {
   });
 
   it('needs the current passphrase while the app lock is on', async () => {
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     const before = await file('vault.json');
     for (const current of [undefined, OTHER]) {
       await expect(
@@ -594,7 +606,7 @@ describe('search', () => {
   it('forgets everything when the vault locks', async () => {
     await session.start();
     await setUp();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     await session.saveNote(note);
     await session.listNotes({ text: 'secret' });
     // JSON shows no Map, so this looks at every value the session holds.
@@ -728,7 +740,7 @@ describe('drafts', () => {
     // Nothing to do while the app lock is off.
     expect(id).toBeUndefined();
 
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     expect(await session.lock()).toEqual({ kind: 'locked' });
     await session.unlock({ passphrase: PASSPHRASE });
     expect((await session.listDrafts()).drafts).toMatchObject([{ id }]);
@@ -748,7 +760,7 @@ describe('drafts', () => {
   it('that cannot be saved do not keep the vault open', async () => {
     await session.start();
     await setUp();
-    await session.turnOnAppLock();
+    await session.turnOnAppLock(PASSPHRASE);
     saveDrafts = async () => 'no-answer';
     await session.lock();
     expect(onDraftLost).not.toHaveBeenCalled();

@@ -95,7 +95,16 @@ What happens when you click "Unlock":
 With the app lock on, the copy of the key in `device.json` is deleted. So the
 lock is real: without the passphrase or recovery key, not even the app can open
 the vault. Locking wipes the key and reloads the page, which removes everything
-the page had in memory.
+the page had in memory. Turning the lock on asks for the passphrase, so that you
+do not lock yourself out with one you have forgotten.
+
+Tasks run one after the other, so that locking never wipes the key in the middle
+of saving a note. Writing a backup or export is the exception, because it can
+take long on a network drive and must not delay the lock:
+
+- A backup contains only encrypted data, so it is finished after locking.
+- An export needs the key for each note. It stops, deletes its files, and tells
+  you.
 
 The eye in a passphrase field shows what you typed. The passphrase is hidden
 again when you submit it or switch to another window
@@ -132,6 +141,12 @@ list <-----listNotes(search, tag)---- search.ts, only in memory
   Cmd+C is not cleared, and neither is the history of a clipboard manager.
 - **Images from the web** appear as links, since loading one would tell its
   server that you opened the note.
+- **Links** open in the browser only after a real click or the Enter key. An
+  address can carry text to a server, so code in the page must not open one. The
+  main process sees every real click before the page does, and allows one link
+  for each (`link-permission.ts`).
+- **`<style>` in a note** is removed. Its rules would apply to the whole window,
+  also to the buttons of the app.
 - **Deleting** leaves a file without title and text, so that a later sync knows
   that the note is gone.
 
@@ -241,7 +256,10 @@ the two `measure` commands, also the check of the packaged app.
   way.
 - `e2e/plaintext.spec.ts` uses the app and then searches everything it wrote
   for what was typed, and for the keys. If you add something that saves data,
-  such as a new field, add it there too.
+  such as a new field, add it there too. `e2e/app-files.spec.ts` checks the
+  search itself.
+- "Check for Updates…" in the menu only opens the download page in the browser
+  (`menu.ts`), since the app makes no network requests.
 - Playwright starts Electron with a mock Keychain. Only `test:package` checks
   the real one.
 - `test:package` starts the packaged app with its real vault folder, and

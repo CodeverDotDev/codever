@@ -9,17 +9,18 @@ import { EntryCopyableInfoComponent } from '../app/shared/copyable-fields/entry-
 import { CopyCodeButtonDirective } from '../app/shared/directive/copy-code-button.directive';
 import { Markdown2HtmlPipe } from '../app/shared/pipe/markdown2html.pipe';
 import { StripFrontMatterPipe } from '../app/shared/pipe/strip-front-matter.pipe';
-import { showRemoteContentAsLinks } from './remote-content';
+import { keepNotesInsideApp } from './remote-content';
 
 // Here and not in main.ts, so that no note can be shown without it.
-showRemoteContentAsLinks();
+keepNotesInsideApp();
 
 /**
  * Shows the content of a note with the rendering code of the web app. The web
  * app's own NoteContentComponent cannot be used, since it calls the API.
  *
  * Links need no code here: the main process stops every navigation and opens
- * web addresses in the default browser (window.ts in apps/codever-desktop).
+ * a clicked web address in the default browser (window.ts in
+ * apps/codever-desktop).
  */
 @Component({
   selector: 'app-vault-note-content',

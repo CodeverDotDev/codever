@@ -136,8 +136,8 @@ test('navigation is blocked', async ({ page, openedLinks }) => {
   expect(
     await page.evaluate(() => document.querySelector('h1')?.textContent)
   ).toBe('Codever Vault');
-  // Only web links are handed to the system.
-  expect(await openedLinks()).toEqual(['http://127.0.0.1:9/away']);
+  // Nobody clicked, so nothing is handed to the system either.
+  expect(await openedLinks()).toEqual([]);
 });
 
 test('new windows are blocked', async ({ app, page, openedLinks }) => {
@@ -149,7 +149,7 @@ test('new windows are blocked', async ({ app, page, openedLinks }) => {
   expect(results).toEqual([true, true, true]);
   await page.waitForTimeout(200);
   expect(app.windows()).toHaveLength(1);
-  expect(await openedLinks()).toEqual(['https://example.com/']);
+  expect(await openedLinks()).toEqual([]);
 });
 
 test('a clicked link opens in the system', async ({ page, openedLinks }) => {
@@ -157,8 +157,53 @@ test('a clicked link opens in the system', async ({ page, openedLinks }) => {
     document.body.innerHTML +=
       '<a href="https://www.codever.dev/" target="_blank">link</a>';
   });
-  await page.getByRole('link', { name: 'link' }).click();
+  const link = page.getByRole('link', { name: 'link' });
+  // Code can click as well, but only a real click comes through the system.
+  await link.evaluate((element: HTMLElement) => element.click());
+  await page.waitForTimeout(200);
+  expect(await openedLinks()).toEqual([]);
+
+  await link.click();
   await expect.poll(openedLinks).toEqual(['https://www.codever.dev/']);
+  // The click does not open a second address.
+  await page.evaluate(() => void window.open('https://example.com/?note=1'));
+  await page.waitForTimeout(200);
+  expect(await openedLinks()).toHaveLength(1);
+
+  await link.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(openedLinks).toHaveLength(2);
+  expect(page.url()).toBe(APP_URL);
+});
+
+test('a clicked link to a file or program does nothing', async ({
+  page,
+  openedLinks,
+}) => {
+  await page.evaluate(() => {
+    document.body.innerHTML +=
+      '<a href="file:///etc/hosts" target="_blank">file</a>' +
+      '<a href="smb://127.0.0.1/share">share</a>';
+  });
+  for (const name of ['file', 'share']) {
+    await page.getByRole('link', { name }).click({ noWaitAfter: true });
+    await page.waitForTimeout(200);
+  }
+  expect(await openedLinks()).toEqual([]);
+  expect(page.url()).toBe(APP_URL);
+});
+
+test('the menu opens the download page in the browser', async ({
+  app,
+  page,
+  openedLinks,
+}) => {
+  await app.evaluate(({ Menu }) =>
+    Menu.getApplicationMenu()!.getMenuItemById('check-for-updates')!.click()
+  );
+  expect(await openedLinks()).toEqual([
+    'https://github.com/CodeverDotDev/codever/releases',
+  ]);
   expect(page.url()).toBe(APP_URL);
 });
 

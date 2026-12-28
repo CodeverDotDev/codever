@@ -14,7 +14,7 @@ encrypted notes as a paid feature.
 - Ask for a passphrase, and create a recovery key, only when the user makes
   an encrypted backup or turns on the optional app lock.
 - Create, edit, tag, search and delete Markdown notes with copyable fields,
-  and import `.md` and `.ipynb` files.
+  and import `.md` files.
 - With the app lock on, lock the vault after inactivity, when the computer
   sleeps or its screen locks, and on request.
 - Keep unsaved changes as encrypted drafts only.

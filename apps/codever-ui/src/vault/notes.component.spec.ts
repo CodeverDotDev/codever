@@ -165,6 +165,17 @@ describe('remote content', () => {
     expect(content().textContent).toContain('Chart (img/chart.png)');
   });
 
+  it('has no <style>, which would change the whole app', async () => {
+    await openBank({
+      content: 'a\n\n<style>button { display: none }</style>\n\n<p>b</p>\n\n$x^2$',
+    });
+    expect(content().querySelector('style')).toBeNull();
+    expect(content().textContent).not.toContain('display');
+    expect(content().textContent).toContain('b');
+    // Formulas keep their "style" attributes.
+    expect(content().querySelector('.katex [style]')).not.toBeNull();
+  });
+
   it('and scripts are removed', async () => {
     await openBank({
       content:

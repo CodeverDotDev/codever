@@ -141,7 +141,8 @@ function createHandlers(
         parseSecret(passphrase),
         parseOptionalSecret(current)
       ),
-    turnOnAppLock: () => session.turnOnAppLock(),
+    turnOnAppLock: async (passphrase) =>
+      session.turnOnAppLock(parseSecret(passphrase)),
     turnOffAppLock: async (passphrase) =>
       session.turnOffAppLock(parseSecret(passphrase)),
     setLockPeriod: async (minutes) => {

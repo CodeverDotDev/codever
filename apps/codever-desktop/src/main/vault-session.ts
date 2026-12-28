@@ -95,6 +95,8 @@ export interface SessionOptions {
   saveDrafts?: () => Promise<DraftAnswer>;
   /** Called when the vault had to lock although saving a draft failed. */
   onDraftLost?: () => void;
+  /** Called when an export was given up because the vault had to lock. */
+  onExportStopped?: () => void;
 }
 
 /** A recovery key that the user has not confirmed yet. */
@@ -131,6 +133,8 @@ export class VaultSession {
   private restore?: Restore;
   private state: VaultState = { kind: 'failed', code: 'vault-closed' };
   private lastTask: Promise<unknown> = Promise.resolve();
+  /** Backups and exports that are still being written. */
+  private readonly copies = new Set<Promise<unknown>>();
 
   constructor(private readonly options: SessionOptions) {}
 
@@ -144,6 +148,23 @@ export class VaultSession {
     // The next task runs even if this one fails.
     this.lastTask = result.catch(() => undefined);
     return result;
+  }
+
+  /**
+   * Runs the part of a backup or export that writes to a place the user chose.
+   *
+   * That can be a slow or disconnected network drive. Inside run(), locking
+   * would wait for it, and the notes would stay readable all the time. So this
+   * runs beside the other tasks, and must expect that the vault locks.
+   */
+  private async writeCopy<T>(write: () => Promise<T>): Promise<T> {
+    const copy = write();
+    this.copies.add(copy);
+    try {
+      return await copy;
+    } finally {
+      this.copies.delete(copy);
+    }
   }
 
   private setState(state: VaultState): VaultState {
@@ -309,12 +330,15 @@ export class VaultSession {
    * For quitting. Afterwards, nothing in here can read the vault. Call
    * saveDrafts() first, so that the user can still go back if it fails.
    */
-  close(): Promise<void> {
-    return this.run(() => {
+  async close(): Promise<void> {
+    await this.run(() => {
       this.forgetKey();
       this.vault = undefined;
       this.setState({ kind: 'failed', code: 'vault-closed' });
     });
+    // Without the key, a backup can still be finished, and an export stops and
+    // deletes its files. main.ts does not wait for this forever.
+    await Promise.allSettled(this.copies);
   }
 
   /**
@@ -489,13 +513,18 @@ export class VaultSession {
   /**
    * Deletes this computer's copy of the key, so that the Keychain alone can no
    * longer open the vault. The vault stays open for now.
+   *
+   * The passphrase is checked first. The user may have set it up months ago for
+   * a backup, and would otherwise notice only at the next start that they
+   * forgot it.
    */
-  turnOnAppLock(): Promise<VaultState> {
+  turnOnAppLock(passphrase: string): Promise<VaultState> {
     return this.run(async () => {
       const { header, device } = this.requireOpen();
       if (!header.passphrase || !header.recoveryKey) {
         throw new VaultError('setup-needed');
       }
+      this.verifyPassphrase(passphrase);
       await this.saveDevice({
         ...createLockedDeviceFile(),
         lockAfterMinutes: device?.lockAfterMinutes,
@@ -784,13 +813,18 @@ export class VaultSession {
   dismissBackupReminder(): Promise<void> {
     return this.run(async () => {
       const status = await this.readBackupStatus();
-      await this.saveBackupStatus(dismissReminder(status, this.date()));
+      await this.saveBackupStatus(
+        this.requireOpen().store,
+        dismissReminder(status, this.date())
+      );
     });
   }
 
   /** Leaves a file from a newer version of the app as it is. */
-  private async saveBackupStatus(status: BackupStatus): Promise<void> {
-    const { store } = this.requireOpen();
+  private async saveBackupStatus(
+    store: VaultStore,
+    status: BackupStatus
+  ): Promise<void> {
     const isNewer = await store.readBackupStatus().then(
       () => false,
       (error) => error instanceof VaultError && error.code === 'newer-format'
@@ -813,34 +847,44 @@ export class VaultSession {
    * Without all notes, it must not replace an existing file. That could be the
    * last backup that still has the damaged ones.
    */
-  createBackup(file: string): Promise<CopyResult> {
-    return this.run(async () => {
-      const { header, vaultKey } = this.requireOpen();
-      if (!header.passphrase || !header.recoveryKey) {
-        // Nobody could open it on another computer.
-        throw new VaultError('setup-needed');
-      }
-      const { saved, deleted, skipped } = await this.readForCopy();
+  async createBackup(file: string): Promise<CopyResult> {
+    const { store, lines, createdAt, notes, skipped } = await this.run(() =>
+      this.prepareBackup()
+    );
+    await this.writeCopy(async () => {
       if (skipped > 0 && (await exists(file))) {
         throw new VaultError('backup-incomplete');
       }
-      const createdAt = this.now();
-      await writeFileAtomically(
-        file,
-        createBackupLines(header, vaultKey, [...saved, ...deleted], {
-          createdAt,
-          skipped,
-        })
-      );
-      // "Last backup" is the last one with all notes. The backup exists either
-      // way. Without the date, only the reminder comes too early.
-      if (skipped === 0) {
-        await this.saveBackupStatus(statusAfterBackup(createdAt)).catch(
-          () => undefined
-        );
-      }
-      return { notes: saved.length, skipped };
+      await writeFileAtomically(file, lines);
     });
+    // "Last backup" is the last one with all notes. The backup exists either
+    // way. Without the date, only the reminder comes too early.
+    if (skipped === 0) {
+      await this.run(async () => {
+        // The date is not secret, so the vault may have locked. But a restore
+        // may have replaced it, and this backup is not one of the new vault.
+        if (this.vault?.store === store) {
+          await this.saveBackupStatus(store, statusAfterBackup(createdAt));
+        }
+      }).catch(() => undefined);
+    }
+    return { notes, skipped };
+  }
+
+  /** Everything about a backup that needs the key. */
+  private async prepareBackup() {
+    const { store, header, vaultKey } = this.requireOpen();
+    if (!header.passphrase || !header.recoveryKey) {
+      // Nobody could open it on another computer.
+      throw new VaultError('setup-needed');
+    }
+    const { saved, deleted, skipped } = await this.readForCopy();
+    const createdAt = this.now();
+    const lines = createBackupLines(header, vaultKey, [...saved, ...deleted], {
+      createdAt,
+      skipped,
+    });
+    return { store, lines, createdAt, notes: saved.length, skipped };
   }
 
   /** Reads all notes from their files and leaves out damaged ones. */
@@ -884,10 +928,13 @@ export class VaultSession {
    * works while the vault is locked or cannot be opened, which is when a backup
    * is needed most. The old vault is kept, so nobody can destroy it this way.
    */
-  readBackup(file: string): Promise<void> {
-    return this.run(async () => {
+  async readBackup(file: string): Promise<void> {
+    await this.run(() => this.forgetRestore());
+    // Not inside run(), like writeCopy(). It is all encrypted.
+    const backup = await readBackupFile(file);
+    await this.run(() => {
       this.forgetRestore();
-      this.restore = { backup: await readBackupFile(file) };
+      this.restore = { backup };
     });
   }
 
@@ -985,20 +1032,43 @@ export class VaultSession {
     });
   }
 
-  /** Writes all notes as readable files into a new folder in `parent`. */
-  exportNotes(parent: string, passphrase?: string): Promise<CopyResult> {
-    return this.run(async () => {
-      this.requireOpen();
+  /**
+   * Writes all notes as readable files into a new folder in `parent`. Unlike a
+   * backup, this needs the key until the end. If the vault locks, it stops at
+   * the next note, and writeExport() deletes what it has written.
+   */
+  async exportNotes(parent: string, passphrase?: string): Promise<CopyResult> {
+    const { saved, skipped, vaultKey } = await this.run(async () => {
+      const { vaultKey } = this.requireOpen();
       this.checkCurrentPassphrase(passphrase);
-      const { saved, skipped } = await this.readForCopy();
-      const decryptRecord = (record: SavedNoteRecord) =>
-        this.decryptRecord(record);
-      await writeExport(parent, this.date(), function* () {
-        for (const record of saved) {
-          yield decryptRecord(record);
-        }
-      });
-      return { notes: saved.length, skipped };
+      return { ...(await this.readForCopy()), vaultKey };
     });
+    const decryptRecord = (record: SavedNoteRecord) => {
+      // Every unlock creates a new key object. So this also notices a vault
+      // that was locked and opened again in the meantime.
+      if (this.vaultKey !== vaultKey) {
+        throw new VaultError('vault-closed');
+      }
+      return this.decryptRecord(record);
+    };
+    try {
+      await this.writeCopy(() =>
+        writeExport(parent, this.date(), function* () {
+          for (const record of saved) {
+            yield decryptRecord(record);
+          }
+        })
+      );
+    } catch (error) {
+      // The page that asked for the export is gone after locking. While the app
+      // quits, there is no vault anymore and nobody to tell.
+      const stopped =
+        error instanceof VaultError && error.code === 'vault-closed';
+      if (stopped && this.vault) {
+        this.options.onExportStopped?.();
+      }
+      throw error;
+    }
+    return { notes: saved.length, skipped };
   }
 }
