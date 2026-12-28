@@ -1,16 +1,16 @@
 # Codever Vault (codever-desktop)
 
 Desktop app for encrypted notes, built with Electron. It is in development:
-so far it starts with an empty page, and the code for keys, encryption and
-vault files exists but is not connected to it yet. The plan is in
+so far it creates and opens the vault, with an optional app lock. The screens
+for notes and backups are still missing. The plan is in
 [`openspec/changes/add-desktop-encrypted-vault`](../../openspec/changes/add-desktop-encrypted-vault).
 
 ## Structure
 
 - `src/core`: encryption, keys and the note format, and later search. It must
   not import Electron or Node; lint checks this.
-- `src/main`: main process with the window, security settings, Keychain and
-  vault files.
+- `src/main`: main process with the window, security settings, Keychain,
+  vault files and the open vault.
 - `docs/vault-format.md`: what is in the vault files, with a sample vault.
 - `src/preload`: what the vault screens can call, as `window.vault`.
 - The vault screens are the Angular project `codever-vault` in
@@ -66,6 +66,38 @@ A good order to read the code in `src/core`: `encryption.ts`, `keys.ts`,
 `recovery-key.ts`, `device-key.ts` and `note-record.ts`. Then, in `src/main`,
 `atomic-file.ts` and `vault-store.ts`.
 
+## How the vault opens and locks
+
+`src/main/vault-session.ts` is the only code that holds the vault key. The page
+gets a state from it, and shows the screen for that state:
+
+| State | Meaning | Screen |
+|---|---|---|
+| `open` | the key is in memory | settings, later the notes |
+| `locked` | the app lock is on | passphrase or recovery key |
+| `key-missing` | the Keychain does not have the key | the same, or an explanation |
+| `new-passphrase` | opened with the recovery key | choose a new passphrase |
+| `failed` | for example a damaged file | explanation, try again |
+
+What happens when you click "Unlock":
+
+1. `unlock.component.ts` calls `window.vault.unlock({ passphrase })`.
+2. The preload script sends the message `vault:unlock` to the main process.
+3. `main.ts` checks that the message comes from our page, and `vault-api.ts`
+   that the value has the right form.
+4. `vault-session.ts` turns the passphrase into the vault key and keeps it.
+5. Only the new state goes back, never the key. Errors go back as codes, and
+   `messages.ts` has the text for each of them.
+
+With the app lock on, the copy of the key in `device.json` is deleted. So the
+lock is real: without the passphrase or recovery key, not even the app can open
+the vault. Locking wipes the key and reloads the page, which removes everything
+the page had in memory.
+
+To read this code: `src/preload/api.ts` first, then `vault-session.ts`,
+`vault-api.ts`, `auto-lock.ts` and `main.ts`. The screens start with
+`vault-app.component.ts` in `apps/codever-ui/src/vault`.
+
 ## Commands
 
 Run `npm install` here and in `apps/codever-ui` first. From the repository
@@ -77,6 +109,7 @@ root, use `npm run install-desktop`, `npm run desktop` and
 | `npm start` | builds and starts the development version |
 | `npm run lint` | ESLint and type checks |
 | `npm test` | unit tests |
+| `npm run test:vault` | tests of the vault screens, run in `apps/codever-ui` |
 | `npm run test:e2e` | Playwright tests of the test build |
 | `npm run package` | packages the app for this Mac in `out/`, without a developer signature |
 | `npm run test:package` | checks the packaged app, also against misuse by other programs |
@@ -89,6 +122,11 @@ root, use `npm run install-desktop`, `npm run desktop` and
   `Codever Vault`).
 - Playwright starts Electron with a mock Keychain. Only `test:package` checks
   the real one.
+- `test:package` starts the packaged app with its real vault folder, and
+  creates an empty vault there if there is none.
+- Turning on the app lock does not change older copies of `device.json`, such as
+  in a Time Machine backup. Together with this Mac's Keychain, such a copy still
+  opens the vault.
 - After packaging again, macOS may ask for access to the Keychain entry,
   because the app has no developer signature yet.
 - Only one app per vault folder can run. A second start shows the first one.

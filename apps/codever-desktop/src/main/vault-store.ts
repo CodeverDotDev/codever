@@ -140,6 +140,12 @@ export class VaultStore {
     return result;
   }
 
+  /** Reads one note. Returns undefined if there is no such file. */
+  async readNote(id: string): Promise<NoteRecord | undefined> {
+    const text = await readIfExists(this.notePath(id));
+    return text === undefined ? undefined : parseNoteRecord(text, id);
+  }
+
   /**
    * Saves a note, or replaces it with the marker of a deleted note. Nothing of
    * the old text is left in the file then.

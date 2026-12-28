@@ -22,6 +22,7 @@ import {
   isUuid,
   parseVersioned,
 } from './json';
+import { PASSPHRASE_MIN_LENGTH } from './limits';
 import { parseRecoveryKey } from './recovery-key';
 
 /** How a passphrase becomes a key. Not secret, stored in vault.json. */
@@ -61,6 +62,14 @@ export const KDF_BOUNDS = {
   passes: { min: 2, max: 10 },
   memoryMiB: { min: 64, max: 1024 },
 };
+
+/** Used wherever a new passphrase is set, but not when opening a vault. */
+export function checkNewPassphrase(passphrase: string): void {
+  // The spread splits into characters: "🔑".length would be 2.
+  if ([...passphrase.normalize('NFKC')].length < PASSPHRASE_MIN_LENGTH) {
+    throw new VaultError('passphrase-too-short');
+  }
+}
 
 export const createVaultKey = (): Uint8Array =>
   sodium.randombytes_buf(KEY_BYTES);

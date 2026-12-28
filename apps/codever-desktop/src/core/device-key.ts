@@ -7,6 +7,8 @@ import sodium from 'libsodium-wrappers-sumo';
 import { KEY_BYTES } from './encryption';
 import { VaultError } from './errors';
 import { FORMAT_VERSION, isObject, parseVersioned } from './json';
+import type { LockPeriod } from './limits';
+import { LOCK_PERIODS } from './limits';
 
 /**
  * What the vault needs from the system. The main process implements it with
@@ -28,11 +30,16 @@ export interface Unprotected {
   outdated: boolean;
 }
 
+export const isLockPeriod = (value: unknown): value is LockPeriod =>
+  LOCK_PERIODS.some((period) => period === value);
+
 /** The content of device.json. It is never part of a backup. */
 export interface DeviceFile {
   formatVersion: number;
   /** The setting. What enforces it is that `vaultKey` is missing. */
   appLock: boolean;
+  /** Used while the app lock is on. Missing until the user changes it. */
+  lockAfterMinutes?: LockPeriod;
   /** Protected by the key store. Missing while the app lock is on. */
   vaultKey?: string;
 }
@@ -119,7 +126,7 @@ export function parseDeviceFile(text: string): DeviceFile {
     }
     throw new VaultError('device-key-unreadable');
   }
-  const { formatVersion, appLock, vaultKey } = value;
+  const { formatVersion, appLock, lockAfterMinutes, vaultKey } = value;
   if (
     typeof appLock !== 'boolean' ||
     (vaultKey !== undefined && typeof vaultKey !== 'string')
@@ -129,6 +136,8 @@ export function parseDeviceFile(text: string): DeviceFile {
   return {
     formatVersion: formatVersion as number,
     appLock,
+    // An unknown period is no reason to refuse the key. The default is used.
+    ...(isLockPeriod(lockAfterMinutes) && { lockAfterMinutes }),
     ...(vaultKey !== undefined && { vaultKey }),
   };
 }

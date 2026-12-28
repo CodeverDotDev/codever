@@ -7,9 +7,38 @@ import { contextBridge, ipcRenderer } from 'electron';
 import type { VaultApi } from './api';
 
 // Each function sends one specific message. Never expose ipcRenderer itself:
-// the page could then send any message to the main process.
+// the page could then send any message to the main process. That is also why
+// the names are written out here instead of accepting any name from the page.
+//
+// The arguments are not checked here but in the main process
+// (src/main/vault-api.ts), because this script runs in the page's process.
 const api: VaultApi = {
-  getStatus: () => ipcRenderer.invoke('vault:status'),
+  getState: () => ipcRenderer.invoke('vault:getState'),
+  retry: () => ipcRenderer.invoke('vault:retry'),
+  unlock: (credential) => ipcRenderer.invoke('vault:unlock', credential),
+  lock: () => ipcRenderer.invoke('vault:lock'),
+
+  beginSetup: (passphrase) =>
+    ipcRenderer.invoke('vault:beginSetup', passphrase),
+  beginRecoveryKey: (current) =>
+    ipcRenderer.invoke('vault:beginRecoveryKey', current),
+  confirmRecoveryKey: (group) =>
+    ipcRenderer.invoke('vault:confirmRecoveryKey', group),
+  cancelRecoveryKey: () => ipcRenderer.invoke('vault:cancelRecoveryKey'),
+  copyRecoveryKey: () => ipcRenderer.invoke('vault:copyRecoveryKey'),
+  saveRecoveryKey: () => ipcRenderer.invoke('vault:saveRecoveryKey'),
+
+  changePassphrase: (passphrase, current) =>
+    ipcRenderer.invoke('vault:changePassphrase', passphrase, current),
+  turnOnAppLock: () => ipcRenderer.invoke('vault:turnOnAppLock'),
+  turnOffAppLock: (passphrase) =>
+    ipcRenderer.invoke('vault:turnOffAppLock', passphrase),
+  setLockPeriod: (minutes) =>
+    ipcRenderer.invoke('vault:setLockPeriod', minutes),
+
+  listNotes: () => ipcRenderer.invoke('vault:listNotes'),
+  getNote: (id) => ipcRenderer.invoke('vault:getNote', id),
+  saveNote: (note) => ipcRenderer.invoke('vault:saveNote', note),
 };
 
 // Makes the functions available to Angular as window.vault. contextBridge

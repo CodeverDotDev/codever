@@ -10,13 +10,26 @@
  * renderer, which will display note content, gets only what it needs.
  */
 import path from 'node:path';
-import { app, BrowserWindow, ipcMain, Menu, protocol } from 'electron';
+import {
+  app,
+  BrowserWindow,
+  clipboard,
+  dialog,
+  ipcMain,
+  Menu,
+  powerMonitor,
+  protocol,
+} from 'electron';
 import { checkEncryption } from '../core/encryption';
-import type { VaultStatus } from '../preload/api';
 import { APP_ORIGIN } from './app-protocol';
-import { checkKeyStore } from './key-store';
+import { writeFileAtomically } from './atomic-file';
+import { AutoLock } from './auto-lock';
+import { checkKeyStore, systemKeyStore } from './key-store';
 import { findSwitches } from './launch-arguments';
 import { appName, variant } from './variant';
+import type { SystemActions } from './vault-api';
+import { createVaultCalls } from './vault-api';
+import { VaultSession } from './vault-session';
 import { openWindow, prepareSession } from './window';
 
 // Must stay the first thing the app does, before any key can be read. Module
@@ -66,24 +79,65 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true } },
 ]);
 
-let status: Promise<VaultStatus> | undefined;
+const session = new VaultSession({
+  folder: path.join(app.getPath('userData'), 'vault'),
+  keyStore: systemKeyStore,
+  onChange: (state) => autoLock.update(state),
+  // Reloading throws away the whole page with everything it has in memory.
+  // Hiding the notes would leave them there. The new page asks for the state
+  // and shows the unlock screen.
+  onLock: () =>
+    BrowserWindow.getAllWindows().forEach((window) =>
+      window.webContents.reload()
+    ),
+});
+const autoLock = new AutoLock(() => void session.lock());
 
-/** Runs the checks once and keeps the result for later calls. */
-function getStatus(): Promise<VaultStatus> {
-  status ??= Promise.all([checkEncryption(), checkKeyStore()]).then(
-    ([encryption, keyStore]) => ({ encryption, keyStore })
-  );
-  return status;
+const system: SystemActions = {
+  // Clearing it again after a while comes with the copyable fields.
+  copy: (text) => clipboard.writeText(text),
+  chooseFile: async (defaultPath) => {
+    const [window] = BrowserWindow.getAllWindows();
+    const result = await dialog.showSaveDialog(window, { defaultPath });
+    return result.canceled ? undefined : result.filePath;
+  },
+  writeFile: writeFileAtomically,
+};
+
+// Answers ipcRenderer.invoke('vault:...') from the preload script, like the
+// endpoints of a small API. The sender is checked because any page loaded in
+// one of our windows could send these messages.
+for (const [name, call] of createVaultCalls(session, system)) {
+  ipcMain.handle(`vault:${name}`, (event, ...args: unknown[]) => {
+    if (!event.senderFrame?.url.startsWith(`${APP_ORIGIN}/`)) {
+      throw new Error('Unknown sender');
+    }
+    return call(...args);
+  });
 }
 
-// Answers ipcRenderer.invoke('vault:status') from the preload script, like a
-// small API endpoint. The sender is checked because any page loaded in one of
-// our windows could send this message.
-ipcMain.handle('vault:status', (event) => {
-  if (!event.senderFrame?.url.startsWith(`${APP_ORIGIN}/`)) {
-    throw new Error('Unknown sender');
+// Emitted for every key press, click and mouse movement in a window.
+app.on('web-contents-created', (_event, contents) =>
+  contents.on('input-event', () => autoLock.inputReceived())
+);
+
+// Quitting ends the process and frees its memory anyway. Wiping the key first
+// means that it is not left in freed memory. Tasks that are still running,
+// such as saving a note, finish before that. The time limit is for a question
+// of macOS about the Keychain that nobody answers.
+const QUIT_AFTER_MS = 2000;
+let closed = false;
+app.on('will-quit', (event) => {
+  if (!closed) {
+    event.preventDefault();
+    const timeLimit = new Promise((done) => setTimeout(done, QUIT_AFTER_MS));
+    void Promise.race([session.close(), timeLimit]).finally(() => {
+      closed = true;
+      // Not directly: Electron may still be handling this event, and ignores
+      // another quit() until that is over.
+      setImmediate(() => app.quit());
+    });
   }
-  return getStatus();
 });
 
 // By default, Mac apps keep running without windows. The vault should not stay
@@ -104,9 +158,22 @@ void app.whenReady().then(async () => {
       { role: 'windowMenu' },
     ])
   );
+  // powerMonitor reports what the computer does. Both do nothing while the app
+  // lock is off.
+  powerMonitor.on('suspend', () => void session.lock());
+  powerMonitor.on('lock-screen', () => void session.lock());
+
   prepareSession();
+  // Not awaited, so that the window can say what is happening: macOS may ask
+  // the user for access to the Keychain first. The page's first question,
+  // getState, waits until this is done.
+  const started = session.start();
   await openWindow();
-  const { encryption, keyStore } = await getStatus();
+  const { kind } = await started;
+  const encryption = await checkEncryption();
+  const keyStore = await checkKeyStore();
   // Read by scripts/check-package.mjs.
-  console.log(`[vault] ready encryption=${encryption} keyStore=${keyStore}`);
+  console.log(
+    `[vault] ready encryption=${encryption} keyStore=${keyStore} vault=${kind}`
+  );
 });

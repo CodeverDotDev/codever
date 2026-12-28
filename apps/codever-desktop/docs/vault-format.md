@@ -95,6 +95,7 @@ independent of each other.
 {
   "formatVersion": 1,
   "appLock": false,
+  "lockAfterMinutes": 5,
   "vaultKey": "<protected by the system>"
 }
 ```
@@ -103,6 +104,9 @@ independent of each other.
 `{"vaultId":"<uuid>","key":"<Base64 of the vault key>"}`. Only the app on this
 computer can read it. While the app lock is on, it is missing. This file is
 never part of a backup.
+
+`lockAfterMinutes` is 1, 5, 15 or 60, and used only while the app lock is on.
+It is missing until the user changes it, which means 5.
 
 ## notes/&lt;id&gt;.json
 

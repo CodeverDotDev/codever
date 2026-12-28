@@ -12,7 +12,7 @@
     "install": "npm-run-all install-frontend install-backend",
     "desktop": "cd apps/codever-desktop && npm start",
     "install-desktop": "cd apps/codever-desktop && npm install",
-    "test-desktop": "cd apps/codever-desktop && npm run lint && npm test && npm run test:e2e",
+    "test-desktop": "cd apps/codever-desktop && npm run lint && npm test && npm --prefix ../codever-ui run test:vault && npm run test:e2e",
     "openspec": "cross-env OPENSPEC_TELEMETRY=0 openspec"
   },
   "repository": {

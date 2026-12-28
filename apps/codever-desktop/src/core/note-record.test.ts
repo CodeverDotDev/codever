@@ -1,7 +1,8 @@
 import { beforeAll, describe, expect, it } from 'vitest';
 import { prepareEncryption } from './encryption';
 import { createUuid, createVaultKey } from './keys';
-import type { NoteBody, NoteMeta, SavedNoteRecord } from './note-record';
+import type { NoteBody, NoteMeta } from './note';
+import type { SavedNoteRecord } from './note-record';
 import {
   createDeletedRecord,
   decryptBody,

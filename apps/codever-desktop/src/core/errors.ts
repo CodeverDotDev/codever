@@ -24,7 +24,21 @@ export type VaultErrorCode =
   /** The system could not read the file, for example for lack of rights. */
   | 'file-unreadable'
   | 'vault-exists'
-  | 'vault-missing';
+  | 'vault-missing'
+  /** The vault must be open for this, and it is not. */
+  | 'vault-closed'
+  | 'note-missing'
+  | 'passphrase-too-short'
+  /** Needs a passphrase and recovery key, which are not set up yet. */
+  | 'setup-needed'
+  /** There is no unfinished setup, for example because the vault locked. */
+  | 'setup-missing'
+  /** The re-entered part is not the requested part of the recovery key. */
+  | 'wrong-recovery-key-part'
+  /** The page sent something that it never should. */
+  | 'invalid-input'
+  /** Anything else, such as a full disk. */
+  | 'unexpected';
 
 export class VaultError extends Error {
   constructor(readonly code: VaultErrorCode) {

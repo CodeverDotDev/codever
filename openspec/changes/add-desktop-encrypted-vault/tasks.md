@@ -42,23 +42,23 @@
 
 ## 3. Vault access
 
-- [ ] 3.1 Add the validated preload API and vault session in the main
+- [x] 3.1 Add the validated preload API and vault session in the main
   process; verify with unit tests that note calls fail while closed and that
   invalid input is rejected
-- [ ] 3.2 Create the vault on first start and open it on later starts without
+- [x] 3.2 Create the vault on first start and open it on later starts without
   a passphrase, and save a new device copy when the key store reports the old
   one as outdated; verify with a Playwright test that restarts the app, and
   a unit test for the outdated copy
-- [ ] 3.3 Build the passphrase and recovery key setup; verify with component
+- [x] 3.3 Build the passphrase and recovery key setup; verify with component
   tests for its scenarios, including cancelling
-- [ ] 3.4 Add the optional app lock with its unlock screen; verify with unit
+- [x] 3.4 Add the optional app lock with its unlock screen; verify with unit
   tests that the device copy is gone while it is on
-- [ ] 3.5 Build opening with the passphrase or recovery key when the Keychain
+- [x] 3.5 Build opening with the passphrase or recovery key when the Keychain
   key is missing, and setting a new passphrase after recovery; verify with
   component tests, and unit tests that the old passphrase fails
-- [ ] 3.6 Build changing the passphrase and replacing the recovery key;
+- [x] 3.6 Build changing the passphrase and replacing the recovery key;
   verify with unit tests for all scenarios of that requirement
-- [ ] 3.7 With the app lock on, lock on inactivity, sleep, screen lock, quit
+- [x] 3.7 With the app lock on, lock on inactivity, sleep, screen lock, quit
   and request, with the setting for the period; verify with unit tests using
   simulated events, also with the app lock off, and manually with real sleep
 
@@ -89,7 +89,8 @@
   the first one; verify with unit tests for the content, failed writes and
   reminder dates, and that the device copy is not included
 - [ ] 5.2 Add restore with complete checking and kept previous files; verify
-  with unit tests for new, existing, damaged and wrong-credential cases
+  with unit tests for new, existing, damaged and wrong-credential cases, and
+  offer it on the screen of a vault that cannot be opened
 - [ ] 5.3 Add the readable export; verify with a test that all fields are
   present and that equal or unusual titles get safe file names
 

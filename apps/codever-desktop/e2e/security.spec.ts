@@ -4,15 +4,6 @@ import { expect, test } from './vault-test';
 
 const APP_URL = 'app://vault/index.html';
 
-test('encryption and the key store work', async ({ page }) => {
-  const status = await page.evaluate(() =>
-    (
-      window as unknown as { vault: { getStatus(): Promise<unknown> } }
-    ).vault.getStatus()
-  );
-  expect(status).toEqual({ encryption: true, keyStore: true });
-});
-
 test('test builds have their own name and folder', async ({ app, page }) => {
   await expect(page).toHaveTitle('Codever Vault');
   const { name, folder } = await app.evaluate(({ app: electronApp }) => ({
@@ -34,7 +25,25 @@ test('the page has no access to Node or Electron', async ({ page }) => {
     await page.evaluate(() =>
       Object.keys((window as unknown as { vault: object }).vault)
     )
-  ).toEqual(['getStatus']);
+  ).toEqual([
+    'getState',
+    'retry',
+    'unlock',
+    'lock',
+    'beginSetup',
+    'beginRecoveryKey',
+    'confirmRecoveryKey',
+    'cancelRecoveryKey',
+    'copyRecoveryKey',
+    'saveRecoveryKey',
+    'changePassphrase',
+    'turnOnAppLock',
+    'turnOffAppLock',
+    'setLockPeriod',
+    'listNotes',
+    'getNote',
+    'saveNote',
+  ]);
 });
 
 test('no request leaves the app', async ({ app, page }) => {

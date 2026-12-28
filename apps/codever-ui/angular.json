@@ -186,6 +186,18 @@
             "watch": false
           }
         },
+        "test-vault": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "buildTarget": "codever-ui:build:test",
+            "runner": "vitest",
+            "tsConfig": "src/tsconfig.vault-spec.json",
+            "include": [
+              "src/vault/**/*.spec.ts"
+            ],
+            "watch": false
+          }
+        },
         "test-my-collections": {
           "builder": "@angular/build:unit-test",
           "options": {
