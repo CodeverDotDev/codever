@@ -5,7 +5,7 @@ test('shows the about page', async ({ page }) => {
   await expect(
     page
       .locator('[data-test*=about-entry-title]')
-      .filter({ hasText: 'Bookmarking for Developers & Co' })
+      .filter({ hasText: 'Notes and bookmarks for developers' })
       .first()
   ).toBeVisible();
 });
