@@ -1,4 +1,4 @@
-import { readdir, readFile } from 'node:fs/promises';
+import { chmod, readdir, readFile } from 'node:fs/promises';
 import { createServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import path from 'node:path';
@@ -167,6 +167,47 @@ test('changes typed just before quitting or closing are kept', async ({
   });
 });
 
+test('quitting asks first if changes cannot be saved', async ({
+  app,
+  page,
+  folder,
+}) => {
+  // Answers for the user, since the test cannot click in a system dialog.
+  await app.evaluate(({ dialog }) => {
+    const shown: string[] = [];
+    Object.assign(globalThis, { shownDialogs: shown });
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      shown.push((args.at(-1) as { message: string }).message);
+      return { response: 0, checkboxChecked: false };
+    }) as typeof dialog.showMessageBox;
+  });
+  const quit = () => app.evaluate(({ app }) => app.quit());
+  const shownDialogs = () =>
+    app.evaluate(
+      () => (globalThis as unknown as { shownDialogs: string[] }).shownDialogs
+    );
+  const drafts = path.join(folder, 'vault/drafts');
+  await button(page, 'New note').click();
+  // Nothing can be created in the folder, as on a full disk.
+  await chmod(drafts, 0o500);
+  try {
+    await page.getByLabel('Title', { exact: true }).fill('Not lost');
+    await quit();
+    await expect
+      .poll(shownDialogs)
+      .toEqual(['Your latest changes could not be saved.']);
+    await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
+      'Not lost'
+    );
+  } finally {
+    await chmod(drafts, 0o700);
+  }
+  const closed = app.waitForEvent('close');
+  await quit().catch(() => undefined);
+  await closed;
+  expect(await draftFiles(folder)).toHaveLength(1);
+});
+
 /** Turns on the app lock without the screens, which have their own test. */
 const turnOnAppLock = (page: Page) =>
   page.evaluate(async (passphrase) => {
@@ -233,9 +274,7 @@ test('the vault locks although the page does not answer', async ({
 }) => {
   expect(await turnOnAppLock(page)).toBe(true);
   await page.evaluate(() => {
-    (window as unknown as VaultWindow).vault.onSaveDrafts(
-      () => new Promise(() => undefined)
-    );
+    (window as unknown as VaultWindow).vault.onSaveDrafts(() => undefined);
   });
   await suspend(app);
   await expect(page.getByText('The vault is locked.')).toBeVisible();

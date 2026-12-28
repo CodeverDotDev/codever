@@ -37,6 +37,8 @@ export type VaultErrorCode =
   | 'wrong-recovery-key-part'
   /** No checked backup is waiting, for example because the vault locked. */
   | 'restore-missing'
+  /** Notes would be missing in a backup that replaces an existing file. */
+  | 'backup-incomplete'
   /** The page sent something that it never should. */
   | 'invalid-input'
   /** Anything else, such as a full disk. */

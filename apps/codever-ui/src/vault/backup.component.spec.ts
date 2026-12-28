@@ -59,6 +59,7 @@ describe('backup', () => {
     api.getBackupInfo.mockReturnValue(info({ lastBackupAt: DATE }));
     await click('Create a backup');
     expect(text()).toContain('The backup was saved. 1 note could not be read');
+    expect(text()).toContain('Keep your earlier backups.');
     expect(text()).toContain('Last backup: Dec 20, 2026');
   });
 
@@ -92,6 +93,9 @@ describe('backup', () => {
     api.createBackup.mockReturnValueOnce(ok());
     await click('Create a backup');
     expect(text()).not.toContain('could not be saved');
+    api.createBackup.mockReturnValueOnce(fail('backup-incomplete'));
+    await click('Create a backup');
+    expect(text()).toContain('Save the backup under a new name.');
     expect(text()).not.toContain('The backup was saved');
   });
 });
@@ -130,6 +134,18 @@ describe('restore', () => {
     expect(text()).toContain('The backup was restored.');
     await click('Show in Finder');
     expect(api.showPreviousVaults).toHaveBeenCalled();
+  });
+
+  it('says that notes are missing in the backup', async () => {
+    await show(withPassphrase);
+    await click('Backup');
+    await choose();
+    api.checkBackup.mockReturnValueOnce(
+      ok({ createdAt: DATE, notes: 12, skipped: 2 })
+    );
+    type('Passphrase', PASSPHRASE);
+    await click('Check the backup');
+    expect(text()).toContain('2 notes could not be read when this backup was');
   });
 
   it('accepts the recovery key and asks for a new passphrase', async () => {

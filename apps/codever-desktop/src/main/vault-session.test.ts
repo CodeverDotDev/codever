@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { NoteInput } from '../core/note';
 import type { VaultState } from '../preload/api';
 import { FakeKeyStore } from '../../test/fake-key-store';
+import type { DraftAnswer } from './draft-request';
 import { VaultSession } from './vault-session';
 
 const PASSPHRASE = 'a long passphrase';
@@ -34,7 +35,8 @@ let work: string;
 let folder: string;
 let keyStore: FakeKeyStore;
 let onLock: ReturnType<typeof vi.fn<() => void>>;
-let saveDrafts: () => Promise<void>;
+let saveDrafts: () => Promise<DraftAnswer>;
+let onDraftLost: ReturnType<typeof vi.fn<() => void>>;
 let session: VaultSession;
 
 const createSession = () =>
@@ -43,6 +45,7 @@ const createSession = () =>
     keyStore,
     onLock,
     saveDrafts: () => saveDrafts(),
+    onDraftLost,
   });
 const file = (name: string) => readFile(path.join(folder, name), 'utf8');
 const device = async () => JSON.parse(await file('device.json'));
@@ -66,7 +69,8 @@ beforeEach(async () => {
   folder = path.join(work, 'vault');
   keyStore = new FakeKeyStore();
   onLock = vi.fn<() => void>();
-  saveDrafts = async () => undefined;
+  saveDrafts = async () => 'saved';
+  onDraftLost = vi.fn();
   session = createSession();
 });
 
@@ -718,6 +722,7 @@ describe('drafts', () => {
     // What the page does when it is asked.
     saveDrafts = async () => {
       id = await session.saveDraft({ ...changed, id });
+      return 'saved';
     };
     await session.lock();
     // Nothing to do while the app lock is off.
@@ -730,12 +735,36 @@ describe('drafts', () => {
 
     await session.discardDraft(id!);
     id = undefined;
+    // Before quitting.
+    expect(await session.saveDrafts()).toBe('saved');
     await restart();
     saveDrafts = () => Promise.reject(new Error('must not be asked'));
     // Locked, so there is nothing to ask for.
     await session.lock();
     await session.unlock({ passphrase: PASSPHRASE });
     expect((await session.listDrafts()).drafts).toMatchObject([{ id }]);
-    saveDrafts = async () => undefined;
+  });
+
+  it('that cannot be saved do not keep the vault open', async () => {
+    await session.start();
+    await setUp();
+    await session.turnOnAppLock();
+    saveDrafts = async () => 'no-answer';
+    await session.lock();
+    expect(onDraftLost).not.toHaveBeenCalled();
+    await session.unlock({ passphrase: PASSPHRASE });
+    saveDrafts = async () => 'failed';
+    expect(await session.lock()).toEqual({ kind: 'locked' });
+    expect(onDraftLost).toHaveBeenCalledTimes(1);
+  });
+
+  it('that are damaged do not keep new text from being saved', async () => {
+    await session.start();
+    const id = await session.saveDraft(changed);
+    await writeFile(path.join(folder, `drafts/${id}.json`), 'damaged');
+    await session.saveDraft({ ...changed, id });
+    expect((await session.getDraft(id)).content).toBe('Secret draft');
+    await writeFile(path.join(folder, `drafts/${id}.json`), 'damaged');
+    expect(await session.saveNote({ ...changed, id })).toBe(id);
   });
 });

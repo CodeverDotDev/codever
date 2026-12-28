@@ -26,6 +26,7 @@ import {
   createLockedDeviceFile,
   openWithDeviceFile,
 } from '../core/device-key';
+import type { Draft } from '../core/draft-record';
 import { decryptDraft, encryptDraft } from '../core/draft-record';
 import { prepareEncryption, wipe } from '../core/encryption';
 import { VaultError } from '../core/errors';
@@ -69,8 +70,10 @@ import type {
 } from '../preload/api';
 import { writeFileAtomically } from './atomic-file';
 import { readBackupFile } from './backup-file';
+import type { DraftAnswer } from './draft-request';
 import { writeExport } from './export-folder';
 import {
+  exists,
   findPreviousVaults,
   finishRestore,
   replaceVaultFolder,
@@ -89,7 +92,9 @@ export interface SessionOptions {
    * Asks the page to save its latest changes as a draft. Called before an open
    * vault locks or closes, and must finish even if the page does not answer.
    */
-  saveDrafts?: () => Promise<void>;
+  saveDrafts?: () => Promise<DraftAnswer>;
+  /** Called when the vault had to lock although saving a draft failed. */
+  onDraftLost?: () => void;
 }
 
 /** A recovery key that the user has not confirmed yet. */
@@ -276,9 +281,9 @@ export class VaultSession {
    * screen in front of a vault that opens by itself.
    */
   async lock(): Promise<VaultState> {
-    if (this.vault?.device?.appLock) {
-      await this.saveDrafts();
-    }
+    const answer = this.vault?.device?.appLock
+      ? await this.saveDrafts()
+      : 'saved';
     return this.run(() => {
       if (!this.vault?.device?.appLock) {
         return this.state;
@@ -291,13 +296,20 @@ export class VaultSession {
       this.forgetKey();
       const state = this.setState({ kind: 'locked' });
       this.options.onLock?.();
+      // Locking cannot wait for a disk that does not work: whoever walks up to
+      // the computer could read the notes until then.
+      if (answer === 'failed') {
+        this.options.onDraftLost?.();
+      }
       return state;
     });
   }
 
-  /** For quitting. Afterwards, nothing in here can read the vault. */
-  async close(): Promise<void> {
-    await this.saveDrafts();
+  /**
+   * For quitting. Afterwards, nothing in here can read the vault. Call
+   * saveDrafts() first, so that the user can still go back if it fails.
+   */
+  close(): Promise<void> {
     return this.run(() => {
       this.forgetKey();
       this.vault = undefined;
@@ -306,13 +318,15 @@ export class VaultSession {
   }
 
   /**
+   * Asks the page to save its latest changes.
+   *
    * Must not be called inside run(): the draft from the page is a task as well,
    * and would wait for the one that is waiting for it.
    */
-  private async saveDrafts(): Promise<void> {
-    if (this.state.kind === 'open') {
-      await this.options.saveDrafts?.();
-    }
+  async saveDrafts(): Promise<DraftAnswer> {
+    return this.state.kind === 'open' && this.options.saveDrafts
+      ? this.options.saveDrafts()
+      : 'saved';
   }
 
   private forgetKey(): void {
@@ -586,7 +600,14 @@ export class VaultSession {
   private async readForChange(id: string): Promise<NoteRecord | undefined> {
     const { store } = this.requireOpen();
     const record = await store.readNote(id);
-    if (record?.deleted || (!record && !(await store.readDraft(id)))) {
+    // A draft that cannot be read is one as well. Refusing to save because of
+    // it would cost the new text, too.
+    const hasDraft = () =>
+      store.readDraft(id).then(
+        (draft) => draft !== undefined,
+        () => true
+      );
+    if (record?.deleted || (!record && !(await hasDraft()))) {
       throw new VaultError('note-missing');
     }
     return record;
@@ -617,7 +638,9 @@ export class VaultSession {
       this.notes?.index.set(id, meta, body);
       // The note is saved either way. If this fails, listDrafts() sees that
       // the draft is older than the note, and removes it.
-      await store.removeDraft(id).catch(() => undefined);
+      await this.keepUnreadableDraft(id)
+        .then(() => store.removeDraft(id))
+        .catch(() => undefined);
       return id;
     });
   }
@@ -635,7 +658,9 @@ export class VaultSession {
       }
       await store.writeNote(createDeletedRecord(id, record.revision + 1));
       this.notes?.index.delete(id);
-      await store.removeDraft(id);
+      // The note is deleted either way. If this fails, listDrafts() removes the
+      // draft, because it is older than the marker.
+      await store.removeDraft(id).catch(() => undefined);
     });
   }
 
@@ -649,12 +674,29 @@ export class VaultSession {
 
   // --- Drafts ---
 
+  /**
+   * Must run before a draft is replaced or removed. The file could be damaged,
+   * or from a newer version of the app, and the only copy of its text.
+   */
+  private async keepUnreadableDraft(id: string): Promise<void> {
+    const { store, header, vaultKey } = this.requireOpen();
+    try {
+      const record = await store.readDraft(id);
+      if (record) {
+        decryptDraft(vaultKey, header.vaultId, record);
+      }
+    } catch {
+      await store.setDraftAside(id);
+    }
+  }
+
   /** Keeps unsaved changes. Returns the ID to use for this note from now on. */
   saveDraft(note: NoteInput): Promise<string> {
     return this.run(async () => {
       const { store, header, vaultKey } = this.requireOpen();
       const { id = createUuid() } = note;
       const existing = note.id ? await this.readForChange(id) : undefined;
+      await this.keepUnreadableDraft(id);
       await store.writeDraft(
         encryptDraft(
           vaultKey,
@@ -675,23 +717,26 @@ export class VaultSession {
       const list: DraftList = { drafts: [], unreadable: unreadable.length };
       for (const record of records) {
         const { id, noteRevision } = record;
+        let draft: Draft;
+        try {
+          draft = decryptDraft(vaultKey, header.vaultId, record);
+        } catch {
+          list.unreadable += 1;
+          continue;
+        }
         // A damaged note does not make its draft worthless.
         const note = await store.readNote(id).catch(() => undefined);
         if (note && note.revision > noteRevision) {
-          await store.removeDraft(id);
+          // If this fails, the next start tries again.
+          await store.removeDraft(id).catch(() => undefined);
           continue;
         }
-        try {
-          const draft = decryptDraft(vaultKey, header.vaultId, record);
-          list.drafts.push({
-            id,
-            title: draft.note.title,
-            savedAt: draft.savedAt,
-            isNew: noteRevision === 0,
-          });
-        } catch {
-          list.unreadable += 1;
-        }
+        list.drafts.push({
+          id,
+          title: draft.note.title,
+          savedAt: draft.savedAt,
+          isNew: noteRevision === 0,
+        });
       }
       list.drafts.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
       return list;
@@ -739,10 +784,20 @@ export class VaultSession {
   dismissBackupReminder(): Promise<void> {
     return this.run(async () => {
       const status = await this.readBackupStatus();
-      await this.requireOpen().store.writeBackupStatus(
-        dismissReminder(status, this.date())
-      );
+      await this.saveBackupStatus(dismissReminder(status, this.date()));
     });
+  }
+
+  /** Leaves a file from a newer version of the app as it is. */
+  private async saveBackupStatus(status: BackupStatus): Promise<void> {
+    const { store } = this.requireOpen();
+    const isNewer = await store.readBackupStatus().then(
+      () => false,
+      (error) => error instanceof VaultError && error.code === 'newer-format'
+    );
+    if (!isNewer) {
+      await store.writeBackupStatus(status);
+    }
   }
 
   /** Where the vaults are that a restore has replaced. */
@@ -754,25 +809,36 @@ export class VaultSession {
    * Saves the vault to one file. The records are copied encrypted, but each is
    * decrypted once as a check: a damaged one would make the whole backup fail
    * its check when it is needed.
+   *
+   * Without all notes, it must not replace an existing file. That could be the
+   * last backup that still has the damaged ones.
    */
   createBackup(file: string): Promise<CopyResult> {
     return this.run(async () => {
-      const { store, header, vaultKey } = this.requireOpen();
+      const { header, vaultKey } = this.requireOpen();
       if (!header.passphrase || !header.recoveryKey) {
         // Nobody could open it on another computer.
         throw new VaultError('setup-needed');
       }
       const { saved, deleted, skipped } = await this.readForCopy();
+      if (skipped > 0 && (await exists(file))) {
+        throw new VaultError('backup-incomplete');
+      }
       const createdAt = this.now();
       await writeFileAtomically(
         file,
-        createBackupLines(header, vaultKey, [...saved, ...deleted], createdAt)
+        createBackupLines(header, vaultKey, [...saved, ...deleted], {
+          createdAt,
+          skipped,
+        })
       );
-      // The backup exists either way. Without the date, only the reminder
-      // comes too early.
-      await store
-        .writeBackupStatus(statusAfterBackup(createdAt))
-        .catch(() => undefined);
+      // "Last backup" is the last one with all notes. The backup exists either
+      // way. Without the date, only the reminder comes too early.
+      if (skipped === 0) {
+        await this.saveBackupStatus(statusAfterBackup(createdAt)).catch(
+          () => undefined
+        );
+      }
       return { notes: saved.length, skipped };
     });
   }
@@ -871,11 +937,24 @@ export class VaultSession {
           : await createDeviceFile(keyStore, header.vaultId, vaultKey)),
         lockAfterMinutes: old?.lockAfterMinutes,
       };
-      await replaceVaultFolder(folder, this.date(), async (target) => {
-        const store = await VaultStore.create(target, header, device);
-        await store.writeNewNotes(records);
-        await store.writeBackupStatus(statusAfterBackup(createdAt));
-      });
+      try {
+        await replaceVaultFolder(folder, this.date(), async (target) => {
+          const store = await VaultStore.create(target, header, device);
+          await store.writeNewNotes(records);
+          await store.writeBackupStatus(statusAfterBackup(createdAt));
+        });
+      } catch (error) {
+        // Usually the old vault is in its place, and nothing has changed. If it
+        // is gone, its key must not be used any longer. "Try again" on the next
+        // screen calls start(), which finishes the restore.
+        const isGone = !(await VaultStore.exists(folder).catch(() => false));
+        if (this.vault && isGone) {
+          this.forgetKey();
+          this.vault = undefined;
+          return this.setState({ kind: 'failed', code: 'file-unreadable' });
+        }
+        throw error;
+      }
 
       // From here on, the old key belongs to another folder. It must be gone
       // before anything can be written with it.

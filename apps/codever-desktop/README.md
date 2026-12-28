@@ -122,7 +122,8 @@ list <-----listNotes(search, tag)---- search.ts, only in memory
 - **Drafts** are saved 2 seconds after you stop typing, and at least every 5
   seconds. Before the vault locks or the app quits, the main process asks the
   page for the latest changes. It waits at most a second, because locking must
-  not depend on the page.
+  not depend on the page. If saving them fails, the app tries again, asks
+  before it quits, and locks anyway but tells you.
 - **The rules for a note**, such as at most 13 tags, are in
   `src/core/note-rules.ts`. The editor uses them to explain a problem, and the
   main process to refuse such a note, since it does not trust the page.
@@ -164,7 +165,9 @@ only this Mac's Keychain could open the notes.
 - The last line of the file is an encrypted list of all notes in it. Each note
   is protected on its own already, but only the list shows that one is missing
   or was replaced by an older version.
-- Damaged notes are left out and counted. Unsaved changes are not included.
+- Damaged notes are left out and counted. Such a backup never replaces an
+  existing file, which may still have them, and does not count as the last
+  backup. Unsaved changes are not included.
 - A backup opens with the passphrase that was valid when it was made, even
   after you change it.
 
@@ -182,6 +185,8 @@ choose the file --> check every note --> confirm --> write a new folder
 - Renaming is one step for the file system, and writing many files is not. If
   the app stops in between, the next start finishes or removes the rest
   (`restore-folder.ts`).
+- If a step fails, the old vault goes back to its place. If not even that
+  works, the app closes the vault instead of writing with the wrong key.
 - It also works from the screens of a locked or damaged vault.
 - It writes about 300 notes per second, because each file is forced onto the
   disk before the old vault is moved.
@@ -231,6 +236,9 @@ the two `measure` commands, also the check of the packaged app.
 - Development, test and packaged versions have their own names, vault folders
   and Keychain entries (`Codever Vault Dev`, `Codever Vault Test` and
   `Codever Vault`).
+- `src/main/failing-disk.test.ts` replaces functions of Node to test what
+  happens if the disk fails halfway. Add a case if you write files in a new
+  way.
 - `e2e/plaintext.spec.ts` uses the app and then searches everything it wrote
   for what was typed, and for the keys. If you add something that saves data,
   such as a new field, add it there too.

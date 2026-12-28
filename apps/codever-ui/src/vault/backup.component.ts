@@ -70,7 +70,12 @@ export class BackupComponent implements OnInit {
     return this.action.run(async () => {
       const result = await unwrap(this.vault.api.createBackup());
       if (result) {
-        this.notice.set(`The backup was saved.${skippedMessage(result)}`);
+        const advice = result.skipped
+          ? ' Keep your earlier backups. They may still contain what is missing.'
+          : '';
+        this.notice.set(
+          `The backup was saved.${skippedMessage(result)}${advice}`
+        );
         await this.loadInfo();
       }
     });

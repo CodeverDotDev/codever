@@ -11,12 +11,19 @@ In an open vault the user SHALL be able to save the whole vault to one
 encrypted file. If no passphrase exists, the user SHALL set one up first. The
 file MUST be usable without the computer it was made on. It SHALL open with the
 passphrase or recovery key that was valid when it was made, and MUST NOT reveal
-titles, tags or content.
+titles, tags or content. A backup without all notes MUST NOT replace an
+existing file, and SHALL NOT count as the last backup.
 
 #### Scenario: Backup is saved
 - **WHEN** the user creates a backup at a chosen location
 - **THEN** one file with all readable notes is saved there and the app shows
   the backup date
+
+#### Scenario: Some notes cannot be read
+- **WHEN** a note is damaged and the user saves a backup over an earlier one
+- **THEN** the earlier file is unchanged, and the app asks for a new name
+- **WHEN** the user saves it under a new name
+- **THEN** the app says how many notes are missing, also when it is restored
 
 #### Scenario: First backup without a passphrase
 - **WHEN** the user creates a backup and has no passphrase yet
@@ -57,6 +64,11 @@ existing vault.
 - **WHEN** the user restores a valid backup and confirms the replacement
 - **THEN** the vault contains the backup's notes and the previous vault files
   are kept
+
+#### Scenario: Disk fails while replacing the vault
+- **WHEN** the restored vault cannot take the place of the existing one
+- **THEN** the existing vault is used again, or the vault is closed, and no
+  note is saved with the key of a vault that is not in place
 
 #### Scenario: Backup is damaged or cannot be opened
 - **WHEN** the file is damaged, or the passphrase or recovery key is wrong

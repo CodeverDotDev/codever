@@ -2,7 +2,7 @@ import { provideZoneChangeDetection } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { expect, vi } from 'vitest';
 import type { VaultErrorCode } from '../../../codever-desktop/src/core/errors';
-import type { VaultState } from '../../../codever-desktop/src/preload/api';
+import type { VaultApi, VaultState } from '../../../codever-desktop/src/preload/api';
 import { VaultAppComponent } from './vault-app.component';
 import { VAULT_API } from './vault.service';
 
@@ -59,7 +59,7 @@ const createApi = () => ({
   cancelRestore: vi.fn(() => ok()),
   showPreviousVaults: vi.fn(() => ok()),
   exportNotes: vi.fn(),
-  onSaveDrafts: vi.fn<(save: () => Promise<void>) => void>(),
+  onSaveDrafts: vi.fn<VaultApi['onSaveDrafts']>(),
 });
 
 export let api: ReturnType<typeof createApi>;
@@ -75,6 +75,10 @@ export function prepare(): void {
     ],
   });
 }
+
+/** Asks the page to save its changes, as before locking. */
+export const askPage = () =>
+  new Promise<boolean>((done) => api.onSaveDrafts.mock.calls[0][0](done));
 
 export const root = () => fixture.nativeElement as HTMLElement;
 export const text = () => root().textContent.replace(/\s+/g, ' ');

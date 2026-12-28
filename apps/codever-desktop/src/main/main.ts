@@ -103,6 +103,15 @@ const session = new VaultSession({
   keyStore: systemKeyStore,
   onChange: (state) => autoLock.update(state),
   saveDrafts: () => draftRequest.send(),
+  onDraftLost: () => {
+    // Says nothing about the note, because the vault is locked now.
+    void dialog.showMessageBox({
+      type: 'warning',
+      message: 'Your latest changes could not be saved.',
+      detail:
+        'The vault locked while they could not be written to the disk. Check that there is free disk space.',
+    });
+  },
   onLock: () => {
     void copiedText.clear();
     // Reloading throws away the whole page with everything it has in memory.
@@ -152,9 +161,9 @@ for (const [name, call] of createVaultCalls(session, system)) {
   });
 }
 // The counterpart of ipcRenderer.send(), a message without an answer.
-ipcMain.on('vault:draftsSaved', (event) => {
+ipcMain.on('vault:draftsSaved', (event, saved: unknown) => {
   if (isFromVault(event)) {
-    draftRequest.answered();
+    draftRequest.answered(saved === true);
   }
 });
 
@@ -179,14 +188,42 @@ function closeVaultFirst(event: { preventDefault(): void }): void {
     return;
   }
   closing = true;
+  void closeVault().then((done) => {
+    closing = false;
+    if (done) {
+      closed = true;
+      // Not directly: Electron may still be handling this event, and ignores
+      // another quit() until that is over.
+      setImmediate(() => app.quit());
+    }
+  });
+}
+
+/** Returns false if the user wants to go back to changes that are not saved. */
+async function closeVault(): Promise<boolean> {
+  const answer = await session.saveDrafts();
+  if (answer === 'failed' && !(await confirmLosingChanges())) {
+    return false;
+  }
   const cleanedUp = Promise.all([session.close(), copiedText.clear()]);
   const timeLimit = new Promise((done) => setTimeout(done, QUIT_AFTER_MS));
-  void Promise.race([cleanedUp, timeLimit]).finally(() => {
-    closed = true;
-    // Not directly: Electron may still be handling this event, and ignores
-    // another quit() until that is over.
-    setImmediate(() => app.quit());
+  await Promise.race([cleanedUp, timeLimit]).catch(() => undefined);
+  return true;
+}
+
+async function confirmLosingChanges(): Promise<boolean> {
+  const [window] = BrowserWindow.getAllWindows();
+  const { response } = await dialog.showMessageBox(window, {
+    type: 'warning',
+    message: 'Your latest changes could not be saved.',
+    detail:
+      'If you quit now, they are lost. Go back to copy them, or free some disk space and try again.',
+    buttons: ['Go back', 'Quit anyway'],
+    // Enter and Escape must not lose anything.
+    defaultId: 0,
+    cancelId: 0,
   });
+  return response === 1;
 }
 // Quitting first closes the windows and then emits "will-quit". The page is
 // needed for its changes, so the vault has to close before its window does.

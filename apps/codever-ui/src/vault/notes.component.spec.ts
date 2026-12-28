@@ -3,6 +3,7 @@ import type { NoteInput } from '../../../codever-desktop/src/core/note';
 import { copyThroughMainProcess } from './clipboard';
 import {
   api,
+  askPage,
   click,
   fail,
   field,
@@ -258,6 +259,32 @@ describe('editor', () => {
     expect(field('Title').value).toBe('Bank');
   });
 
+  it('takes no input while it saves', async () => {
+    fill();
+    await click('Add a field');
+    type('Label of field 1', 'PIN');
+    type('Value of field 1', ' 1234 ');
+    let answer: (value: unknown) => void;
+    api.saveNote.mockReturnValue(new Promise((done) => (answer = done)));
+    await click('Save');
+    // Exactly as entered: the spaces may belong to a password.
+    expect(api.saveNote).toHaveBeenCalledWith(
+      expect.objectContaining({
+        copyableFields: [{ label: 'PIN', value: ' 1234 ' }],
+      })
+    );
+    const inputs = [
+      ...root().querySelectorAll<HTMLInputElement>('form input, textarea'),
+    ];
+    expect(inputs.length).toBeGreaterThan(4);
+    expect(inputs.every((input) => input.disabled)).toBe(true);
+    expect(findButton('Add a field').disabled).toBe(true);
+    answer(await fail('unexpected'));
+    await settle();
+    expect(inputs.some((input) => input.disabled)).toBe(false);
+    expect(field('Content').value).toBe('Text');
+  });
+
   it('is left without a question if nothing was changed', async () => {
     await click('Cancel');
     expect(findButton('New note')).toBeDefined();
@@ -293,7 +320,6 @@ describe('drafts', () => {
 
   it('are saved when the main process asks', async () => {
     await start();
-    const [askPage] = api.onSaveDrafts.mock.calls[0];
     await askPage();
     expect(api.saveDraft).not.toHaveBeenCalled();
     type('Title', 'typed just now');
@@ -325,6 +351,42 @@ describe('drafts', () => {
     vi.useRealTimers();
     await settle();
     expect(text()).toContain('cannot be kept as a draft');
+  });
+
+  it('that could not be saved are tried again', async () => {
+    await start();
+    api.saveDraft.mockReturnValue(fail('unexpected'));
+    type('Title', 'a');
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(api.saveDraft).toHaveBeenCalledTimes(1);
+    // Without another key press, when the main process asks...
+    expect(await askPage()).toBe(false);
+    expect(api.saveDraft).toHaveBeenCalledTimes(2);
+    // ...and after a while.
+    api.saveDraft.mockReturnValue(ok('id'));
+    await vi.advanceTimersByTimeAsync(2000);
+    expect(api.saveDraft).toHaveBeenCalledTimes(3);
+    expect(await askPage()).toBe(true);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(api.saveDraft).toHaveBeenCalledTimes(3);
+  });
+
+  it('are not written anymore while the note itself is saved', async () => {
+    await start();
+    type('Title', 'a');
+    type('Content', 'b');
+    let answer: (value: unknown) => void;
+    api.saveDraft.mockReturnValue(new Promise((done) => (answer = done)));
+    await vi.advanceTimersByTimeAsync(2000);
+    // Takes longer than the pause before the next attempt for the draft.
+    api.saveNote.mockReturnValue(new Promise(() => undefined));
+    await click('Save');
+    expect(api.saveNote).not.toHaveBeenCalled();
+    answer(await fail('unexpected'));
+    await settle();
+    expect(api.saveNote).toHaveBeenCalledTimes(1);
+    await vi.advanceTimersByTimeAsync(10_000);
+    expect(api.saveDraft).toHaveBeenCalledTimes(1);
   });
 
   it('are offered in the list', async () => {
@@ -467,7 +529,6 @@ describe('import', () => {
 
   it('counts as an unsaved change', async () => {
     await choose('note.md', 'Text');
-    const [askPage] = api.onSaveDrafts.mock.calls[0];
     await askPage();
     expect(api.saveDraft).toHaveBeenCalledWith(
       expect.objectContaining({ content: 'Text' })

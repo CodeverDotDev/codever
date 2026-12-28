@@ -50,11 +50,16 @@ export class VaultService {
   /** The current search. It is kept while a note is open. */
   readonly filter = signal<NoteFilter>({});
 
-  /** Set by the editor while it is open. Keeps its changes as a draft. */
-  saveChanges?: () => Promise<void>;
+  /**
+   * Set by the editor while it is open. Keeps its changes as a draft, and
+   * returns false if that does not work.
+   */
+  saveChanges?: () => Promise<boolean>;
 
   constructor() {
-    this.api.onSaveDrafts(async () => this.saveChanges?.());
+    this.api.onSaveDrafts((done) => {
+      void (this.saveChanges?.() ?? Promise.resolve(true)).then(done);
+    });
   }
 
   /** For all calls that return the new state. */

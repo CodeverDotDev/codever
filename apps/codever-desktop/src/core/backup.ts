@@ -43,6 +43,8 @@ export interface Backup {
 interface Contents {
   createdAt: string;
   notes: { id: string; revision: number; deleted: boolean }[];
+  /** Damaged notes that were left out. Older backups do not have this. */
+  skipped?: number;
 }
 
 const listNotes = (records: NoteRecord[]): Contents['notes'] =>
@@ -62,14 +64,18 @@ export function* createBackupLines(
   header: VaultHeader,
   vaultKey: Uint8Array,
   records: NoteRecord[],
-  createdAt: string
+  { createdAt, skipped }: { createdAt: string; skipped: number }
 ): Generator<string> {
   const line = (value: object) => `${JSON.stringify(value)}\n`;
   yield line({ formatVersion: FORMAT_VERSION, type: TYPE, vault: header });
   for (const record of records) {
     yield line(record);
   }
-  const contents: Contents = { createdAt, notes: listNotes(records) };
+  const contents: Contents = {
+    createdAt,
+    notes: listNotes(records),
+    skipped,
+  };
   yield line({
     formatVersion: FORMAT_VERSION,
     contents: encrypt(
@@ -117,7 +123,11 @@ export function checkBackup(
   { header, records, contents }: Backup,
   vaultKey: Uint8Array
 ): BackupSummary {
-  const { createdAt, notes } = JSON.parse(
+  const {
+    createdAt,
+    notes,
+    skipped = 0,
+  } = JSON.parse(
     sodium.to_string(decrypt(vaultKey, contents, contentsContext(header)))
   ) as Contents;
   if (JSON.stringify(notes) !== JSON.stringify(listNotes(records))) {
@@ -128,5 +138,5 @@ export function checkBackup(
     decryptMeta(vaultKey, header.vaultId, record);
     decryptBody(vaultKey, header.vaultId, record);
   }
-  return { createdAt, notes: saved.length };
+  return { createdAt, notes: saved.length, skipped };
 }

@@ -160,7 +160,9 @@ a file are not detected as changes made outside the app.
 - `draft` contains `savedAt` and `note`, which has the fields of `body`, `id`,
   `title` and `tags`. It may be incomplete or break the limits of a note.
 
-Drafts are never part of a backup.
+Drafts are never part of a backup. Before the app replaces or removes a draft
+that it cannot read, it renames the file to
+`<id>.unreadable-<random ID>.json`. Such files are ignored.
 
 ## backup.json
 
@@ -191,7 +193,8 @@ One file with a JSON object on each line:
 - Then follows one line per note, the same as `notes/<id>.json`. Deleted notes
   are included, and damaged ones are left out.
 - `contents` in the last line has `createdAt` and `notes`, a list of `id`,
-  `revision` and `deleted` of all notes in the order of the file. The app
+  `revision` and `deleted` of all notes in the order of the file. `skipped` is
+  how many damaged notes were left out, and is missing in older backups. The app
   refuses a backup whose notes differ from this list, or have a part that
   cannot be decrypted.
 

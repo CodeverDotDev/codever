@@ -12,15 +12,15 @@
  * Without it, a crash between 3 and 4 would look like a first start, and the
  * app would create an empty vault.
  */
-import { readdir, rename, rm, stat } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
-import { syncFolder } from './atomic-file';
+import { renameAndSync } from './atomic-file';
 
 const incomplete = (folder: string) => `${folder}.restoring`;
 const complete = (folder: string) => `${folder}.restored`;
 const PREVIOUS = '.previous-';
 
-const exists = (file: string): Promise<boolean> =>
+export const exists = (file: string): Promise<boolean> =>
   stat(file).then(
     () => true,
     (error: NodeJS.ErrnoException) => {
@@ -30,12 +30,6 @@ const exists = (file: string): Promise<boolean> =>
       throw error;
     }
   );
-
-async function move(from: string, to: string): Promise<void> {
-  await rename(from, to);
-  // Makes sure that this reaches the disk before the next step does.
-  await syncFolder(path.dirname(to));
-}
 
 /**
  * Must run before the vault is opened. Deletes only copies made from a backup
@@ -47,13 +41,17 @@ export async function finishRestore(folder: string): Promise<void> {
       // Stopped before step 3, so the restore has not happened.
       await rm(complete(folder), { recursive: true });
     } else {
-      await move(complete(folder), folder);
+      await renameAndSync(complete(folder), folder);
     }
   }
   await rm(incomplete(folder), { recursive: true, force: true });
 }
 
-/** `write` creates the new vault in the folder it gets. */
+/**
+ * `write` creates the new vault in the folder it gets. If this fails, the old
+ * vault is in its place again, or there is none if not even that worked. The
+ * caller has to check which.
+ */
 export async function replaceVaultFolder(
   folder: string,
   now: Date,
@@ -62,22 +60,22 @@ export async function replaceVaultFolder(
   await finishRestore(folder);
   try {
     await write(incomplete(folder));
-    await move(incomplete(folder), complete(folder));
+    await renameAndSync(incomplete(folder), complete(folder));
     if (await exists(folder)) {
       // ":" is not allowed in file names on Windows.
       const time = now.toISOString().replace(/[:.]/g, '-');
       const previous = `${folder}${PREVIOUS}${time}`;
-      await move(folder, previous);
+      await renameAndSync(folder, previous);
       try {
-        await move(complete(folder), folder);
+        await renameAndSync(complete(folder), folder);
       } catch (error) {
         if (!(await exists(folder))) {
-          await move(previous, folder);
+          await renameAndSync(previous, folder);
         }
         throw error;
       }
     } else {
-      await move(complete(folder), folder);
+      await renameAndSync(complete(folder), folder);
     }
   } catch (error) {
     // What is left otherwise is removed at the next start.

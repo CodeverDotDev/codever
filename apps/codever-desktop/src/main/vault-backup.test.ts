@@ -155,8 +155,34 @@ describe('backup', () => {
       skipped: 2,
     });
     const other = computer('new');
-    expect(await restore(other)).toMatchObject({ kind: 'open' });
+    await other.readBackup(backup);
+    expect(await other.checkBackup({ passphrase: PASSPHRASE })).toMatchObject({
+      notes: 1,
+      skipped: 2,
+    });
+    expect(await other.restoreBackup()).toMatchObject({ kind: 'open' });
     expect(await titles(other)).toEqual(['Secret title']);
+  });
+
+  it('never replaces a file with a backup that lacks notes', async () => {
+    await setUp();
+    const id = await session.saveNote(note);
+    await session.createBackup(backup);
+    const complete = await readFile(backup, 'utf8');
+    await writeFile(path.join(work, `old/vault/notes/${id}.json`), 'broken');
+    now = new Date('2026-12-29T10:00:00.000Z');
+    await expect(session.createBackup(backup)).rejects.toThrow(
+      'backup-incomplete'
+    );
+    expect(await readFile(backup, 'utf8')).toBe(complete);
+    // Under another name it works, but is not the last complete backup.
+    expect(await session.createBackup(`${backup}2`)).toEqual({
+      notes: 0,
+      skipped: 1,
+    });
+    expect((await session.getBackupInfo()).lastBackupAt).toBe(
+      START.toISOString()
+    );
   });
 
   it('keeps the older backup if writing fails', async () => {
@@ -218,6 +244,7 @@ describe('restore', () => {
     expect(await other.checkBackup({ passphrase: PASSPHRASE })).toEqual({
       createdAt: START.toISOString(),
       notes: 1,
+      skipped: 0,
     });
     expect(await other.restoreBackup()).toMatchObject({
       kind: 'open',

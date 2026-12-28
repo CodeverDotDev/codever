@@ -12,7 +12,7 @@ import type { VaultApi } from './api';
 //
 // The arguments are not checked here but in the main process
 // (src/main/vault-api.ts), because this script runs in the page's process.
-let saveDrafts: (() => Promise<void>) | undefined;
+let saveDrafts: Parameters<VaultApi['onSaveDrafts']>[0] | undefined;
 
 const api: VaultApi = {
   getState: () => ipcRenderer.invoke('vault:getState'),
@@ -69,12 +69,16 @@ const api: VaultApi = {
 };
 
 // The main process asks, and this answers when the page is done. Without an
-// answer, for example from a page that hangs, it goes on after a second.
-ipcRenderer.on('vault:saveDrafts', async () => {
-  try {
-    await saveDrafts?.();
-  } finally {
-    ipcRenderer.send('vault:draftsSaved');
+// answer, for example from a page that hangs, it goes on after a second. The
+// answer says whether saving worked, so that quitting can warn the user first.
+ipcRenderer.on('vault:saveDrafts', () => {
+  const answer = (saved: boolean) =>
+    ipcRenderer.send('vault:draftsSaved', saved);
+  if (saveDrafts) {
+    saveDrafts(answer);
+  } else {
+    // The page has not started yet, so there are no changes.
+    answer(true);
   }
 });
 

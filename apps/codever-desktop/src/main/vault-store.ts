@@ -8,7 +8,8 @@
  *   drafts/<id>.json    unsaved changes of a note
  *   backup.json         date of the last backup
  */
-import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
+import { randomUUID } from 'node:crypto';
+import { mkdir, readdir, readFile, rename, rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { BackupStatus } from '../core/backup-status';
 import { parseBackupStatus } from '../core/backup-status';
@@ -104,11 +105,13 @@ export class VaultStore {
     }
     await createFolder(path.join(folder, NOTES));
     await createFolder(path.join(folder, DRAFTS));
-    // Notes without vault.json mean that it got lost. Going on would replace
-    // device.json, perhaps the last copy of their key.
-    const names = await readdir(path.join(folder, NOTES));
-    if (names.some((name) => name.endsWith('.json'))) {
-      throw new VaultError('damaged');
+    // Notes or drafts without vault.json mean that it got lost. Going on would
+    // replace device.json, perhaps the last copy of their key.
+    for (const name of [NOTES, DRAFTS]) {
+      const names = await readdir(path.join(folder, name));
+      if (names.some((file) => file.endsWith('.json'))) {
+        throw new VaultError('damaged');
+      }
     }
     const store = new VaultStore(folder);
     await store.writeDevice(device);
@@ -237,6 +240,19 @@ export class VaultStore {
   /** Does nothing if there is no such draft. */
   removeDraft(id: string): Promise<void> {
     return rm(this.filePath(DRAFTS, id), { force: true });
+  }
+
+  /**
+   * Keeps a draft that cannot be read, but frees its name for a new one. With
+   * the longer name, the app no longer reads the file. Someone could still
+   * repair it, or open it with a newer version of the app.
+   */
+  setDraftAside(id: string): Promise<void> {
+    const file = this.filePath(DRAFTS, id);
+    return rename(
+      file,
+      file.replace(/\.json$/, `.unreadable-${randomUUID()}.json`)
+    );
   }
 
   /** The ID becomes part of a path, so it must not contain "../". */
