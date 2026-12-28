@@ -11,6 +11,7 @@ import { LOCK_PERIODS } from '../../../codever-desktop/src/core/limits';
 import type { VaultState } from '../../../codever-desktop/src/preload/api';
 import { Action } from './action';
 import { AutofocusDirective } from './autofocus.directive';
+import { PassphraseFieldComponent } from './passphrase-field.component';
 import type { NewPassphrase } from './passphrase-form.component';
 import { PassphraseFormComponent } from './passphrase-form.component';
 import { RecoveryKeySetupComponent } from './recovery-key-setup.component';
@@ -26,6 +27,7 @@ type Step = 'setup' | 'turn-off' | 'passphrase' | 'recovery-key';
   imports: [
     ReactiveFormsModule,
     AutofocusDirective,
+    PassphraseFieldComponent,
     PassphraseFormComponent,
     RecoveryKeySetupComponent,
   ],
@@ -67,14 +69,16 @@ type Step = 'setup' | 'turn-off' | 'passphrase' | 'recovery-key';
         <form (submit)="$event.preventDefault(); turnOff()">
           <div class="mb-3">
             <label class="form-label" for="passphrase">Passphrase</label>
-            <input
-              id="passphrase"
-              class="form-control"
-              type="password"
-              autocomplete="off"
-              [formControl]="passphrase"
-              appAutofocus
-            />
+            <app-passphrase-field>
+              <input
+                id="passphrase"
+                class="form-control"
+                type="password"
+                autocomplete="off"
+                [formControl]="passphrase"
+                appAutofocus
+              />
+            </app-passphrase-field>
           </div>
           @if (action.error()) {
             <p class="text-danger" role="alert">{{ action.error() }}</p>

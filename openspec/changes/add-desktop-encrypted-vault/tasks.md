@@ -61,26 +61,29 @@
 - [x] 3.7 With the app lock on, lock on inactivity, sleep, screen lock, quit
   and request, with the setting for the period; verify with unit tests using
   simulated events, also with the app lock off, and manually with real sleep
+- [x] 3.8 Add a button to every passphrase field that shows what was typed;
+  verify with component tests, also that submitting and leaving the window
+  hide it again
 
 ## 4. Notes
 
-- [ ] 4.1 Build the note list and view with the shared rendering code; verify
+- [x] 4.1 Build the note list and view with the shared rendering code; verify
   with component tests for Markdown, notebooks and copyable fields
-- [ ] 4.2 Show remote images as links and open links in the system; verify
+- [x] 4.2 Show remote images as links and open links in the system; verify
   with component tests, and a Playwright test that no request is made
-- [ ] 4.3 Build the editor with online note limits and the privacy hint;
+- [x] 4.3 Build the editor with online note limits and the privacy hint;
   verify with tests for each limit
-- [ ] 4.4 Add deleting with confirmation; verify with a test that the record
+- [x] 4.4 Add deleting with confirmation; verify with a test that the record
   has no encrypted parts left
-- [ ] 4.5 Add search and the tag filter; verify with unit tests for every
+- [x] 4.5 Add search and the tag filter; verify with unit tests for every
   searched field, and that locking drops the search data
-- [ ] 4.6 Add Markdown and notebook import; verify with tests for valid,
+- [x] 4.6 Add Markdown and notebook import; verify with tests for valid,
   invalid and too large files
-- [ ] 4.7 Add encrypted drafts, including on lock and quit; verify with a
+- [x] 4.7 Add encrypted drafts, including on lock and quit; verify with a
   Playwright test that ends the app and recovers the changes
-- [ ] 4.8 Clear copied values; verify with unit tests for unchanged and
+- [x] 4.8 Clear copied values; verify with unit tests for unchanged and
   changed clipboard content
-- [ ] 4.9 Report damaged notes; verify with a test that alters one file and
+- [x] 4.9 Report damaged notes; verify with a test that alters one file and
   opens the others
 
 ## 5. Backup and export

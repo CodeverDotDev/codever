@@ -5,11 +5,14 @@
  *   vault.json          vault ID and, if set up, passphrase and recovery key
  *   device.json         this computer's copy of the vault key
  *   notes/<id>.json     one file per note
+ *   drafts/<id>.json    unsaved changes of a note
  */
-import { mkdir, readdir, readFile } from 'node:fs/promises';
+import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
 import type { DeviceFile } from '../core/device-key';
 import { parseDeviceFile } from '../core/device-key';
+import type { DraftRecord } from '../core/draft-record';
+import { parseDraftRecord } from '../core/draft-record';
 import type { VaultErrorCode } from '../core/errors';
 import { VaultError } from '../core/errors';
 import { isUuid } from '../core/json';
@@ -22,12 +25,13 @@ import { removeTemporaryFiles, writeFileAtomically } from './atomic-file';
 const HEADER = 'vault.json';
 const DEVICE = 'device.json';
 const NOTES = 'notes';
+const DRAFTS = 'drafts';
 /** The system limits how many files an app may have open at a time. */
 const FILES_AT_ONCE = 16;
 
-export interface NoteRecords {
-  records: NoteRecord[];
-  /** Notes whose files cannot be used. The files stay as they are. */
+export interface Records<T> {
+  records: T[];
+  /** Files that cannot be used. They stay as they are. */
   unreadable: { id: string; code: VaultErrorCode }[];
 }
 
@@ -42,6 +46,11 @@ async function readIfExists(file: string): Promise<string | undefined> {
     throw error;
   }
 }
+
+/** 0o700: only the user's own account may look into the folder. */
+const createFolder = async (folder: string): Promise<void> => {
+  await mkdir(folder, { recursive: true, mode: 0o700 });
+};
 
 const writeJson = (file: string, value: unknown): Promise<void> =>
   writeFileAtomically(file, `${JSON.stringify(value, null, 2)}\n`);
@@ -70,8 +79,8 @@ export class VaultStore {
     if (await VaultStore.exists(folder)) {
       throw new VaultError('vault-exists');
     }
-    // 0o700: only the user's own account may look into the folder.
-    await mkdir(path.join(folder, NOTES), { recursive: true, mode: 0o700 });
+    await createFolder(path.join(folder, NOTES));
+    await createFolder(path.join(folder, DRAFTS));
     // Notes without vault.json mean that it got lost. Going on would replace
     // device.json, perhaps the last copy of their key.
     const names = await readdir(path.join(folder, NOTES));
@@ -93,11 +102,10 @@ export class VaultStore {
       throw new VaultError('vault-missing');
     }
     const header = parseVaultHeader(text);
-    await mkdir(path.join(folder, NOTES), { recursive: true, mode: 0o700 });
-    await Promise.all([
-      removeTemporaryFiles(folder),
-      removeTemporaryFiles(path.join(folder, NOTES)),
-    ]);
+    for (const name of ['', NOTES, DRAFTS]) {
+      await createFolder(path.join(folder, name));
+      await removeTemporaryFiles(path.join(folder, name));
+    }
     return { store: new VaultStore(folder), header };
   }
 
@@ -115,10 +123,21 @@ export class VaultStore {
     return writeJson(path.join(this.folder, DEVICE), device);
   }
 
-  /** Reads all notes. A file that cannot be used does not stop the others. */
-  async readNotes(): Promise<NoteRecords> {
-    const result: NoteRecords = { records: [], unreadable: [] };
-    const ids = (await readdir(path.join(this.folder, NOTES)))
+  readNotes(): Promise<Records<NoteRecord>> {
+    return this.readAll(NOTES, parseNoteRecord);
+  }
+
+  readDrafts(): Promise<Records<DraftRecord>> {
+    return this.readAll(DRAFTS, parseDraftRecord);
+  }
+
+  /** Reads a whole folder. A file that cannot be used does not stop others. */
+  private async readAll<T>(
+    folder: string,
+    parse: (text: string, id: string) => T
+  ): Promise<Records<T>> {
+    const result: Records<T> = { records: [], unreadable: [] };
+    const ids = (await readdir(path.join(this.folder, folder)))
       .filter((name) => name.endsWith('.json'))
       .map((name) => path.basename(name, '.json'))
       // Skips files that are not from the app.
@@ -127,8 +146,8 @@ export class VaultStore {
     const readNext = async (): Promise<void> => {
       for (let id = ids.pop(); id !== undefined; id = ids.pop()) {
         try {
-          const text = await readFile(this.notePath(id), 'utf8');
-          result.records.push(parseNoteRecord(text, id));
+          const text = await readFile(this.filePath(folder, id), 'utf8');
+          result.records.push(parse(text, id));
         } catch (error) {
           const code =
             error instanceof VaultError ? error.code : 'file-unreadable';
@@ -142,7 +161,7 @@ export class VaultStore {
 
   /** Reads one note. Returns undefined if there is no such file. */
   async readNote(id: string): Promise<NoteRecord | undefined> {
-    const text = await readIfExists(this.notePath(id));
+    const text = await readIfExists(this.filePath(NOTES, id));
     return text === undefined ? undefined : parseNoteRecord(text, id);
   }
 
@@ -151,14 +170,29 @@ export class VaultStore {
    * the old text is left in the file then.
    */
   writeNote(record: NoteRecord): Promise<void> {
-    return writeJson(this.notePath(record.id), record);
+    return writeJson(this.filePath(NOTES, record.id), record);
+  }
+
+  /** Reads one draft. Returns undefined if there is no such file. */
+  async readDraft(id: string): Promise<DraftRecord | undefined> {
+    const text = await readIfExists(this.filePath(DRAFTS, id));
+    return text === undefined ? undefined : parseDraftRecord(text, id);
+  }
+
+  writeDraft(record: DraftRecord): Promise<void> {
+    return writeJson(this.filePath(DRAFTS, record.id), record);
+  }
+
+  /** Does nothing if there is no such draft. */
+  removeDraft(id: string): Promise<void> {
+    return rm(this.filePath(DRAFTS, id), { force: true });
   }
 
   /** The ID becomes part of a path, so it must not contain "../". */
-  private notePath(id: string): string {
+  private filePath(folder: string, id: string): string {
     if (!isUuid(id)) {
       throw new Error('Invalid note ID');
     }
-    return path.join(this.folder, NOTES, `${id}.json`);
+    return path.join(this.folder, folder, `${id}.json`);
   }
 }

@@ -3,9 +3,11 @@ import {
   Component,
   inject,
   OnInit,
+  signal,
 } from '@angular/core';
 import { Action } from './action';
 import { errorMessage } from './messages';
+import { NotesComponent } from './notes.component';
 import type { NewPassphrase } from './passphrase-form.component';
 import { PassphraseFormComponent } from './passphrase-form.component';
 import { SecuritySettingsComponent } from './security-settings.component';
@@ -19,6 +21,7 @@ import { VaultService } from './vault.service';
 @Component({
   selector: 'app-vault-root',
   imports: [
+    NotesComponent,
     PassphraseFormComponent,
     SecuritySettingsComponent,
     UnlockComponent,
@@ -36,11 +39,33 @@ import { VaultService } from './vault.service';
                 start.
               </p>
             }
-            <p class="alert alert-info">
-              Your notes exist only on this computer until you make a backup. If
-              it is lost or breaks before that, your notes are lost too.
-            </p>
-            <app-security-settings [state]="state" />
+            @if (!editing()) {
+              <nav class="nav nav-tabs mb-3" aria-label="Main">
+                @for (item of tabs; track item.id) {
+                  <button
+                    type="button"
+                    class="nav-link"
+                    [class.active]="tab() === item.id"
+                    [attr.aria-current]="tab() === item.id ? 'page' : null"
+                    (click)="tab.set(item.id)"
+                  >
+                    {{ item.label }}
+                  </button>
+                }
+              </nav>
+            }
+            @if (tab() === 'notes') {
+              @if (!editing()) {
+                <p class="alert alert-info">
+                  Your notes exist only on this computer until you make a
+                  backup. If it is lost or breaks before that, your notes are
+                  lost too.
+                </p>
+              }
+              <app-notes (editing)="editing.set($event)" />
+            } @else {
+              <app-security-settings [state]="state" />
+            }
           }
           @case ('locked') {
             <p>The vault is locked.</p>
@@ -120,6 +145,13 @@ export class VaultAppComponent implements OnInit {
   readonly vault = inject(VaultService);
   readonly action = new Action();
   readonly message = errorMessage;
+  readonly tabs = [
+    { id: 'notes', label: 'Notes' },
+    { id: 'security', label: 'Security' },
+  ] as const;
+  readonly tab = signal<'notes' | 'security'>('notes');
+  /** Hides everything that would close the editor. */
+  readonly editing = signal(false);
 
   ngOnInit(): void {
     void this.action.run(() => this.vault.update(this.vault.api.getState()));

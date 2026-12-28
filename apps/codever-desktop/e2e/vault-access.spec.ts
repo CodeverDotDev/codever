@@ -1,8 +1,8 @@
 import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
-import type { ElectronApplication, Page } from '@playwright/test';
+import type { Page } from '@playwright/test';
 import type { VaultWindow } from './vault-test';
-import { expect, launch, openPage, test } from './vault-test';
+import { expect, restarted, test } from './vault-test';
 
 const PASSPHRASE = 'a long passphrase';
 
@@ -12,25 +12,15 @@ const getState = (page: Page) =>
 const readDevice = async (folder: string) =>
   JSON.parse(await readFile(path.join(folder, 'vault/device.json'), 'utf8'));
 
-/** Runs `use` with the app started again in the same folder. */
-async function restarted(
-  folder: string,
-  use: (page: Page, app: ElectronApplication) => Promise<void>
-): Promise<void> {
-  const app = await launch(folder);
-  try {
-    await use(await openPage(app), app);
-  } finally {
-    await app.close();
-  }
-}
+const openSecurity = (page: Page) =>
+  page.getByRole('button', { name: 'Security' }).click();
 
 test('the vault opens again without a passphrase', async ({
   app,
   page,
   folder,
 }) => {
-  await expect(page.getByText('The app lock is off.')).toBeVisible();
+  await expect(page.getByText('There are no notes yet.')).toBeVisible();
   const saved = await page.evaluate(() =>
     (window as unknown as VaultWindow).vault.saveNote({
       title: 'Kept title',
@@ -44,8 +34,10 @@ test('the vault opens again without a passphrase', async ({
   await app.close();
 
   await restarted(folder, async (again) => {
-    await expect(again.getByText('The app lock is off.')).toBeVisible();
-    await expect(again.getByLabel('Passphrase')).toHaveCount(0);
+    await expect(again.getByText('Kept title')).toBeVisible();
+    await expect(again.getByLabel('Passphrase', { exact: true })).toHaveCount(
+      0
+    );
     const note = await again.evaluate(
       (noteId) => (window as unknown as VaultWindow).vault.getNote(noteId),
       id
@@ -62,6 +54,7 @@ test('the app lock needs the passphrase after sleep and a restart', async ({
   page,
   folder,
 }) => {
+  await openSecurity(page);
   // Setup in the real screens, with the real key derivation.
   await page.getByRole('button', { name: 'Turn on the app lock' }).click();
   await page.getByLabel('New passphrase', { exact: true }).fill(PASSPHRASE);
@@ -101,11 +94,18 @@ test('the app lock needs the passphrase after sleep and a restart', async ({
     )
   ).toEqual({ ok: false, code: 'vault-closed' });
 
-  await page.getByLabel('Passphrase').fill('a wrong passphrase');
+  await page
+    .getByLabel('Passphrase', { exact: true })
+    .fill('a wrong passphrase');
   await page.getByRole('button', { name: 'Unlock' }).click();
   await expect(page.getByText('This passphrase is wrong.')).toBeVisible();
-  await page.getByLabel('Passphrase').fill(PASSPHRASE);
+  const passphrase = page.getByLabel('Passphrase', { exact: true });
+  await passphrase.fill(PASSPHRASE);
+  await page.getByRole('button', { name: 'Show passphrase' }).click();
+  await expect(passphrase).toHaveAttribute('type', 'text');
+  await expect(passphrase).toBeFocused();
   await page.getByRole('button', { name: 'Unlock' }).click();
+  await openSecurity(page);
   await expect(page.getByText('The app lock is on.')).toBeVisible();
   await page.getByRole('button', { name: 'Lock now' }).click();
   await expect(page.getByText('The vault is locked.')).toBeVisible();

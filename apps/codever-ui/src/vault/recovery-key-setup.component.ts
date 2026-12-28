@@ -10,6 +10,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import type { NewRecoveryKey } from '../../../codever-desktop/src/preload/api';
 import { Action } from './action';
 import { AutofocusDirective } from './autofocus.directive';
+import { PassphraseFieldComponent } from './passphrase-field.component';
 import type { NewPassphrase } from './passphrase-form.component';
 import { PassphraseFormComponent } from './passphrase-form.component';
 import { unwrap, VaultService } from './vault.service';
@@ -24,7 +25,12 @@ import { unwrap, VaultService } from './vault.service';
  */
 @Component({
   selector: 'app-recovery-key-setup',
-  imports: [ReactiveFormsModule, AutofocusDirective, PassphraseFormComponent],
+  imports: [
+    ReactiveFormsModule,
+    AutofocusDirective,
+    PassphraseFieldComponent,
+    PassphraseFormComponent,
+  ],
   template: `
     @if (!created()) {
       @if (withPassphrase()) {
@@ -50,14 +56,16 @@ import { unwrap, VaultService } from './vault.service';
           @if (askCurrent()) {
             <div class="mb-3">
               <label class="form-label" for="current">Current passphrase</label>
-              <input
-                id="current"
-                class="form-control"
-                type="password"
-                autocomplete="off"
-                [formControl]="current"
-                appAutofocus
-              />
+              <app-passphrase-field>
+                <input
+                  id="current"
+                  class="form-control"
+                  type="password"
+                  autocomplete="off"
+                  [formControl]="current"
+                  appAutofocus
+                />
+              </app-passphrase-field>
             </div>
           }
           @if (action.error()) {
@@ -196,7 +204,7 @@ export class RecoveryKeySetupComponent {
   copy(): Promise<void> {
     return this.action.run(async () => {
       await unwrap(this.vault.api.copyRecoveryKey());
-      this.notice.set('Copied');
+      this.notice.set('Copied. The clipboard is cleared after 60 seconds.');
     });
   }
 

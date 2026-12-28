@@ -1,6 +1,7 @@
 import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { inspect } from 'node:util';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import type { KeyStore } from '../core/device-key';
 import type { NoteInput } from '../core/note';
@@ -56,9 +57,16 @@ let work: string;
 let folder: string;
 let keyStore: FakeKeyStore;
 let onLock: ReturnType<typeof vi.fn<() => void>>;
+let saveDrafts: () => Promise<void>;
 let session: VaultSession;
 
-const createSession = () => new VaultSession({ folder, keyStore, onLock });
+const createSession = () =>
+  new VaultSession({
+    folder,
+    keyStore,
+    onLock,
+    saveDrafts: () => saveDrafts(),
+  });
 const file = (name: string) => readFile(path.join(folder, name), 'utf8');
 const device = async () => JSON.parse(await file('device.json'));
 
@@ -81,6 +89,7 @@ beforeEach(async () => {
   folder = path.join(work, 'vault');
   keyStore = new FakeKeyStore();
   onLock = vi.fn<() => void>();
+  saveDrafts = async () => undefined;
   session = createSession();
 });
 
@@ -150,6 +159,11 @@ describe('note calls', () => {
     session.listNotes(),
     session.getNote('ba1b5710-25b3-4308-88c8-6a667ba238cf'),
     session.saveNote(note),
+    session.deleteNote('ba1b5710-25b3-4308-88c8-6a667ba238cf'),
+    session.saveDraft(note),
+    session.listDrafts(),
+    session.getDraft('ba1b5710-25b3-4308-88c8-6a667ba238cf'),
+    session.discardDraft('ba1b5710-25b3-4308-88c8-6a667ba238cf'),
   ];
   const expectClosed = async () => {
     for (const call of calls()) {
@@ -197,6 +211,7 @@ describe('note calls', () => {
           updatedAt: '2026-12-28T10:00:00.000Z',
         },
       ],
+      tags: ['secret-tag'],
       unreadable: [],
     });
     expect(JSON.parse(await file(`notes/${id}.json`)).revision).toBe(2);
@@ -537,5 +552,213 @@ describe('changing passphrase and recovery key', () => {
         next.recoveryKey.split('-')[next.requestedGroup - 1]
       )
     ).rejects.toMatchObject({ code: 'setup-missing' });
+  });
+});
+
+describe('deleting', () => {
+  it('leaves nothing of the text in the vault', async () => {
+    await session.start();
+    const id = await session.saveNote(note);
+    await session.listNotes();
+    await session.saveDraft({ ...note, id, content: 'Secret draft' });
+    await session.deleteNote(id);
+
+    expect(JSON.parse(await file(`notes/${id}.json`))).toEqual({
+      formatVersion: 1,
+      id,
+      revision: 2,
+      deleted: true,
+    });
+    expect(await readdir(path.join(folder, 'drafts'))).toEqual([]);
+    for (const list of [await session.listNotes(), await relist()]) {
+      expect(list).toEqual({ notes: [], tags: [], unreadable: [] });
+    }
+    const missing = { code: 'note-missing' };
+    await expect(session.getNote(id)).rejects.toMatchObject(missing);
+    await expect(session.deleteNote(id)).rejects.toMatchObject(missing);
+    // Otherwise, an editor that is still open could bring the note back.
+    await expect(session.saveNote({ ...note, id })).rejects.toMatchObject(
+      missing
+    );
+    await expect(session.saveDraft({ ...note, id })).rejects.toMatchObject(
+      missing
+    );
+  });
+});
+
+/** The list as it is after starting the app again. */
+async function relist() {
+  await restart();
+  return session.listNotes();
+}
+
+describe('search', () => {
+  it('follows changes while the vault is open', async () => {
+    await session.start();
+    const id = await session.saveNote(note);
+    const find = async (text: string) =>
+      (await session.listNotes({ text })).notes.map((found) => found.id);
+    expect(await find('secret')).toEqual([id]);
+
+    await session.saveNote({ ...note, id, content: 'Changed', tags: ['new'] });
+    expect(await find('changed')).toEqual([id]);
+    expect(await find('content')).toEqual([]);
+    expect((await session.listNotes({ tag: 'secret-tag' })).notes).toEqual([]);
+    expect((await session.listNotes()).tags).toEqual(['new']);
+
+    const other = await session.saveNote({ ...note, title: 'Changed' });
+    expect(new Set(await find('changed'))).toEqual(new Set([id, other]));
+  });
+
+  it('forgets everything when the vault locks', async () => {
+    await session.start();
+    await setUp();
+    await session.turnOnAppLock();
+    await session.saveNote(note);
+    await session.listNotes({ text: 'secret' });
+    // JSON shows no Map, so this looks at every value the session holds.
+    const inMemory = () =>
+      inspect(session, { depth: Infinity, showHidden: true });
+    expect(inMemory()).toContain('secret content');
+    await session.lock();
+    expect(inMemory()).not.toMatch(/secret[ -](content|title|tag)/i);
+  });
+});
+
+describe('damaged notes', () => {
+  it('are reported and kept, and do not affect the others', async () => {
+    await session.start();
+    const good = await session.saveNote(note);
+    const damage = async (change: (record: NoteFile) => void) => {
+      const id = await session.saveNote({ ...note, title: 'Damaged' });
+      const record = JSON.parse(await file(`notes/${id}.json`)) as NoteFile;
+      change(record);
+      const text = JSON.stringify(record);
+      await writeFile(path.join(folder, `notes/${id}.json`), text);
+      return { id, text };
+    };
+    const flip = (value: string) =>
+      value.slice(0, 50) + (value[50] === 'A' ? 'B' : 'A') + value.slice(51);
+    const damaged = [
+      await damage((record) => (record.meta = flip(record.meta))),
+      await damage((record) => (record.body = flip(record.body))),
+      await damage((record) => (record.revision += 1)),
+    ];
+
+    const list = await relist();
+    expect(list.notes.map(({ id }) => id)).toEqual([good]);
+    expect(new Set(list.unreadable)).toEqual(
+      new Set(damaged.map(({ id }) => ({ id, code: 'damaged' })))
+    );
+    expect(await session.getNote(good)).toMatchObject(note);
+    for (const { id, text } of damaged) {
+      const error = { code: 'damaged' };
+      await expect(session.getNote(id)).rejects.toMatchObject(error);
+      await expect(session.saveNote({ ...note, id })).rejects.toMatchObject(
+        error
+      );
+      expect(await file(`notes/${id}.json`)).toBe(text);
+    }
+  });
+});
+
+interface NoteFile {
+  revision: number;
+  meta: string;
+  body: string;
+}
+
+describe('drafts', () => {
+  const changed = { ...note, content: 'Secret draft' };
+
+  it('of a new note become that note', async () => {
+    await session.start();
+    // Incomplete, as while typing.
+    const id = await session.saveDraft({ ...changed, title: '' });
+    expect(await session.saveDraft({ ...changed, id })).toBe(id);
+    expect(await file(`drafts/${id}.json`)).not.toContain('Secret');
+    expect((await session.listNotes()).notes).toEqual([]);
+
+    await restart();
+    expect(await session.listDrafts()).toMatchObject({
+      drafts: [{ id, title: 'Secret title', isNew: true }],
+      unreadable: 0,
+    });
+    const draft = await session.getDraft(id);
+    expect(draft).toEqual({ ...changed, id });
+    expect(await session.saveNote(draft)).toBe(id);
+    expect((await session.listDrafts()).drafts).toEqual([]);
+    expect(await session.getNote(id)).toMatchObject(changed);
+  });
+
+  it('of a saved note leave it as it is until they are saved', async () => {
+    await session.start();
+    const id = await session.saveNote(note);
+    await session.saveDraft({ ...changed, id });
+    expect(await session.getNote(id)).toMatchObject(note);
+    expect((await session.listDrafts()).drafts).toMatchObject([
+      { id, isNew: false },
+    ]);
+    await session.discardDraft(id);
+    expect((await session.listDrafts()).drafts).toEqual([]);
+    await expect(session.getDraft(id)).rejects.toMatchObject({
+      code: 'note-missing',
+    });
+    expect(await session.getNote(id)).toMatchObject(note);
+  });
+
+  it('left over after saving are not offered', async () => {
+    await session.start();
+    const id = await session.saveNote(note);
+    await session.saveDraft({ ...changed, id });
+    const leftover = await file(`drafts/${id}.json`);
+    await session.saveNote({ ...changed, id });
+    // As if the app had stopped between saving and removing the draft.
+    await writeFile(path.join(folder, `drafts/${id}.json`), leftover);
+    expect(await session.listDrafts()).toEqual({ drafts: [], unreadable: 0 });
+    expect(await readdir(path.join(folder, 'drafts'))).toEqual([]);
+  });
+
+  it('that are damaged are counted and kept', async () => {
+    await session.start();
+    const good = await session.saveDraft(changed);
+    const moved = await session.saveDraft(changed);
+    const record = JSON.parse(await file(`drafts/${good}.json`));
+    // The draft of another note under this ID.
+    const text = JSON.stringify({ ...record, id: moved });
+    await writeFile(path.join(folder, `drafts/${moved}.json`), text);
+    expect(await session.listDrafts()).toMatchObject({
+      drafts: [{ id: good }],
+      unreadable: 1,
+    });
+    expect(await file(`drafts/${moved}.json`)).toBe(text);
+  });
+
+  it('are requested before the vault locks or closes', async () => {
+    await session.start();
+    await setUp();
+    let id: string | undefined;
+    // What the page does when it is asked.
+    saveDrafts = async () => {
+      id = await session.saveDraft({ ...changed, id });
+    };
+    await session.lock();
+    // Nothing to do while the app lock is off.
+    expect(id).toBeUndefined();
+
+    await session.turnOnAppLock();
+    expect(await session.lock()).toEqual({ kind: 'locked' });
+    await session.unlock({ passphrase: PASSPHRASE });
+    expect((await session.listDrafts()).drafts).toMatchObject([{ id }]);
+
+    await session.discardDraft(id!);
+    id = undefined;
+    await restart();
+    saveDrafts = () => Promise.reject(new Error('must not be asked'));
+    // Locked, so there is nothing to ask for.
+    await session.lock();
+    await session.unlock({ passphrase: PASSPHRASE });
+    expect((await session.listDrafts()).drafts).toMatchObject([{ id }]);
+    saveDrafts = async () => undefined;
   });
 });

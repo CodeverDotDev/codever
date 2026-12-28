@@ -1,13 +1,13 @@
 # Codever Vault (codever-desktop)
 
 Desktop app for encrypted notes, built with Electron. It is in development:
-so far it creates and opens the vault, with an optional app lock. The screens
-for notes and backups are still missing. The plan is in
+so far you can write, search and import notes, with an optional app lock.
+Backup and export are still missing. The plan is in
 [`openspec/changes/add-desktop-encrypted-vault`](../../openspec/changes/add-desktop-encrypted-vault).
 
 ## Structure
 
-- `src/core`: encryption, keys and the note format, and later search. It must
+- `src/core`: encryption, keys, the note format, note rules and search. It must
   not import Electron or Node; lint checks this.
 - `src/main`: main process with the window, security settings, Keychain,
   vault files and the open vault.
@@ -73,7 +73,7 @@ gets a state from it, and shows the screen for that state:
 
 | State | Meaning | Screen |
 |---|---|---|
-| `open` | the key is in memory | settings, later the notes |
+| `open` | the key is in memory | notes and security settings |
 | `locked` | the app lock is on | passphrase or recovery key |
 | `key-missing` | the Keychain does not have the key | the same, or an explanation |
 | `new-passphrase` | opened with the recovery key | choose a new passphrase |
@@ -94,9 +94,47 @@ lock is real: without the passphrase or recovery key, not even the app can open
 the vault. Locking wipes the key and reloads the page, which removes everything
 the page had in memory.
 
+The eye in a passphrase field shows what you typed. The passphrase is hidden
+again when you submit it or switch to another window
+(`passphrase-field.component.ts`).
+
 To read this code: `src/preload/api.ts` first, then `vault-session.ts`,
 `vault-api.ts`, `auto-lock.ts` and `main.ts`. The screens start with
 `vault-app.component.ts` in `apps/codever-ui/src/vault`.
+
+## How notes work
+
+```
+editor --saveDraft (while typing)--> drafts/<id>.json   encrypted
+editor --saveNote  (Save)----------> notes/<id>.json    encrypted
+                                          |
+                    after opening the vault: decrypt all, once
+                                          v
+list <-----listNotes(search, tag)---- search.ts, only in memory
+```
+
+- **Search** needs readable text, and nothing readable may be on the disk. So
+  `src/core/search.ts` keeps the text of all notes in memory, and locking drops
+  it. The page gets only the titles and tags of the notes found.
+- **Drafts** are saved 2 seconds after you stop typing, and at least every 5
+  seconds. Before the vault locks or the app quits, the main process asks the
+  page for the latest changes. It waits at most a second, because locking must
+  not depend on the page.
+- **The rules for a note**, such as at most 13 tags, are in
+  `src/core/note-rules.ts`. The editor uses them to explain a problem, and the
+  main process to refuse such a note, since it does not trust the page.
+- **Copied text** goes through the main process, which clears the clipboard
+  after 60 seconds, and when the vault locks or the app quits. Text copied with
+  Cmd+C is not cleared, and neither is the history of a clipboard manager.
+- **Images from the web** appear as links, since loading one would tell its
+  server that you opened the note.
+- **Deleting** leaves a file without title and text, so that a later sync knows
+  that the note is gone.
+
+To read this code: `notes.component.ts` in `apps/codever-ui/src/vault` connects
+the list, the note and the editor. Then `note-editor.component.ts` and
+`draft-saver.ts`, and here `draft-request.ts`, `copied-text.ts` and the notes
+part of `vault-session.ts`.
 
 ## Commands
 

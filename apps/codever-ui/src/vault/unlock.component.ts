@@ -8,12 +8,13 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Action } from './action';
 import { AutofocusDirective } from './autofocus.directive';
+import { PassphraseFieldComponent } from './passphrase-field.component';
 import { VaultService } from './vault.service';
 
 /** Opens the vault with the passphrase or the recovery key. */
 @Component({
   selector: 'app-unlock',
-  imports: [ReactiveFormsModule, AutofocusDirective],
+  imports: [ReactiveFormsModule, AutofocusDirective, PassphraseFieldComponent],
   template: `
     <form (submit)="$event.preventDefault(); unlock()">
       <!-- Two fields instead of one that changes, so that a passphrase never
@@ -21,14 +22,16 @@ import { VaultService } from './vault.service';
       @if (!withRecoveryKey()) {
         <div class="mb-3">
           <label class="form-label" for="passphrase">Passphrase</label>
-          <input
-            id="passphrase"
-            class="form-control"
-            type="password"
-            autocomplete="off"
-            [formControl]="passphrase"
-            appAutofocus
-          />
+          <app-passphrase-field>
+            <input
+              id="passphrase"
+              class="form-control"
+              type="password"
+              autocomplete="off"
+              [formControl]="passphrase"
+              appAutofocus
+            />
+          </app-passphrase-field>
         </div>
       } @else {
         <div class="mb-3">

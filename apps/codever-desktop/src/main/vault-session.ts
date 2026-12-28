@@ -18,6 +18,7 @@ import {
   createLockedDeviceFile,
   openWithDeviceFile,
 } from '../core/device-key';
+import { decryptDraft, encryptDraft } from '../core/draft-record';
 import { prepareEncryption, wipe } from '../core/encryption';
 import { VaultError } from '../core/errors';
 import type { VaultHeader } from '../core/keys';
@@ -34,14 +35,23 @@ import {
 import type { LockPeriod } from '../core/limits';
 import { DEFAULT_LOCK_PERIOD } from '../core/limits';
 import type { NoteInput } from '../core/note';
-import { decryptBody, decryptMeta, encryptNote } from '../core/note-record';
+import type { NoteRecord } from '../core/note-record';
+import {
+  createDeletedRecord,
+  decryptBody,
+  decryptMeta,
+  encryptNote,
+} from '../core/note-record';
 import {
   createRecoveryKey,
   isRecoveryKeyGroup,
   RECOVERY_KEY_GROUPS,
 } from '../core/recovery-key';
+import type { NoteFilter } from '../core/search';
+import { SearchIndex } from '../core/search';
 import type {
   Credential,
+  DraftList,
   NewRecoveryKey,
   NoteDetails,
   NoteList,
@@ -57,6 +67,11 @@ export interface SessionOptions {
   onChange?: (state: VaultState) => void;
   /** Called when an open vault was locked. The page must forget its notes. */
   onLock?: () => void;
+  /**
+   * Asks the page to save its latest changes as a draft. Called before an open
+   * vault locks or closes, and must finish even if the page does not answer.
+   */
+  saveDrafts?: () => Promise<void>;
 }
 
 /** A recovery key that the user has not confirmed yet. */
@@ -72,10 +87,17 @@ interface OpenVault {
   device: DeviceFile | undefined;
 }
 
+/** What is kept in memory of all notes while the vault is open. */
+interface LoadedNotes {
+  index: SearchIndex;
+  unreadable: NoteList['unreadable'];
+}
+
 export class VaultSession {
   private vault?: OpenVault;
   private vaultKey?: Uint8Array;
   private pending?: Pending;
+  private notes?: LoadedNotes;
   private state: VaultState = { kind: 'failed', code: 'vault-closed' };
   private lastTask: Promise<unknown> = Promise.resolve();
 
@@ -226,7 +248,10 @@ export class VaultSession {
    * Locks the vault if the app lock is on. Without it, locking would be only a
    * screen in front of a vault that opens by itself.
    */
-  lock(): Promise<VaultState> {
+  async lock(): Promise<VaultState> {
+    if (this.vault?.device?.appLock) {
+      await this.saveDrafts();
+    }
     return this.run(() => {
       if (!this.vaultKey || !this.vault?.device?.appLock) {
         return this.state;
@@ -239,12 +264,23 @@ export class VaultSession {
   }
 
   /** For quitting. Afterwards, nothing in here can read the vault. */
-  close(): Promise<void> {
+  async close(): Promise<void> {
+    await this.saveDrafts();
     return this.run(() => {
       this.forgetKey();
       this.vault = undefined;
       this.setState({ kind: 'failed', code: 'vault-closed' });
     });
+  }
+
+  /**
+   * Must not be called inside run(): the draft from the page is a task as well,
+   * and would wait for the one that is waiting for it.
+   */
+  private async saveDrafts(): Promise<void> {
+    if (this.state.kind === 'open') {
+      await this.options.saveDrafts?.();
+    }
   }
 
   private forgetKey(): void {
@@ -253,6 +289,9 @@ export class VaultSession {
     }
     this.vaultKey = undefined;
     this.pending = undefined;
+    // The readable text of all notes. JavaScript cannot overwrite texts, but
+    // without a reference to them, their memory is freed.
+    this.notes = undefined;
   }
 
   private showOpen(keyNotSaved = false): VaultState {
@@ -453,66 +492,185 @@ export class VaultSession {
 
   // --- Notes ---
 
-  /** Titles and tags of all notes. Search will add a list kept in memory. */
-  listNotes(): Promise<NoteList> {
-    return this.run(async () => {
-      const { store, header, vaultKey } = this.requireOpen();
-      const { records, unreadable } = await store.readNotes();
-      const list: NoteList = { notes: [], unreadable };
-      for (const record of records) {
-        if (record.deleted) {
-          continue;
-        }
-        try {
-          const meta = decryptMeta(vaultKey, header.vaultId, record);
-          list.notes.push({ id: record.id, ...meta });
-        } catch {
-          list.unreadable.push({ id: record.id, code: 'damaged' });
-        }
+  /**
+   * Decrypts all notes once and keeps their titles, tags and searchable text.
+   * This also finds every damaged note. Notebooks themselves are not kept.
+   */
+  private async loadNotes(): Promise<LoadedNotes> {
+    const { store, header, vaultKey } = this.requireOpen();
+    if (this.notes) {
+      return this.notes;
+    }
+    const { records, unreadable } = await store.readNotes();
+    const index = new SearchIndex();
+    for (const record of records) {
+      if (record.deleted) {
+        continue;
       }
-      return list;
+      try {
+        index.set(
+          record.id,
+          decryptMeta(vaultKey, header.vaultId, record),
+          decryptBody(vaultKey, header.vaultId, record)
+        );
+      } catch {
+        unreadable.push({ id: record.id, code: 'damaged' });
+      }
+    }
+    this.notes = { index, unreadable };
+    return this.notes;
+  }
+
+  /** The notes that match, newest first. Without a filter, all of them. */
+  listNotes(filter?: NoteFilter): Promise<NoteList> {
+    return this.run(async () => {
+      const { index, unreadable } = await this.loadNotes();
+      return { notes: index.find(filter), tags: index.tags(), unreadable };
     });
   }
 
   getNote(id: string): Promise<NoteDetails> {
-    return this.run(async () => (await this.readNote(id)).note);
+    return this.run(async () => {
+      const { store, header, vaultKey } = this.requireOpen();
+      const record = await store.readNote(id);
+      if (!record || record.deleted) {
+        throw new VaultError('note-missing');
+      }
+      return {
+        id,
+        ...decryptMeta(vaultKey, header.vaultId, record),
+        ...decryptBody(vaultKey, header.vaultId, record),
+      };
+    });
   }
 
-  private async readNote(
-    id: string
-  ): Promise<{ note: NoteDetails; revision: number }> {
-    const { store, header, vaultKey } = this.requireOpen();
+  /**
+   * Finds what a change is based on. An ID without a note is fine only if it
+   * belongs to the draft of a new note.
+   */
+  private async readForChange(id: string): Promise<NoteRecord | undefined> {
+    const { store } = this.requireOpen();
     const record = await store.readNote(id);
-    if (!record || record.deleted) {
+    if (record?.deleted || (!record && !(await store.readDraft(id)))) {
       throw new VaultError('note-missing');
     }
-    const note = {
-      id,
-      ...decryptMeta(vaultKey, header.vaultId, record),
-      ...decryptBody(vaultKey, header.vaultId, record),
-    };
-    return { note, revision: record.revision };
+    return record;
   }
 
   /** Creates a note, or replaces the one with the same ID. */
   saveNote(input: NoteInput): Promise<string> {
     return this.run(async () => {
       const { store, header, vaultKey } = this.requireOpen();
-      const { id: existingId, title, tags, ...body } = input;
-      const existing =
-        existingId === undefined ? undefined : await this.readNote(existingId);
-      const id = existingId ?? createUuid();
-      const updatedAt = (this.options.now?.() ?? new Date()).toISOString();
-      const createdAt = existing?.note.createdAt ?? updatedAt;
+      const { id = createUuid(), title, tags, ...body } = input;
+      const existing = input.id ? await this.readForChange(id) : undefined;
+      const updatedAt = this.now();
+      let createdAt = updatedAt;
+      if (existing && !existing.deleted) {
+        createdAt = decryptMeta(vaultKey, header.vaultId, existing).createdAt;
+        // Fails if the note is damaged. Its file must then stay as it is.
+        decryptBody(vaultKey, header.vaultId, existing);
+      }
+      const meta = { title, tags, createdAt, updatedAt };
       await store.writeNote(
         encryptNote(
           vaultKey,
           header.vaultId,
           { id, revision: (existing?.revision ?? 0) + 1 },
-          { meta: { title, tags, createdAt, updatedAt }, body }
+          { meta, body }
+        )
+      );
+      this.notes?.index.set(id, meta, body);
+      // The note is saved either way. If this fails, listDrafts() sees that
+      // the draft is older than the note, and removes it.
+      await store.removeDraft(id).catch(() => undefined);
+      return id;
+    });
+  }
+
+  /**
+   * Replaces the file with a marker that contains neither title nor text. It
+   * does not reach copies elsewhere, such as backups.
+   */
+  deleteNote(id: string): Promise<void> {
+    return this.run(async () => {
+      const { store } = this.requireOpen();
+      const record = await store.readNote(id);
+      if (!record || record.deleted) {
+        throw new VaultError('note-missing');
+      }
+      await store.writeNote(createDeletedRecord(id, record.revision + 1));
+      this.notes?.index.delete(id);
+      await store.removeDraft(id);
+    });
+  }
+
+  private now(): string {
+    return (this.options.now?.() ?? new Date()).toISOString();
+  }
+
+  // --- Drafts ---
+
+  /** Keeps unsaved changes. Returns the ID to use for this note from now on. */
+  saveDraft(note: NoteInput): Promise<string> {
+    return this.run(async () => {
+      const { store, header, vaultKey } = this.requireOpen();
+      const { id = createUuid() } = note;
+      const existing = note.id ? await this.readForChange(id) : undefined;
+      await store.writeDraft(
+        encryptDraft(
+          vaultKey,
+          header.vaultId,
+          { id, noteRevision: existing?.revision ?? 0 },
+          { note: { ...note, id }, savedAt: this.now() }
         )
       );
       return id;
     });
+  }
+
+  /** The drafts to offer, newest first. */
+  listDrafts(): Promise<DraftList> {
+    return this.run(async () => {
+      const { store, header, vaultKey } = this.requireOpen();
+      const { records, unreadable } = await store.readDrafts();
+      const list: DraftList = { drafts: [], unreadable: unreadable.length };
+      for (const record of records) {
+        const { id, noteRevision } = record;
+        // A damaged note does not make its draft worthless.
+        const note = await store.readNote(id).catch(() => undefined);
+        if (note && note.revision > noteRevision) {
+          await store.removeDraft(id);
+          continue;
+        }
+        try {
+          const draft = decryptDraft(vaultKey, header.vaultId, record);
+          list.drafts.push({
+            id,
+            title: draft.note.title,
+            savedAt: draft.savedAt,
+            isNew: noteRevision === 0,
+          });
+        } catch {
+          list.unreadable += 1;
+        }
+      }
+      list.drafts.sort((a, b) => b.savedAt.localeCompare(a.savedAt));
+      return list;
+    });
+  }
+
+  getDraft(id: string): Promise<NoteInput> {
+    return this.run(async () => {
+      const { store, header, vaultKey } = this.requireOpen();
+      const record = await store.readDraft(id);
+      if (!record) {
+        throw new VaultError('note-missing');
+      }
+      return decryptDraft(vaultKey, header.vaultId, record).note;
+    });
+  }
+
+  discardDraft(id: string): Promise<void> {
+    return this.run(() => this.requireOpen().store.removeDraft(id));
   }
 }

@@ -91,6 +91,20 @@ the lock off SHALL require the passphrase.
 - **WHEN** the user turns the lock off and enters the passphrase
 - **THEN** the vault opens without a passphrase from the next start on
 
+### Requirement: Show a passphrase while entering it
+
+Every passphrase field SHALL hide its text at first and have a button that
+shows or hides it. The app SHALL hide the text again when the user submits
+the form or switches to another window.
+
+#### Scenario: Passphrase is checked for typing errors
+- **WHEN** the user chooses to show an entered passphrase
+- **THEN** it is readable in that field only, and nothing is submitted
+
+#### Scenario: User switches to another window
+- **WHEN** a passphrase is shown and the app window loses the focus
+- **THEN** the passphrase is hidden again
+
 ### Requirement: Lock automatically
 
 While the app lock is on, the vault SHALL lock after a period without input

@@ -235,7 +235,11 @@
               "zone.js"
             ],
             "styles": [
-              "./node_modules/bootstrap/dist/css/bootstrap.min.css"
+              "./node_modules/bootstrap/dist/css/bootstrap.min.css",
+              "src/vault/styles.scss",
+              "./node_modules/highlight.js/styles/github-dark.css",
+              "./node_modules/katex/dist/katex.min.css",
+              "./node_modules/@fortawesome/fontawesome-free/css/all.min.css"
             ],
             "aot": true,
             "extractLicenses": true,

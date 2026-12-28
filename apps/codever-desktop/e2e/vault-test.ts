@@ -29,6 +29,19 @@ export async function openPage(app: ElectronApplication): Promise<Page> {
   return page;
 }
 
+/** Runs `use` with the app started again in the same folder. */
+export async function restarted(
+  folder: string,
+  use: (page: Page, app: ElectronApplication) => Promise<void>
+): Promise<void> {
+  const app = await launch(folder);
+  try {
+    await use(await openPage(app), app);
+  } finally {
+    await app.close();
+  }
+}
+
 /**
  * Playwright can control Electron like a browser: `page` is the window's page,
  * and `app.evaluate` runs code in the main process.

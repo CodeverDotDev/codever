@@ -1,5 +1,5 @@
 /*
- * The main process side of window.vault: one handler per function of VaultApi.
+ * The main process side of window.vault: one handler per function of VaultCalls.
  *
  * The page is not trusted here. It displays note content, and if that ever
  * managed to run code, the code could call these functions with any values. So
@@ -8,13 +8,16 @@
 import { isLockPeriod } from '../core/device-key';
 import { VaultError } from '../core/errors';
 import { isObject, isUuid } from '../core/json';
-import { parseNoteInput } from '../core/note-input';
-import type { Credential, Result, VaultApi } from '../preload/api';
+import { NOTE_LIMITS } from '../core/limits';
+import { parseDraftInput, parseNoteInput } from '../core/note-input';
+import type { NoteFilter } from '../core/search';
+import type { Credential, Result, VaultCalls } from '../preload/api';
 import type { VaultSession } from './vault-session';
 
 /** What copying and saving need from the system. */
 export interface SystemActions {
-  copy(text: string): void;
+  /** The clipboard is cleared again after a while. */
+  copy(text: string): Promise<void>;
   /** Asks where to save. Returns undefined if the user cancels. */
   chooseFile(suggestedName: string): Promise<string | undefined>;
   writeFile(file: string, content: string): Promise<void>;
@@ -22,6 +25,7 @@ export interface SystemActions {
 
 // Much longer than anyone types, but keeps huge texts away from Argon2id.
 const SECRET_MAX_LENGTH = 1000;
+const SEARCH_MAX_LENGTH = 1000;
 
 function parseSecret(value: unknown): string {
   if (typeof value !== 'string' || value.length > SECRET_MAX_LENGTH) {
@@ -45,16 +49,48 @@ function parseCredential(value: unknown): Credential {
   throw new VaultError('invalid-input');
 }
 
+function parseId(value: unknown): string {
+  if (!isUuid(value)) {
+    throw new VaultError('invalid-input');
+  }
+  return value;
+}
+
+const isOptionalText = (
+  value: unknown,
+  limit: number
+): value is string | undefined =>
+  value === undefined || (typeof value === 'string' && value.length <= limit);
+
+function parseFilter(value: unknown = {}): NoteFilter {
+  if (
+    !isObject(value) ||
+    !isOptionalText(value.text, SEARCH_MAX_LENGTH) ||
+    !isOptionalText(value.tag, NOTE_LIMITS.content)
+  ) {
+    throw new VaultError('invalid-input');
+  }
+  return { text: value.text, tag: value.tag };
+}
+
+/** Code in a notebook can be copied too, so its size is the limit. */
+function parseCopiedText(value: unknown): string {
+  if (typeof value !== 'string' || value.length > NOTE_LIMITS.notebookContent) {
+    throw new VaultError('invalid-input');
+  }
+  return value;
+}
+
 /** The type of T's results without the Promise and Result around them. */
 type Value<T> = T extends (...args: never[]) => Promise<Result<infer V>>
   ? V
   : never;
 
-/** One handler for each function of VaultApi, or this does not compile. */
+/** One handler for each function of VaultCalls, or this does not compile. */
 type Handlers = {
-  [Name in keyof VaultApi]: (
+  [Name in keyof VaultCalls]: (
     ...args: unknown[]
-  ) => Promise<Value<VaultApi[Name]>>;
+  ) => Promise<Value<VaultCalls[Name]>>;
 };
 
 function createHandlers(
@@ -110,14 +146,17 @@ function createHandlers(
       return session.setLockPeriod(minutes);
     },
 
-    listNotes: () => session.listNotes(),
-    getNote: async (id) => {
-      if (!isUuid(id)) {
-        throw new VaultError('invalid-input');
-      }
-      return session.getNote(id);
-    },
+    listNotes: async (filter) => session.listNotes(parseFilter(filter)),
+    getNote: async (id) => session.getNote(parseId(id)),
     saveNote: async (note) => session.saveNote(parseNoteInput(note)),
+    deleteNote: async (id) => session.deleteNote(parseId(id)),
+
+    saveDraft: async (note) => session.saveDraft(parseDraftInput(note)),
+    listDrafts: () => session.listDrafts(),
+    getDraft: async (id) => session.getDraft(parseId(id)),
+    discardDraft: async (id) => session.discardDraft(parseId(id)),
+
+    copyText: async (text) => system.copy(parseCopiedText(text)),
   };
 }
 

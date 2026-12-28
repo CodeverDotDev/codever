@@ -1,0 +1,74 @@
+import DOMPurify from 'dompurify';
+
+/** Images that are part of the note itself. */
+const EMBEDDED = /^(data|blob):/i;
+const MEDIA = 'img, video, audio';
+
+function createLink(address: string): HTMLAnchorElement {
+  const link = document.createElement('a');
+  link.href = address;
+  link.textContent = address;
+  return link;
+}
+
+/** Returns the address on the web, or undefined for anything else. */
+function webAddress(source: string): string | undefined {
+  // "//host/image.png" uses the protocol of the page, which is app: here.
+  const address = source.startsWith('//') ? `https:${source}` : source;
+  return /^https?:\/\//i.test(address) ? address : undefined;
+}
+
+function keepInsideApp(node: Node): void {
+  // Text and comments are nodes as well.
+  if (!(node instanceof Element)) {
+    return;
+  }
+  if (node.matches('a[href]')) {
+    // DOMPurify removes "target". With it, a click asks for a new window, which
+    // the main process turns into opening the browser. Without it, the page
+    // would start to leave the app and have to be stopped.
+    node.setAttribute('target', '_blank');
+    node.setAttribute('rel', 'noopener noreferrer');
+  }
+  if (!node.matches(MEDIA)) {
+    return;
+  }
+  // Other addresses for the same image, for example for larger screens.
+  node.removeAttribute('srcset');
+  node.removeAttribute('poster');
+  const source =
+    node.getAttribute('src') ??
+    node.querySelector('source')?.getAttribute('src') ??
+    '';
+  if (node.matches('img') && EMBEDDED.test(source.trim())) {
+    return;
+  }
+  const address = webAddress(source.trim());
+  const name = node.getAttribute('alt') || 'Image';
+  const outerLink = node.closest('a');
+  if (address && outerLink) {
+    // HTML allows no link inside a link, so it goes behind the outer one.
+    outerLink.after(' ', createLink(address));
+    node.replaceWith(name);
+  } else if (address) {
+    node.replaceWith(createLink(address));
+  } else {
+    // A path next to the original file, which the app does not know.
+    node.replaceWith(source ? `${name} (${source})` : name);
+  }
+}
+
+/**
+ * Shows images from the web as links to their address. Loading one would tell
+ * its server that the note was opened, and when.
+ *
+ * DOMPurify removes scripts from all Markdown and notebooks before they reach
+ * the page. A "hook" is called for each element on the way. At this point the
+ * image is not part of the page yet, so nothing tries to load it. Even without
+ * this, the main process would block the request, but the user would only see
+ * a broken image.
+ */
+export function showRemoteContentAsLinks(): void {
+  DOMPurify.removeHook('afterSanitizeAttributes', keepInsideApp);
+  DOMPurify.addHook('afterSanitizeAttributes', keepInsideApp);
+}

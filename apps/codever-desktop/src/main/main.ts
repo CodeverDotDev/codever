@@ -10,6 +10,7 @@
  * renderer, which will display note content, gets only what it needs.
  */
 import path from 'node:path';
+import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
 import {
   app,
   BrowserWindow,
@@ -24,6 +25,8 @@ import { checkEncryption } from '../core/encryption';
 import { APP_ORIGIN } from './app-protocol';
 import { writeFileAtomically } from './atomic-file';
 import { AutoLock } from './auto-lock';
+import { CopiedText } from './copied-text';
+import { DraftRequest } from './draft-request';
 import { checkKeyStore, systemKeyStore } from './key-store';
 import { findSwitches } from './launch-arguments';
 import { appName, variant } from './variant';
@@ -79,23 +82,36 @@ protocol.registerSchemesAsPrivileged([
   { scheme: 'app', privileges: { standard: true, secure: true } },
 ]);
 
+const copiedText = new CopiedText(clipboard);
+
+// Messages usually go from the page to this process. This is the one case where
+// this process starts: send() reaches the preload script, which answers with
+// "vault:draftsSaved".
+const draftRequest = new DraftRequest(() => {
+  const [window] = BrowserWindow.getAllWindows();
+  window?.webContents.send('vault:saveDrafts');
+  return !!window;
+});
+
 const session = new VaultSession({
   folder: path.join(app.getPath('userData'), 'vault'),
   keyStore: systemKeyStore,
   onChange: (state) => autoLock.update(state),
-  // Reloading throws away the whole page with everything it has in memory.
-  // Hiding the notes would leave them there. The new page asks for the state
-  // and shows the unlock screen.
-  onLock: () =>
+  saveDrafts: () => draftRequest.send(),
+  onLock: () => {
+    void copiedText.clear();
+    // Reloading throws away the whole page with everything it has in memory.
+    // Hiding the notes would leave them there. The new page asks for the state
+    // and shows the unlock screen.
     BrowserWindow.getAllWindows().forEach((window) =>
       window.webContents.reload()
-    ),
+    );
+  },
 });
 const autoLock = new AutoLock(() => void session.lock());
 
 const system: SystemActions = {
-  // Clearing it again after a while comes with the copyable fields.
-  copy: (text) => clipboard.writeText(text),
+  copy: (text) => copiedText.copy(text),
   chooseFile: async (defaultPath) => {
     const [window] = BrowserWindow.getAllWindows();
     const result = await dialog.showSaveDialog(window, { defaultPath });
@@ -104,17 +120,27 @@ const system: SystemActions = {
   writeFile: writeFileAtomically,
 };
 
+// The sender of a message is checked because any page loaded in one of our
+// windows could send them.
+const isFromVault = (event: IpcMainEvent | IpcMainInvokeEvent): boolean =>
+  !!event.senderFrame?.url.startsWith(`${APP_ORIGIN}/`);
+
 // Answers ipcRenderer.invoke('vault:...') from the preload script, like the
-// endpoints of a small API. The sender is checked because any page loaded in
-// one of our windows could send these messages.
+// endpoints of a small API.
 for (const [name, call] of createVaultCalls(session, system)) {
   ipcMain.handle(`vault:${name}`, (event, ...args: unknown[]) => {
-    if (!event.senderFrame?.url.startsWith(`${APP_ORIGIN}/`)) {
+    if (!isFromVault(event)) {
       throw new Error('Unknown sender');
     }
     return call(...args);
   });
 }
+// The counterpart of ipcRenderer.send(), a message without an answer.
+ipcMain.on('vault:draftsSaved', (event) => {
+  if (isFromVault(event)) {
+    draftRequest.answered();
+  }
+});
 
 // Emitted for every key press, click and mouse movement in a window.
 app.on('web-contents-created', (_event, contents) =>
@@ -122,23 +148,37 @@ app.on('web-contents-created', (_event, contents) =>
 );
 
 // Quitting ends the process and frees its memory anyway. Wiping the key first
-// means that it is not left in freed memory. Tasks that are still running,
-// such as saving a note, finish before that. The time limit is for a question
-// of macOS about the Keychain that nobody answers.
+// means that it is not left in freed memory. Before that, the page saves its
+// latest changes as a draft, and tasks that are still running finish. The time
+// limit is for a question of macOS about the Keychain that nobody answers.
 const QUIT_AFTER_MS = 2000;
+let closing = false;
 let closed = false;
-app.on('will-quit', (event) => {
-  if (!closed) {
-    event.preventDefault();
-    const timeLimit = new Promise((done) => setTimeout(done, QUIT_AFTER_MS));
-    void Promise.race([session.close(), timeLimit]).finally(() => {
-      closed = true;
-      // Not directly: Electron may still be handling this event, and ignores
-      // another quit() until that is over.
-      setImmediate(() => app.quit());
-    });
+function closeVaultFirst(event: { preventDefault(): void }): void {
+  if (closed) {
+    return;
   }
-});
+  event.preventDefault();
+  if (closing) {
+    return;
+  }
+  closing = true;
+  const cleanedUp = Promise.all([session.close(), copiedText.clear()]);
+  const timeLimit = new Promise((done) => setTimeout(done, QUIT_AFTER_MS));
+  void Promise.race([cleanedUp, timeLimit]).finally(() => {
+    closed = true;
+    // Not directly: Electron may still be handling this event, and ignores
+    // another quit() until that is over.
+    setImmediate(() => app.quit());
+  });
+}
+// Quitting first closes the windows and then emits "will-quit". The page is
+// needed for its changes, so the vault has to close before its window does.
+// "will-quit" is for quitting while there is no window.
+app.on('browser-window-created', (_event, window) =>
+  window.on('close', closeVaultFirst)
+);
+app.on('will-quit', closeVaultFirst);
 
 // By default, Mac apps keep running without windows. The vault should not stay
 // open unnoticed, so it quits.
@@ -162,6 +202,13 @@ void app.whenReady().then(async () => {
   // lock is off.
   powerMonitor.on('suspend', () => void session.lock());
   powerMonitor.on('lock-screen', () => void session.lock());
+
+  // Without preventDefault(), macOS may end the app before it has saved
+  // anything. Electron's types do not mention that there is an event.
+  powerMonitor.on('shutdown', ((event: Event) => {
+    event.preventDefault();
+    app.quit();
+  }) as () => void);
 
   prepareSession();
   // Not awaited, so that the window can say what is happening: macOS may ask

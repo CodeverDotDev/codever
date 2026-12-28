@@ -9,13 +9,13 @@ passphrase or recovery key, a vault can be read without the app.
 vault.json          vault ID, passphrase and recovery key data
 device.json         this computer's copy of the vault key
 notes/<id>.json     one file per note
+drafts/<id>.json    unsaved changes of a note
 ```
 
 - All files are UTF-8 JSON. Binary data is Base64 with padding (RFC 4648).
 - IDs are random UUIDs in lowercase.
 - A file is replaced by writing `.<name>.<random>.tmp` next to it and renaming
   that. Leftovers of an interrupted write are deleted when the vault opens.
-- Encrypted drafts will be added here together with that feature.
 
 ## Encryption
 
@@ -37,6 +37,7 @@ without spaces:
 | vault key, by recovery key | `["codever-vault/vault-key",1,"<vaultId>","recovery-key"]` |
 | title and tags of a note | `["codever-vault/note",1,"<vaultId>","<id>",<revision>,"meta"]` |
 | rest of a note | `["codever-vault/note",1,"<vaultId>","<id>",<revision>,"body"]` |
+| draft | `["codever-vault/draft",1,"<vaultId>","<id>",<noteRevision>]` |
 
 The `1` is the format version.
 
@@ -133,6 +134,27 @@ It is missing until the user changes it, which means 5.
 Readable without a key are the number of notes, their approximate size,
 revisions and file dates. The deleted flag and an old but complete version of
 a file are not detected as changes made outside the app.
+
+## drafts/&lt;id&gt;.json
+
+```json
+{
+  "formatVersion": 1,
+  "id": "<uuid>",
+  "noteRevision": 1,
+  "draft": "<encrypted JSON>"
+}
+```
+
+- `id` is the ID of the note. A new note keeps the ID of its draft when it is
+  saved.
+- `noteRevision` is the revision of the note that was being edited, or 0 for a
+  new note. If the note has a higher revision, the draft is a leftover and is
+  removed.
+- `draft` contains `savedAt` and `note`, which has the fields of `body`, `id`,
+  `title` and `tags`. It may be incomplete or break the limits of a note.
+
+Drafts are never part of a backup.
 
 ## Versions
 
