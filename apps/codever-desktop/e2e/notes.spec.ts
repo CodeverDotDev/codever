@@ -167,12 +167,13 @@ test('changes typed just before quitting or closing are kept', async ({
   });
 });
 
-test('quitting asks first if changes cannot be saved', async ({
-  app,
-  page,
-  folder,
-}) => {
-  // Answers for the user, since the test cannot click in a system dialog.
+/**
+ * Answers system dialogs with their first button, since a test cannot click in
+ * them. Returns a function for the messages shown so far.
+ */
+async function answerDialogs(
+  app: ElectronApplication
+): Promise<() => Promise<string[]>> {
   await app.evaluate(({ dialog }) => {
     const shown: string[] = [];
     Object.assign(globalThis, { shownDialogs: shown });
@@ -181,11 +182,25 @@ test('quitting asks first if changes cannot be saved', async ({
       return { response: 0, checkboxChecked: false };
     }) as typeof dialog.showMessageBox;
   });
-  const quit = () => app.evaluate(({ app }) => app.quit());
-  const shownDialogs = () =>
+  return () =>
     app.evaluate(
       () => (globalThis as unknown as { shownDialogs: string[] }).shownDialogs
     );
+}
+
+/** The page then never says whether it has saved its changes. */
+const stopAnswering = (page: Page) =>
+  page.evaluate(() => {
+    (window as unknown as VaultWindow).vault.onSaveDrafts(() => undefined);
+  });
+
+test('quitting asks first if changes cannot be saved', async ({
+  app,
+  page,
+  folder,
+}) => {
+  const shownDialogs = await answerDialogs(app);
+  const quit = () => app.evaluate(({ app }) => app.quit());
   const drafts = path.join(folder, 'vault/drafts');
   await button(page, 'New note').click();
   // Nothing can be created in the folder, as on a full disk.
@@ -206,6 +221,30 @@ test('quitting asks first if changes cannot be saved', async ({
   await quit().catch(() => undefined);
   await closed;
   expect(await draftFiles(folder)).toHaveLength(1);
+});
+
+test('quitting asks first if it is not known whether changes are saved', async ({
+  app,
+  page,
+}) => {
+  const shownDialogs = await answerDialogs(app);
+  await button(page, 'New note').click();
+  await page.getByLabel('Title', { exact: true }).fill('Still there');
+  await stopAnswering(page);
+  await app.evaluate(({ app }) => app.quit());
+  await expect
+    .poll(shownDialogs)
+    .toEqual(['Your latest changes may not be saved.']);
+  await expect(page.getByLabel('Title', { exact: true })).toHaveValue(
+    'Still there'
+  );
+  // "Quit anyway", so that the test can end.
+  await app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (async () => ({
+      response: 1,
+      checkboxChecked: false,
+    })) as typeof dialog.showMessageBox;
+  });
 });
 
 /** Turns on the app lock without the screens, which have their own test. */
@@ -268,16 +307,51 @@ test('changes typed just before locking are kept, and copies cleared', async ({
   );
 });
 
-test('the vault locks although the page does not answer', async ({
+test('locking removes a note from the screen although the page hangs', async ({
   app,
   page,
 }) => {
   expect(await turnOnAppLock(page)).toBe(true);
+  await createNote(page, 'Bank', 'Still on the screen');
+  const shownDialogs = await answerDialogs(app);
   await page.evaluate(() => {
-    (window as unknown as VaultWindow).vault.onSaveDrafts(() => undefined);
+    setTimeout(() => {
+      for (;;);
+    });
   });
   await suspend(app);
-  await expect(page.getByText('The vault is locked.')).toBeVisible();
+  // Playwright does not follow a page to its new process, so this asks Electron.
+  // While the page hangs, there is no answer at all.
+  const shownText = () =>
+    app.evaluate(({ BrowserWindow }) => {
+      const { webContents } = BrowserWindow.getAllWindows()[0];
+      const text = webContents
+        .executeJavaScript('document.body.innerText')
+        // Fails if the page is replaced in this moment.
+        .catch(() => 'hangs');
+      const wait = new Promise((done) => setTimeout(() => done('hangs'), 300));
+      return Promise.race([text, wait]);
+    });
+  await expect.poll(shownText).toContain('The vault is locked.');
+  expect(await shownText()).not.toContain('Bank');
+  expect(await shownDialogs()).toEqual([
+    'Your latest changes may not be saved.',
+  ]);
+});
+
+test('a note cannot cover the app around it', async ({ page, openedLinks }) => {
+  const cover = 'position:fixed;inset:0;z-index:9999';
+  await createNote(
+    page,
+    'Cover',
+    `<a href="https://example.com/" style="${cover}">style</a>\n\n` +
+      '<a href="https://example.com/" class="position-fixed top-0 vw-100 vh-100">class</a>\n\n' +
+      `<div style="${cover};background:white">Enter your passphrase</div>`
+  );
+  // A click hits what is on top. Playwright fails if that is something else.
+  await button(page, 'Edit').click({ timeout: 3000 });
+  await expect(page.getByLabel('Content (Markdown)')).toBeVisible();
+  expect(await openedLinks()).toEqual([]);
 });
 
 test('a file is imported', async ({ page }) => {

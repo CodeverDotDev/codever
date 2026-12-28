@@ -39,7 +39,7 @@ import { appName, variant } from './variant';
 import type { SystemActions } from './vault-api';
 import { createVaultCalls } from './vault-api';
 import { VaultSession } from './vault-session';
-import { openWindow, prepareSession } from './window';
+import { openWindow, prepareSession, replacePages } from './window';
 
 // Must stay the first thing the app does, before any key can be read. Module
 // code like this runs before Electron is "ready", so no window exists yet.
@@ -99,18 +99,25 @@ const draftRequest = new DraftRequest(() => {
   return !!window;
 });
 
+const NOT_SAVED = {
+  failed: 'Your latest changes could not be saved.',
+  'no-answer': 'Your latest changes may not be saved.',
+};
+
 const session = new VaultSession({
   folder: path.join(app.getPath('userData'), 'vault'),
   keyStore: systemKeyStore,
   onChange: (state) => autoLock.update(state),
   saveDrafts: () => draftRequest.send(),
-  onDraftLost: () => {
+  onDraftLost: (answer) => {
     // Says nothing about the note, because the vault is locked now.
     void dialog.showMessageBox({
       type: 'warning',
-      message: 'Your latest changes could not be saved.',
+      message: NOT_SAVED[answer],
       detail:
-        'The vault locked while they could not be written to the disk. Check that there is free disk space.',
+        answer === 'failed'
+          ? 'The vault locked while they could not be written to the disk. Check that there is free disk space.'
+          : 'The vault locked before the app knew whether they were saved. After unlocking, check the note you were editing.',
     });
   },
   onExportStopped: () => {
@@ -120,14 +127,9 @@ const session = new VaultSession({
       detail: 'The files it had already written were deleted.',
     });
   },
-  onLock: () => {
+  onLock: (answer) => {
     void copiedText.clear();
-    // Reloading throws away the whole page with everything it has in memory.
-    // Hiding the notes would leave them there. The new page asks for the state
-    // and shows the unlock screen.
-    BrowserWindow.getAllWindows().forEach((window) =>
-      window.webContents.reload()
-    );
+    replacePages({ hanging: answer === 'no-answer' });
   },
 });
 const autoLock = new AutoLock(() => void session.lock());
@@ -210,7 +212,9 @@ function closeVaultFirst(event: { preventDefault(): void }): void {
 /** Returns false if the user wants to go back to changes that are not saved. */
 async function closeVault(): Promise<boolean> {
   const answer = await session.saveDrafts();
-  if (answer === 'failed' && !(await confirmLosingChanges())) {
+  // Without an answer, saving may still succeed or fail. By the time that is
+  // known, the app would be gone, so the user has to decide now.
+  if (answer !== 'saved' && !(await confirmLosingChanges(answer))) {
     return false;
   }
   const cleanedUp = Promise.all([session.close(), copiedText.clear()]);
@@ -219,13 +223,17 @@ async function closeVault(): Promise<boolean> {
   return true;
 }
 
-async function confirmLosingChanges(): Promise<boolean> {
+async function confirmLosingChanges(
+  answer: 'failed' | 'no-answer'
+): Promise<boolean> {
   const [window] = BrowserWindow.getAllWindows();
   const { response } = await dialog.showMessageBox(window, {
     type: 'warning',
-    message: 'Your latest changes could not be saved.',
+    message: NOT_SAVED[answer],
     detail:
-      'If you quit now, they are lost. Go back to copy them, or free some disk space and try again.',
+      answer === 'failed'
+        ? 'If you quit now, they are lost. Go back to copy them, or free some disk space and try again.'
+        : 'Saving takes longer than usual. If you quit now, they could be lost. Go back and try again in a moment.',
     buttons: ['Go back', 'Quit anyway'],
     // Enter and Escape must not lose anything.
     defaultId: 0,
@@ -261,7 +269,7 @@ void app.whenReady().then(async () => {
     app.quit();
   }) as () => void);
 
-  prepareSession();
+  await prepareSession();
   // Not awaited, so that the window can say what is happening: macOS may ask
   // the user for access to the Keychain first. The page's first question,
   // getState, waits until this is done.

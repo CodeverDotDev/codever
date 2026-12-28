@@ -155,6 +155,12 @@ paths. The main process validates every call and its sender.
   received itself. Code in the page could otherwise send notes away in an
   address. There is no further question, since people would stop reading it.
 - `<style>` is removed from notes, because it would apply to the whole window.
+  Formulas need `style` attributes, so the area of a note cuts off whatever is
+  placed outside of it.
+- All connections of the page go to a proxy address where nothing can listen.
+  The request filter does not see WebRTC, which connects without a request. A
+  later sync needs a session of its own for its requests.
+- Downloads are refused. Only the main process writes files.
 - Spell checking and crash reports are off, since both can store or send
   text.
 - Development tools are disabled in release builds.
@@ -163,6 +169,16 @@ With the app lock on, locking reloads the renderer after its unsaved changes
 are saved as a draft, so that no decrypted note stays in the page. It does not
 wait for a backup or export that is being written: a backup has only encrypted
 data and is finished, and an export stops and deletes its files.
+
+The page is replaced before the key is wiped, because a task that is still
+running needs the key and can take long. If the page has not answered within a
+second, its process is ended, since a page that hangs ignores a reload.
+
+Turning on the app lock also deletes the key copy in older states of the vault
+that a restore has kept. Copies made outside of the app, for example by Time
+Machine, still open the vault together with this Mac's Keychain. Making them
+useless needs a new vault key and encrypting every note again. This version does
+not do that, and the user guide says so.
 
 **Starting the app must not be a way to the key.** The Keychain trusts the
 app, so another program, such as a script or an AI agent with terminal
@@ -189,7 +205,8 @@ vault folder. The release build has its own test for the points above.
 The renderer sends unsaved changes to the main process 2 seconds after typing
 pauses, and at least every 5 seconds. They are encrypted like notes. On lock,
 sleep or quit, the main process asks for the latest changes and locks after
-at most 1 second even without an answer.
+at most 1 second even without an answer. Quitting asks the user first if the
+changes are not saved by then, since nobody could report a later failure.
 
 ### 8. Backup, restore and export
 

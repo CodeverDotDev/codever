@@ -121,9 +121,15 @@ remove or overwrite a draft that it cannot read.
 - **WHEN** the user quits and the latest changes cannot be saved
 - **THEN** the app asks whether to go back or to quit without them
 
+#### Scenario: Saving takes too long while quitting
+- **WHEN** the user quits and it is not known after 1 second whether the latest
+  changes are saved
+- **THEN** the app says so and asks whether to go back or to quit
+
 #### Scenario: Changes cannot be saved while locking
 - **WHEN** the vault locks and the latest changes cannot be saved
-- **THEN** the vault is locked, and the app says that the changes are lost
+- **THEN** the vault is locked, and the app says that the changes are lost, or
+  that they may be lost if this is not known in time
 
 #### Scenario: Draft is discarded
 - **WHEN** the user discards a draft
@@ -168,9 +174,18 @@ the app around it looks.
 - **WHEN** a note contains a `<style>` element
 - **THEN** it is removed, and formulas look as before
 
+#### Scenario: Note tries to cover the app
+- **WHEN** a note contains an element that is placed over the whole window
+- **THEN** it stays inside the area of the note, and the buttons of the app work
+
 #### Scenario: Active content in a note
 - **WHEN** a note contains scripts or event handlers
 - **THEN** they do not run
+
+#### Scenario: Code connects without a request
+- **WHEN** code in the page opens a connection for a video call or starts a
+  download
+- **THEN** no connection is made and no file is written
 
 ### Requirement: Explain which fields stay private
 

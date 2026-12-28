@@ -34,7 +34,7 @@ vi.mock('../core/keys', async (importOriginal) => {
 let work: string;
 let folder: string;
 let keyStore: FakeKeyStore;
-let onLock: ReturnType<typeof vi.fn<() => void>>;
+let onLock: ReturnType<typeof vi.fn<(answer: DraftAnswer) => void>>;
 let saveDrafts: () => Promise<DraftAnswer>;
 let onDraftLost: ReturnType<typeof vi.fn<() => void>>;
 let session: VaultSession;
@@ -68,7 +68,7 @@ beforeEach(async () => {
   work = await mkdtemp(path.join(tmpdir(), 'codever-vault-session-'));
   folder = path.join(work, 'vault');
   keyStore = new FakeKeyStore();
-  onLock = vi.fn<() => void>();
+  onLock = vi.fn<(answer: DraftAnswer) => void>();
   saveDrafts = async () => 'saved';
   onDraftLost = vi.fn();
   session = createSession();
@@ -357,6 +357,26 @@ describe('app lock', () => {
     expect(await session.lock()).toEqual({ kind: 'locked' });
     await session.lock();
     expect(onLock).toHaveBeenCalledTimes(1);
+  });
+
+  it('hides the notes before a running task has finished', async () => {
+    await session.turnOnAppLock(PASSPHRASE);
+    // A question of macOS that nobody answers for now.
+    let answer!: () => void;
+    const question = new Promise<void>((done) => (answer = done));
+    keyStore.isAvailable = async () => {
+      await question;
+      return false;
+    };
+    const turningOff = session.turnOffAppLock(PASSPHRASE);
+    saveDrafts = async () => 'no-answer';
+    // Sleep and the screen lock come together.
+    const locking = Promise.all([session.lock(), session.lock()]);
+    await vi.waitFor(() => expect(onLock).toHaveBeenCalled());
+    expect(onLock.mock.calls).toEqual([['no-answer']]);
+    answer();
+    await expect(turningOff).rejects.toThrow('key-store-unavailable');
+    expect(await locking).toEqual([{ kind: 'locked' }, { kind: 'locked' }]);
   });
 
   it('ends an unfinished change of the recovery key when locking', async () => {
@@ -763,11 +783,15 @@ describe('drafts', () => {
     await session.turnOnAppLock(PASSPHRASE);
     saveDrafts = async () => 'no-answer';
     await session.lock();
-    expect(onDraftLost).not.toHaveBeenCalled();
+    expect(onDraftLost).toHaveBeenLastCalledWith('no-answer');
+    await session.unlock({ passphrase: PASSPHRASE });
+    saveDrafts = async () => 'saved';
+    await session.lock();
+    expect(onDraftLost).toHaveBeenCalledTimes(1);
     await session.unlock({ passphrase: PASSPHRASE });
     saveDrafts = async () => 'failed';
     expect(await session.lock()).toEqual({ kind: 'locked' });
-    expect(onDraftLost).toHaveBeenCalledTimes(1);
+    expect(onDraftLost).toHaveBeenLastCalledWith('failed');
   });
 
   it('that are damaged do not keep new text from being saved', async () => {

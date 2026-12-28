@@ -96,7 +96,13 @@ With the app lock on, the copy of the key in `device.json` is deleted. So the
 lock is real: without the passphrase or recovery key, not even the app can open
 the vault. Locking wipes the key and reloads the page, which removes everything
 the page had in memory. Turning the lock on asks for the passphrase, so that you
-do not lock yourself out with one you have forgotten.
+do not lock yourself out with one you have forgotten. It also deletes the key
+from older vaults that a restore has kept. It cannot reach copies elsewhere,
+such as those of Time Machine.
+
+The page is replaced first, about a second after locking starts. A page that
+hangs ignores a reload, so the main process ends its process (`replacePages` in
+`window.ts`). The key is wiped when the task that is running has finished.
 
 Tasks run one after the other, so that locking never wipes the key in the middle
 of saving a note. Writing a backup or export is the exception, because it can
@@ -131,8 +137,8 @@ list <-----listNotes(search, tag)---- search.ts, only in memory
 - **Drafts** are saved 2 seconds after you stop typing, and at least every 5
   seconds. Before the vault locks or the app quits, the main process asks the
   page for the latest changes. It waits at most a second, because locking must
-  not depend on the page. If saving them fails, the app tries again, asks
-  before it quits, and locks anyway but tells you.
+  not depend on the page. If saving them fails, or there is no answer in time,
+  the app asks before it quits, and locks anyway but tells you.
 - **The rules for a note**, such as at most 13 tags, are in
   `src/core/note-rules.ts`. The editor uses them to explain a problem, and the
   main process to refuse such a note, since it does not trust the page.
@@ -146,7 +152,11 @@ list <-----listNotes(search, tag)---- search.ts, only in memory
   main process sees every real click before the page does, and allows one link
   for each (`link-permission.ts`).
 - **`<style>` in a note** is removed. Its rules would apply to the whole window,
-  also to the buttons of the app.
+  also to the buttons of the app. Whatever else a note tries to place over the
+  app is cut off at the edge of the note (`styles.scss`).
+- **No connections:** the main process refuses every request of the page.
+  WebRTC, made for video calls, connects without a request, so all connections
+  also go to a proxy address where nothing listens (`window.ts`).
 - **Deleting** leaves a file without title and text, so that a later sync knows
   that the note is gone.
 

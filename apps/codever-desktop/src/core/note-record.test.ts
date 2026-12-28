@@ -51,6 +51,37 @@ beforeAll(async () => {
   );
 });
 
+it('refuses content that this app would not write', () => {
+  const info = { id: createUuid(), revision: 1 };
+  // What someone could put into a backup, with a vault key of their own.
+  const metas: object[] = [
+    { ...meta, title: 1 },
+    { ...meta, tags: null },
+    { ...meta, tags: [{}] },
+    { ...meta, updatedAt: undefined },
+    { ...meta, createdAt: 'yesterday' },
+  ];
+  const bodies: object[] = [
+    { ...body, content: undefined },
+    { ...body, copyableFields: [{ label: 'PIN' }] },
+    { ...body, reference: {} },
+  ];
+  for (const wrong of metas) {
+    const changed = encryptNote(vaultKey, vaultId, info, {
+      meta: wrong as NoteMeta,
+      body,
+    });
+    expect(() => decryptMeta(vaultKey, vaultId, changed)).toThrow('damaged');
+  }
+  for (const wrong of bodies) {
+    const changed = encryptNote(vaultKey, vaultId, info, {
+      meta,
+      body: wrong as NoteBody,
+    });
+    expect(() => decryptBody(vaultKey, vaultId, changed)).toThrow('damaged');
+  }
+});
+
 it('gives back the same note after saving and reading', () => {
   const read = parseNoteRecord(JSON.stringify(record), record.id);
   expect(read).toEqual(record);

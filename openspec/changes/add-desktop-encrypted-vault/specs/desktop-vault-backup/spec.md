@@ -24,6 +24,8 @@ existing file, and SHALL NOT count as the last backup.
 - **THEN** the earlier file is unchanged, and the app asks for a new name
 - **WHEN** the user saves it under a new name
 - **THEN** the app says how many notes are missing, also when it is restored
+- **WHEN** a backup with missing notes was restored
+- **THEN** the restored vault counts as having no backup yet
 
 #### Scenario: First backup without a passphrase
 - **WHEN** the user creates a backup and has no passphrase yet
@@ -71,7 +73,8 @@ existing vault.
   note is saved with the key of a vault that is not in place
 
 #### Scenario: Backup is damaged or cannot be opened
-- **WHEN** the file is damaged, or the passphrase or recovery key is wrong
+- **WHEN** the file is damaged, one of its notes has content that the app would
+  not write, or the passphrase or recovery key is wrong
 - **THEN** the app reports it and the existing vault is unchanged
 
 ### Requirement: Export readable notes

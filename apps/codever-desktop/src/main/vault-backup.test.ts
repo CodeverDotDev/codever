@@ -162,6 +162,35 @@ describe('backup', () => {
     });
     expect(await other.restoreBackup()).toMatchObject({ kind: 'open' });
     expect(await titles(other)).toEqual(['Secret title']);
+    // It is not a backup of all notes, so the user should make a new one.
+    expect(await other.getBackupInfo()).toMatchObject({
+      due: true,
+      lastBackupAt: undefined,
+    });
+  });
+
+  it('leaves no key in a replaced vault once the app lock is on', async () => {
+    await setUp();
+    await session.saveNote(note);
+    await session.createBackup(backup);
+    await restore(session);
+    const previous = (await files('old')).find((name) => name !== 'vault')!;
+    const oldDevice = path.join(work, 'old', previous, 'device.json');
+    const readOld = async () => JSON.parse(await readFile(oldDevice, 'utf8'));
+    // Until then, it is a complete vault that opens like before.
+    expect((await readOld()).vaultKey).toBeDefined();
+
+    await session.turnOnAppLock(PASSPHRASE);
+    expect(await readOld()).toEqual({ formatVersion: 1, appLock: true });
+    // It still opens with its passphrase.
+    const old = new VaultSession({
+      folder: path.join(work, 'old', previous),
+      keyStore: new FakeKeyStore(),
+    });
+    sessions.push(old);
+    expect(await old.start()).toEqual({ kind: 'locked' });
+    await old.unlock({ passphrase: PASSPHRASE });
+    expect(await titles(old)).toEqual(['Secret title']);
   });
 
   it('never replaces a file with a backup that lacks notes', async () => {

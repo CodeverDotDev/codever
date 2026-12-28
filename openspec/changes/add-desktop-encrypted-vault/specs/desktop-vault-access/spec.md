@@ -92,6 +92,12 @@ has set it up.
 - **WHEN** the user turns the lock on and enters a wrong passphrase
 - **THEN** the lock stays off, and the app says how to choose a new passphrase
 
+#### Scenario: A restore has kept an older vault
+- **WHEN** the user turns the lock on, and a restore has kept an older state of
+  the same vault
+- **THEN** the copy of the key in that older vault is deleted as well, and it
+  opens with the passphrase it had then
+
 #### Scenario: App lock is turned off
 - **WHEN** the user turns the lock off and enters the passphrase
 - **THEN** the vault opens without a passphrase from the next start on
@@ -116,7 +122,9 @@ While the app lock is on, the vault SHALL lock after a period without input
 in the app, when the computer sleeps, when its screen locks, when the app
 quits, and when the user chooses to lock it. The period SHALL be 5 minutes by
 default, and the user SHALL be able to choose 1, 5, 15 or 60 minutes. Locking
-SHALL NOT wait for a backup or export that is being written.
+SHALL NOT wait for a backup or export that is being written. Notes SHALL
+disappear from the screen about 1 second after locking starts, even if the page
+hangs or another task has not finished.
 
 #### Scenario: Inactivity
 - **WHEN** the app lock is on and the chosen period passes without input
@@ -125,6 +133,15 @@ SHALL NOT wait for a backup or export that is being written.
 #### Scenario: Computer sleeps
 - **WHEN** the app lock is on and the computer sleeps or its screen locks
 - **THEN** the vault is locked when the user returns
+
+#### Scenario: Page hangs
+- **WHEN** the vault locks while the page does not respond
+- **THEN** the page is replaced by the unlock screen
+
+#### Scenario: Another task is waiting
+- **WHEN** the vault locks while a task waits, for example for an answer to a
+  question of the Keychain
+- **THEN** no note stays visible, and the key is wiped when the task ends
 
 #### Scenario: Backup is being written
 - **WHEN** the vault locks while a backup is being written

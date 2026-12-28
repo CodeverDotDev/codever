@@ -149,7 +149,8 @@ describe('restore', () => {
 
   it('closes the old vault if it cannot be moved back', async () => {
     faults.rename = (_from, to) => {
-      if (to.endsWith('/vault')) {
+      // Not "/vault", since Windows separates names with "\\".
+      if (path.basename(to) === 'vault') {
         throw diskError();
       }
     };
