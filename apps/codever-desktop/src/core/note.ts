@@ -31,4 +31,6 @@ export interface BackupSummary {
   createdAt: string;
   /** How many notes it has, without deleted ones. */
   notes: number;
+  /** How many notes could not be read when it was made, and are missing. */
+  skipped: number;
 }

@@ -10,9 +10,14 @@ it('waits for the answer of the page', async () => {
   const waiting = request.send().then(done);
   await vi.advanceTimersByTimeAsync(500);
   expect(done).not.toHaveBeenCalled();
-  request.answered();
+  request.answered(true);
   await waiting;
+  expect(done).toHaveBeenCalledWith('saved');
   expect(vi.getTimerCount()).toBe(0);
+
+  const failing = request.send();
+  request.answered(false);
+  expect(await failing).toBe('failed');
 });
 
 it('goes on after a second without an answer', async () => {
@@ -22,7 +27,7 @@ it('goes on after a second without an answer', async () => {
   await vi.advanceTimersByTimeAsync(999);
   expect(done).not.toHaveBeenCalled();
   await vi.advanceTimersByTimeAsync(1);
-  expect(done).toHaveBeenCalled();
+  expect(done).toHaveBeenCalledWith('no-answer');
 });
 
 it('does not wait without a page', async () => {
@@ -35,7 +40,7 @@ it('asks once for calls at the same time, and again later', async () => {
   const request = new DraftRequest(ask);
   const both = Promise.all([request.send(), request.send()]);
   expect(ask).toHaveBeenCalledTimes(1);
-  request.answered();
+  request.answered(true);
   await both;
   void request.send();
   expect(ask).toHaveBeenCalledTimes(2);

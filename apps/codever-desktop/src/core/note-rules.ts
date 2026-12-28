@@ -23,9 +23,14 @@ export interface NoteProblem {
 const LINE_BREAK = /[\r\n\u2028\u2029]/;
 
 const isFieldText = (text: string, limit: number): boolean =>
-  text.trim() !== '' && text.trim().length <= limit && !LINE_BREAK.test(text);
+  text.trim() !== '' && text.length <= limit && !LINE_BREAK.test(text);
 
-/** Trims, and saves tags once and in lowercase, as Codever does online. */
+/**
+ * Trims, and saves tags once and in lowercase, as Codever does online.
+ *
+ * The value of a field stays exactly as entered. It can be a password, where a
+ * space at the start or end counts like any other character.
+ */
 export function normalizeNote(note: NoteInput): NoteInput {
   const tags = note.tags.map((tag) => tag.trim().toLowerCase());
   return {
@@ -34,7 +39,7 @@ export function normalizeNote(note: NoteInput): NoteInput {
     tags: [...new Set(tags)].filter((tag) => tag !== ''),
     copyableFields: note.copyableFields?.map(({ label, value }) => ({
       label: label.trim(),
-      value: value.trim(),
+      value,
     })),
     reference: note.reference?.trim() || undefined,
   };
@@ -42,8 +47,8 @@ export function normalizeNote(note: NoteInput): NoteInput {
 
 /** Returns everything that is wrong, or an empty list for a valid note. */
 export function findNoteProblems(input: NoteInput): NoteProblem[] {
-  // Line breaks around a field's text would disappear by trimming, so the
-  // fields are checked as they were entered.
+  // Line breaks around a label would disappear by trimming, so the fields are
+  // checked as they were entered.
   const fields = input.copyableFields ?? [];
   const note = normalizeNote(input);
   const problems: NoteProblem[] = [];

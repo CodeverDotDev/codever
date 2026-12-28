@@ -115,13 +115,18 @@ export class NoteEditorComponent implements OnInit, OnDestroy {
       if (this.problems().length > 0) {
         return;
       }
-      await this.drafts.stop();
+      // What is typed from here on would not be part of the saved note, and the
+      // editor closes right after saving.
+      this.form.disable({ emitEvent: false });
       try {
+        await this.drafts.stop();
         this.saved.emit(await unwrap(this.vault.api.saveNote(this.value())));
       } catch (error) {
         // Not saved, so the draft has to be kept again.
         this.drafts.changed();
         throw error;
+      } finally {
+        this.form.enable({ emitEvent: false });
       }
     });
   }

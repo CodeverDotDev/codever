@@ -18,9 +18,14 @@ import type { NoteFilter } from '../core/search';
 export interface VaultApi extends VaultCalls {
   /**
    * The only message in the other direction. The main process sends it before
-   * the vault locks or the app quits, and waits shortly for the promise.
+   * the vault locks or the app quits, and waits shortly until `done` is called.
+   * `saved` is false if there are changes that could not be saved.
+   *
+   * With a callback, because a promise of the page would not arrive: Angular's
+   * zone.js replaces the browser's Promise by its own, and contextBridge passes
+   * only real ones on.
    */
-  onSaveDrafts(save: () => Promise<void>): void;
+  onSaveDrafts(save: (done: (saved: boolean) => void) => void): void;
 }
 
 export interface VaultCalls {

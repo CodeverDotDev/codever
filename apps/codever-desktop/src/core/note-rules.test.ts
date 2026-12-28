@@ -41,7 +41,7 @@ it.each<[string, Partial<NoteInput>, number?]>([
   ],
   [
     'field-invalid',
-    { copyableFields: [{ ...field, value: 'x'.repeat(1001) }] },
+    { copyableFields: [{ ...field, value: `${'x'.repeat(1000)} ` }] },
     1,
   ],
   ['file-name-too-long', { sourceFileName: 'x'.repeat(256) }],
@@ -58,7 +58,7 @@ it('names all problems at once', () => {
   expect(codes).toEqual(['title-missing', 'content-missing']);
 });
 
-it('trims, and saves tags once and in lowercase', () => {
+it('trims all but values, and saves tags once and in lowercase', () => {
   expect(
     normalizeNote({
       ...note,
@@ -72,6 +72,6 @@ it('trims, and saves tags once and in lowercase', () => {
     ...note,
     tags: ['bank'],
     content: ' kept as it is ',
-    copyableFields: [field],
+    copyableFields: [{ label: 'User', value: ' me ' }],
   });
 });

@@ -15,11 +15,14 @@ export class DraftSaver {
 
   private timer?: ReturnType<typeof setTimeout>;
   private waitingSince?: number;
-  private saving: Promise<void> = Promise.resolve();
+  /** The last attempt, and whether it worked. */
+  private saving: Promise<boolean> = Promise.resolve(true);
+  private stopped = false;
 
   constructor(private readonly save: () => Promise<void>) {}
 
   changed(): void {
+    this.stopped = false;
     const now = performance.now();
     this.waitingSince ??= now;
     const longest = this.waitingSince + LONGEST_WAIT_MS - now;
@@ -30,28 +33,41 @@ export class DraftSaver {
     );
   }
 
-  /** Saves changes that are still waiting. Also called before locking. */
-  flush(): Promise<void> {
+  /**
+   * Saves changes that are still waiting. Also called before locking and
+   * quitting. Returns false if there are changes that could not be saved.
+   */
+  flush(): Promise<boolean> {
     if (this.waitingSince !== undefined) {
       this.cancelTimer();
       // One after the other: the first one returns the ID of a new note, and
       // without it, the second one would create another draft.
-      this.saving = this.saving.then(async () => {
-        try {
-          await this.save();
-          this.failed.set(false);
-        } catch {
-          this.failed.set(true);
-        }
-      });
+      this.saving = this.saving.then(() => this.trySaving());
     }
     return this.saving;
   }
 
+  private async trySaving(): Promise<boolean> {
+    try {
+      await this.save();
+      this.failed.set(false);
+      return true;
+    } catch {
+      this.failed.set(true);
+      // The changes still exist only in the editor. This tries again after the
+      // usual pause, or at once if flush() is called before.
+      if (!this.stopped) {
+        this.changed();
+      }
+      return false;
+    }
+  }
+
   /** Drops waiting changes. Wait for it before saving the note itself. */
-  stop(): Promise<void> {
+  async stop(): Promise<void> {
+    this.stopped = true;
     this.cancelTimer();
-    return this.saving;
+    await this.saving;
   }
 
   private cancelTimer(): void {

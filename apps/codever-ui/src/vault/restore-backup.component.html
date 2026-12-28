@@ -1,11 +1,18 @@
 <h2 class="h4">Restore a backup</h2>
 @if (summary(); as summary) {
   <p>
-    The backup is complete. It is from
+    The backup was checked and can be restored. It is from
     <strong>{{ summary.createdAt | date: 'medium' }}</strong> and has
     <strong>{{ noteCount(summary.notes) }}</strong
     >.
   </p>
+  @if (summary.skipped) {
+    <p class="alert alert-warning">
+      {{ noteCount(summary.skipped) }} could not be read when this backup was
+      made, and {{ summary.skipped === 1 ? 'is' : 'are' }} missing in it. An
+      older backup may still contain what is missing.
+    </p>
+  }
   <p class="alert alert-warning">
     It replaces all notes and unsaved changes in the vault on this computer.
     The current vault files are kept in a folder of their own.

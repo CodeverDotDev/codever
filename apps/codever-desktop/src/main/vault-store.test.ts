@@ -87,9 +87,21 @@ describe('vault folder', () => {
     expect((await VaultStore.open(folder)).header).toEqual(header);
   });
 
-  it('keeps its key if vault.json is lost but notes exist', async () => {
+  it.each([
+    ['notes', (store: VaultStore) => store.writeNote(note(createUuid()))],
+    [
+      'drafts',
+      (store: VaultStore) =>
+        store.writeDraft({
+          formatVersion: 1,
+          id: createUuid(),
+          noteRevision: 0,
+          draft: 'x',
+        }),
+    ],
+  ])('keeps its key if vault.json is lost but %s exist', async (_, write) => {
     const store = await VaultStore.create(folder, header, device);
-    await store.writeNote(note(createUuid()));
+    await write(store);
     await rm(path.join(folder, 'vault.json'));
     await expect(
       VaultStore.create(folder, header, { ...device, vaultKey: 'other' })

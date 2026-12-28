@@ -1,5 +1,8 @@
 const ANSWER_WITHIN_MS = 1000;
 
+/** "failed" means that the page still has changes that are saved nowhere. */
+export type DraftAnswer = 'saved' | 'failed' | 'no-answer';
+
 /**
  * Asks the page to save its unsaved changes, and waits for the answer.
  *
@@ -8,32 +11,35 @@ const ANSWER_WITHIN_MS = 1000;
  * page, so it goes on after a second even without an answer.
  */
 export class DraftRequest {
-  private waiting?: Promise<void>;
-  private finish?: () => void;
+  private waiting?: Promise<DraftAnswer>;
+  private finish?: (answer: DraftAnswer) => void;
 
   /** `ask` sends the message, and returns false if there is no page. */
   constructor(private readonly ask: () => boolean) {}
 
   /** Sleep and screen lock often come together. They share one request. */
-  send(): Promise<void> {
-    this.waiting ??= new Promise<void>((done) => {
-      const timer = setTimeout(() => this.finish?.(), ANSWER_WITHIN_MS);
-      this.finish = () => {
+  send(): Promise<DraftAnswer> {
+    this.waiting ??= new Promise<DraftAnswer>((done) => {
+      const timer = setTimeout(
+        () => this.finish?.('no-answer'),
+        ANSWER_WITHIN_MS
+      );
+      this.finish = (answer) => {
         clearTimeout(timer);
         this.waiting = undefined;
         this.finish = undefined;
-        done();
+        done(answer);
       };
       if (!this.ask()) {
         // Not directly, because "waiting" is assigned only after this function.
-        queueMicrotask(() => this.finish?.());
+        queueMicrotask(() => this.finish?.('no-answer'));
       }
     });
     return this.waiting;
   }
 
   /** The page has answered. */
-  answered(): void {
-    this.finish?.();
+  answered(saved: boolean): void {
+    this.finish?.(saved ? 'saved' : 'failed');
   }
 }

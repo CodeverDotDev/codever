@@ -51,6 +51,8 @@ const BACKUP_FAILED =
   'The backup could not be saved. Check that you can write to this place and that there is free space, then try again.';
 
 export const BACKUP_MESSAGES: Messages = {
+  'backup-incomplete':
+    'The backup was not saved. Some notes cannot be read now, and the file you chose may still contain them. It was not changed. Save the backup under a new name.',
   unexpected: BACKUP_FAILED,
   'file-unreadable': BACKUP_FAILED,
 };

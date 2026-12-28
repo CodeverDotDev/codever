@@ -22,7 +22,9 @@ Markdown notes with a title, content, tags, a reference and copyable fields.
 Title and content SHALL be required. The limits SHALL match online notes:
 100,000 characters of content, 13 unique tags, and 10 copyable fields with
 labels of up to 100 and values of up to 1,000 characters. Tags SHALL be
-trimmed and saved in lowercase.
+trimmed and saved in lowercase. The value of a copyable field SHALL be saved
+exactly as entered. While a note is being saved, the editor SHALL take no
+input.
 
 #### Scenario: Note is saved
 - **WHEN** the user saves a note with a title and content
@@ -32,6 +34,11 @@ trimmed and saved in lowercase.
 - **WHEN** the user saves a note without a title or content, or above a limit
 - **THEN** the note is not saved, the app names the problem, and the input is
   kept
+
+#### Scenario: Value with spaces
+- **WHEN** the user saves a copyable field whose value starts or ends with a
+  space
+- **THEN** copying the field returns the value with that space
 
 #### Scenario: Note is deleted
 - **WHEN** the user deletes a note and confirms
@@ -101,10 +108,20 @@ readable.
 The app SHALL regularly keep unsaved changes to new and existing notes as
 encrypted drafts. After a restart or lock it SHALL offer them once the vault
 is open again. Saving or discarding a note's changes SHALL remove its draft.
+If keeping a draft fails, the app SHALL say so and try again. It MUST NOT
+remove or overwrite a draft that it cannot read.
 
 #### Scenario: App stops unexpectedly
 - **WHEN** the app stops at least 5 seconds after the last unsaved change
 - **THEN** that change is offered when the vault is next open
+
+#### Scenario: Changes cannot be saved while quitting
+- **WHEN** the user quits and the latest changes cannot be saved
+- **THEN** the app asks whether to go back or to quit without them
+
+#### Scenario: Changes cannot be saved while locking
+- **WHEN** the vault locks and the latest changes cannot be saved
+- **THEN** the vault is locked, and the app says that the changes are lost
 
 #### Scenario: Draft is discarded
 - **WHEN** the user discards a draft

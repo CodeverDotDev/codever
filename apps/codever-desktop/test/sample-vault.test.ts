@@ -34,6 +34,8 @@ it('opens the documented sample backup', async () => {
   expect(checkBackup(backup, vaultKey)).toEqual({
     createdAt: '2026-12-28T10:00:00.000Z',
     notes: 2,
+    // The sample is older than this number.
+    skipped: 0,
   });
   checkNotes(vaultKey, backup.header.vaultId, backup.records);
 });

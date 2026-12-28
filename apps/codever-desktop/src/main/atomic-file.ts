@@ -27,12 +27,11 @@ export async function writeFileAtomically(
   try {
     // On the disk first, so that the rename cannot get there before it.
     await writeNewFile(temporary, content, { sync: true });
-    await rename(temporary, file);
+    await renameAndSync(temporary, file);
   } catch (error) {
     await rm(temporary, { force: true });
     throw error;
   }
-  await syncFolder(folder);
 }
 
 /**
@@ -61,8 +60,21 @@ export async function writeNewFile(
 const NOT_SUPPORTED = ['EINVAL', 'ENOTSUP', 'EACCES', 'EPERM'];
 
 /**
- * Waits until a rename is on the disk. It is a change of the folder, which the
- * system saves separately from the file.
+ * Renames, and then waits until the new name is on the disk.
+ *
+ * Only the rename itself can fail here. Once it has happened, every program
+ * sees the new name, so reporting an error would be wrong: the caller would go
+ * on as if nothing had changed. If only the waiting fails, the one risk is that
+ * a power failure in the next moments brings back the old name.
+ */
+export async function renameAndSync(from: string, to: string): Promise<void> {
+  await rename(from, to);
+  await syncFolder(path.dirname(to)).catch(() => undefined);
+}
+
+/**
+ * Waits until changed names in a folder are on the disk. The system saves them
+ * separately from the content of the files.
  */
 export async function syncFolder(folder: string): Promise<void> {
   try {

@@ -126,3 +126,36 @@
   import, backup, restore and export work, and that the app cannot read a
   file the user did not pick; record in `design.md` whether it is used, and
   if not, why
+
+## 7. Findings of the first review
+
+An independent review on 2026-12-28 found these. Each fix has a test that fails
+without it.
+
+- [x] 7.1 Report a completed rename as done even if waiting for the disk fails,
+  and close the vault if a failed restore leaves none in place; verify with
+  tests that let single file operations fail
+- [x] 7.2 Never replace a file with a backup that lacks notes, and say what is
+  missing when restoring it; verify with a damaged note
+- [x] 7.3 Try again after a draft could not be saved, ask before quitting, and
+  report it after locking; verify with a Playwright test that quits while the
+  folder is not writable
+- [x] 7.4 Save the values of copyable fields exactly as entered; verify with
+  spaces at both ends
+- [x] 7.5 Keep the device key if only drafts are left, and keep drafts and
+  settings that the app cannot read; verify with files of a newer version
+- [x] 7.6 Take no input while a note is being saved, and treat a note as deleted
+  if only its draft could not be removed; verify with component and unit tests
+- [ ] 7.7 Lock without waiting for a running backup or export; verify with a
+  write that does not finish
+- [ ] 7.8 Ask for the existing passphrase before turning on the app lock; verify
+  that a wrong one leaves the lock off
+- [ ] 7.9 Open links only right after a click or key press that the main process
+  received; verify that code in the page cannot open an address by itself
+- [ ] 7.10 Remove `<style>` from notes; verify that formulas still look right
+- [ ] 7.11 Let the search for readable text fail if it cannot open a file, start
+  before the app and use the real passphrase screens; verify with a file that
+  cannot be read
+- [ ] 7.12 Remove the notebook import from the proposal, and add the "Check for
+  updates" menu item from design decision 9; verify that the item opens the
+  download page in the browser
