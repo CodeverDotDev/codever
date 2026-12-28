@@ -29,27 +29,20 @@
       content or the copyable fields.
     </div>
   </div>
-  @if (isNotebook) {
-    <p>
-      The notebook {{ initial().sourceFileName }} is part of this note. Its
-      content cannot be edited here.
-    </p>
-  } @else {
-    <div class="mb-3">
-      <label class="form-label" for="content">Content (Markdown)</label>
-      <textarea
-        id="content"
-        class="form-control font-monospace"
-        rows="14"
-        aria-describedby="content-help"
-        formControlName="content"
-      ></textarea>
-      <div id="content-help" class="form-text">
-        {{ form.controls.content.value.length.toLocaleString('en-US') }} of
-        {{ limits.content.toLocaleString('en-US') }} characters
-      </div>
+  <div class="mb-3">
+    <label class="form-label" for="content">Content (Markdown)</label>
+    <textarea
+      id="content"
+      class="form-control font-monospace"
+      rows="14"
+      aria-describedby="content-help"
+      formControlName="content"
+    ></textarea>
+    <div id="content-help" class="form-text">
+      {{ form.controls.content.value.length.toLocaleString('en-US') }} of
+      {{ limits.content.toLocaleString('en-US') }} characters
     </div>
-  }
+  </div>
   <fieldset class="mb-3" formArrayName="copyableFields">
     <legend class="fs-6">Copyable fields</legend>
     <p class="form-text mt-0">

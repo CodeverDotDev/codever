@@ -78,9 +78,9 @@ function parseFilter(value: unknown = {}): NoteFilter {
   return { text: value.text, tag: value.tag };
 }
 
-/** Code in a notebook can be copied too, so its size is the limit. */
+/** What can be copied is part of a note, so nothing is longer than that. */
 function parseCopiedText(value: unknown): string {
-  if (typeof value !== 'string' || value.length > NOTE_LIMITS.notebookContent) {
+  if (typeof value !== 'string' || value.length > NOTE_LIMITS.content) {
     throw new VaultError('invalid-input');
   }
   return value;

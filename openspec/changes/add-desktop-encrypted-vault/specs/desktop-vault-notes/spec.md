@@ -67,8 +67,7 @@ All other notes SHALL stay usable.
 ### Requirement: Search the whole vault
 
 In an open vault, search SHALL cover title, tags, content, reference and
-copyable fields, and the text extracted from notebooks. The user SHALL also
-be able to filter by tag.
+copyable fields. The user SHALL also be able to filter by tag.
 
 #### Scenario: Match in content
 - **WHEN** the user searches for a word that is only in a note's content
@@ -78,20 +77,20 @@ be able to filter by tag.
 - **WHEN** the user searches for a word and selects a tag
 - **THEN** only notes that match both are shown
 
-### Requirement: Import Markdown and notebook files
+### Requirement: Import Markdown files
 
-The user SHALL be able to create a note from a `.md`, `.markdown` or `.ipynb`
-file. Notebooks SHALL be limited to 5,000,000 characters and shown rendered,
-without content editing. After an import, the app SHALL state that the
-original file is unchanged and still readable.
+The user SHALL be able to create a note from a `.md` or `.markdown` file. For
+a notebook, the app SHALL say that notebooks are not supported. After an
+import, the app SHALL state that the original file is unchanged and still
+readable.
 
 #### Scenario: Markdown file
 - **WHEN** the user imports a Markdown file and saves the note
 - **THEN** the note contains the file's text and can be edited
 
 #### Scenario: Notebook file
-- **WHEN** the user imports a valid notebook and saves the note
-- **THEN** the note shows the rendered notebook
+- **WHEN** the user picks a notebook to import
+- **THEN** the app says that notebooks are not supported and creates no note
 
 #### Scenario: Unsupported file
 - **WHEN** the file is invalid, too large or of another type
@@ -142,7 +141,7 @@ when the user clicks them.
 - **THEN** it opens in the default browser and the app stays on the note
 
 #### Scenario: Active content in a note
-- **WHEN** a note or notebook contains scripts or event handlers
+- **WHEN** a note contains scripts or event handlers
 - **THEN** they do not run
 
 ### Requirement: Explain which fields stay private

@@ -18,7 +18,6 @@ export const DEFAULT_LOCK_PERIOD: LockPeriod = 5;
  */
 export const NOTE_LIMITS = {
   content: 100_000,
-  notebookContent: 5_000_000,
   tags: 13,
   copyableFields: 10,
   fieldLabel: 100,

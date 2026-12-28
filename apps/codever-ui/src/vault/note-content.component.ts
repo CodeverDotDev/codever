@@ -7,7 +7,6 @@ import {
 import type { NoteBody } from '../../../codever-desktop/src/core/note';
 import { EntryCopyableInfoComponent } from '../app/shared/copyable-fields/entry-copyable-info.component';
 import { CopyCodeButtonDirective } from '../app/shared/directive/copy-code-button.directive';
-import { NotebookRendererComponent } from '../app/shared/notebook-renderer/notebook-renderer.component';
 import { Markdown2HtmlPipe } from '../app/shared/pipe/markdown2html.pipe';
 import { StripFrontMatterPipe } from '../app/shared/pipe/strip-front-matter.pipe';
 import { showRemoteContentAsLinks } from './remote-content';
@@ -28,19 +27,14 @@ showRemoteContentAsLinks();
     CopyCodeButtonDirective,
     EntryCopyableInfoComponent,
     Markdown2HtmlPipe,
-    NotebookRendererComponent,
     StripFrontMatterPipe,
   ],
   template: `
     <div class="vault-note">
-      @if (note().contentType === 'notebook') {
-        <app-notebook-renderer [ipynbJson]="note().notebookContent" />
-      } @else {
-        <div
-          appCopyCodeButton
-          [innerHTML]="note().content | stripFrontMatter | md2html"
-        ></div>
-      }
+      <div
+        appCopyCodeButton
+        [innerHTML]="note().content | stripFrontMatter | md2html"
+      ></div>
       <app-entry-copyable-info
         [fields]="note().copyableFields"
         [sourceFileName]="note().sourceFileName"

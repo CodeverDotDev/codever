@@ -247,13 +247,9 @@ test('a file is imported', async ({ page }) => {
   await (
     await choosing
   ).setFiles({
-    name: 'model.ipynb',
-    mimeType: 'application/json',
-    buffer: Buffer.from(
-      JSON.stringify({
-        cells: [{ cell_type: 'markdown', source: '# Forecast $x^2$' }],
-      })
-    ),
+    name: 'model.md',
+    mimeType: 'text/markdown',
+    buffer: Buffer.from('# Forecast $x^2$'),
   });
   await expect(page.getByText('is unchanged and still readable')).toBeVisible();
   await button(page, 'Save').click();

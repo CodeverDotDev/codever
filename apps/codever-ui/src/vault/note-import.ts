@@ -1,14 +1,12 @@
 import {
-  fileNameWithoutExtension,
   hasMarkdownExtension,
   parseMarkdownFile,
 } from '../app/shared/markdown-import/markdown-import';
 import { NOTE_LIMITS } from '../../../codever-desktop/src/core/limits';
 import type { NoteInput } from '../../../codever-desktop/src/core/note';
-import { readNotebookText } from '../../../codever-desktop/src/core/notebook';
 
 /** For the file dialog. */
-export const IMPORT_FILE_TYPES = '.md,.markdown,.ipynb';
+export const IMPORT_FILE_TYPES = '.md,.markdown';
 
 /** Why a file cannot be imported, in words for the user. */
 export class ImportError extends Error {}
@@ -26,17 +24,17 @@ export interface ImportedNote {
  * the system's dialog. It never learns where the file is.
  */
 export async function importFile(file: File): Promise<ImportedNote> {
-  const isNotebook = file.name.toLowerCase().endsWith('.ipynb');
-  if (!isNotebook && !hasMarkdownExtension(file.name)) {
+  if (file.name.toLowerCase().endsWith('.ipynb')) {
     throw new ImportError(
-      'Only Markdown files (.md, .markdown) and notebooks (.ipynb) can be imported.'
+      'Notebooks (.ipynb) cannot be imported. Codever Vault is for notes. You can save notebooks that are not sensitive on codever.dev.'
     );
   }
-  const limit = isNotebook ? NOTE_LIMITS.notebookContent : NOTE_LIMITS.content;
-  const text = await readText(file, limit);
-  return isNotebook
-    ? importNotebook(file.name, text)
-    : importMarkdown(file.name, text);
+  if (!hasMarkdownExtension(file.name)) {
+    throw new ImportError(
+      'Only Markdown files (.md, .markdown) can be imported.'
+    );
+  }
+  return importMarkdown(file.name, await readText(file, NOTE_LIMITS.content));
 }
 
 async function readText(file: File, limit: number): Promise<string> {
@@ -88,23 +86,5 @@ function importMarkdown(fileName: string, text: string): ImportedNote {
       sourceFileName: fileName,
     },
     notices,
-  };
-}
-
-function importNotebook(fileName: string, text: string): ImportedNote {
-  const content = readNotebookText(text);
-  if (content === undefined) {
-    throw new ImportError('This file is not a valid notebook.');
-  }
-  return {
-    note: {
-      title: fileNameWithoutExtension(fileName),
-      tags: [],
-      content,
-      contentType: 'notebook',
-      notebookContent: text,
-      sourceFileName: fileName,
-    },
-    notices: [],
   };
 }

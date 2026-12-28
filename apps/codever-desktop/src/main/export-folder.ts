@@ -5,8 +5,8 @@ import type { NoteDetails } from '../preload/api';
 import { writeNewFile } from './atomic-file';
 
 /**
- * Writes readable copies of all notes into a new folder: a .md or .ipynb file
- * per note, and notes.json with everything, for other programs. `readNotes`
+ * Writes readable copies of all notes into a new folder: a .md file per
+ * note, and notes.json with everything, for other programs. `readNotes`
  * decrypts one note after the other, so that they are not all in memory.
  */
 export async function writeExport(
@@ -27,14 +27,11 @@ export async function writeExport(
     const names = new FileNames();
     const files = new Map<string, string>();
     for (const note of readNotes()) {
-      const isNotebook = note.contentType === 'notebook';
-      const file = names.create(note.title, isNotebook ? '.ipynb' : '.md');
+      const file = names.create(note.title, '.md');
       files.set(note.id, file);
-      await writeNewFile(
-        path.join(folder, file),
-        (isNotebook && note.notebookContent) || note.content,
-        { sync: false }
-      );
+      await writeNewFile(path.join(folder, file), note.content, {
+        sync: false,
+      });
     }
     await writeNewFile(
       path.join(folder, 'notes.json'),

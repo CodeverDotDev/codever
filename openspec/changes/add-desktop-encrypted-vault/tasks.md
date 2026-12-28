@@ -68,7 +68,7 @@
 ## 4. Notes
 
 - [x] 4.1 Build the note list and view with the shared rendering code; verify
-  with component tests for Markdown, notebooks and copyable fields
+  with component tests for Markdown and copyable fields
 - [x] 4.2 Show remote images as links and open links in the system; verify
   with component tests, and a Playwright test that no request is made
 - [x] 4.3 Build the editor with online note limits and the privacy hint;
@@ -77,8 +77,8 @@
   has no encrypted parts left
 - [x] 4.5 Add search and the tag filter; verify with unit tests for every
   searched field, and that locking drops the search data
-- [x] 4.6 Add Markdown and notebook import; verify with tests for valid,
-  invalid and too large files
+- [x] 4.6 Add Markdown import; verify with tests for valid, invalid and too
+  large files
 - [x] 4.7 Add encrypted drafts, including on lock and quit; verify with a
   Playwright test that ends the app and recovers the changes
 - [x] 4.8 Clear copied values; verify with unit tests for unchanged and
@@ -101,11 +101,11 @@
 
 ## 6. Release readiness
 
-- [ ] 6.1 Add a Playwright test that sets up a vault, uses notes, drafts and
+- [x] 6.1 Add a Playwright test that sets up a vault, uses notes, drafts and
   search, quits, and searches all app files for the plaintext; verify that it
   finds none
-- [ ] 6.2 Check speed with 2,000 notes and 20 large notebooks; verify search
-  answers within 200 ms and record the opening time in the README
+- [x] 6.2 Check speed with 2,000 notes; verify search answers within 200 ms
+  and record the opening time in the README
 - [x] 6.3 Lint and test the vault in CI on Linux, run the core module's tests on
   Windows, and add a workflow for all macOS checks that is started by hand;
   verify that the checks pass on a pull request

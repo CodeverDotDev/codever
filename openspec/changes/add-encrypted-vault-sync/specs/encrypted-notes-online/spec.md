@@ -64,7 +64,7 @@ give `ValidationError` with HTTP 400.
 
 Uploads SHALL be possible only for users enabled by the `encryptedSync`
 toggle; others SHALL get HTTP 403. An upload above 5,000 notes or 250 MB per
-user, or of a note above 8 MB, SHALL give HTTP 413 and change nothing. The
+user, or of a note above 6 MB, SHALL give HTTP 413 and change nothing. The
 two limits per user SHALL be configurable. Users who are not enabled or are
 at a limit SHALL still be able to download and delete.
 

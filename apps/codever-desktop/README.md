@@ -134,6 +134,21 @@ list <-----listNotes(search, tag)---- search.ts, only in memory
 - **Deleting** leaves a file without title and text, so that a later sync knows
   that the note is gone.
 
+**How fast this is** with 2,000 notes of 3,000 characters on average, measured
+with `npm run measure:notes` on 2026-12-28:
+
+| | Apple M5 Pro | only its slow cores |
+|---|---|---|
+| Starting the app, empty vault | 0.4 s | 1.1 s |
+| Starting the app, full vault | 0.7 s | 2.0 s |
+| Search in the main process | 3 ms | 11 ms |
+| Search until the list is shown | 15 to 50 ms | about 200 ms |
+
+The slow cores are a rough idea of an older Mac; none was available to measure.
+Starting takes longer with more notes because all of them are decrypted for the
+search. The files had just been written, so macOS still had them in memory. The
+first start after switching on the Mac takes longer.
+
 To read this code: `notes.component.ts` in `apps/codever-ui/src/vault` connects
 the list, the note and the editor. Then `note-editor.component.ts` and
 `draft-saver.ts`, and here `draft-request.ts`, `copied-text.ts` and the notes
@@ -199,6 +214,7 @@ root, use `npm run install-desktop`, `npm run desktop` and
 | `npm run package` | packages the app for this Mac in `out/`, without a developer signature |
 | `npm run test:package` | checks the packaged app, also against misuse by other programs |
 | `npm run measure` | measures how long a passphrase takes on this Mac |
+| `npm run measure:notes` | measures opening and searching with 2,000 notes |
 
 On GitHub, `desktop.yml` in `.github/workflows` checks every pull request that
 changes this app or `codever-ui`. It runs lint, unit tests, vault screens and
@@ -208,13 +224,16 @@ stays ready for it.
 The tests in the real app need a Mac, and GitHub often has none free. So run
 `npm run test-desktop` before a pull request. Before a release, start
 `desktop-macos.yml` by hand under "Actions" on GitHub. It runs everything except
-`measure`, also the check of the packaged app.
+the two `measure` commands, also the check of the packaged app.
 
 ## Good to know
 
 - Development, test and packaged versions have their own names, vault folders
   and Keychain entries (`Codever Vault Dev`, `Codever Vault Test` and
   `Codever Vault`).
+- `e2e/plaintext.spec.ts` uses the app and then searches everything it wrote
+  for what was typed, and for the keys. If you add something that saves data,
+  such as a new field, add it there too.
 - Playwright starts Electron with a mock Keychain. Only `test:package` checks
   the real one.
 - `test:package` starts the packaged app with its real vault folder, and

@@ -2,7 +2,6 @@ import { VaultError } from './errors';
 import { isObject, isUuid } from './json';
 import type { NoteInput } from './note';
 import { findNoteProblems, normalizeNote } from './note-rules';
-import { readNotebookText } from './notebook';
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isOptionalText = (value: unknown): value is string | undefined =>
@@ -30,8 +29,7 @@ export function parseDraftInput(value: unknown): NoteInput {
     !Array.isArray(value.tags) ||
     !value.tags.every(isText) ||
     !isText(value.content) ||
-    (value.contentType !== 'markdown' && value.contentType !== 'notebook') ||
-    !isOptionalText(value.notebookContent) ||
+    value.contentType !== 'markdown' ||
     !isOptionalText(value.reference) ||
     !isOptionalText(value.sourceFileName) ||
     (value.copyableFields !== undefined &&
@@ -48,7 +46,6 @@ export function parseDraftInput(value: unknown): NoteInput {
     tags: [...value.tags],
     content: value.content,
     contentType: value.contentType,
-    notebookContent: value.notebookContent,
     copyableFields: value.copyableFields?.map((field) => ({
       label: field.label,
       value: field.value,
@@ -67,9 +64,5 @@ export function parseNoteInput(value: unknown): NoteInput {
   if (findNoteProblems(input).length > 0) {
     throw new VaultError('invalid-input');
   }
-  const note = normalizeNote(input);
-  return note.contentType === 'notebook'
-    ? // Not taken from the page, so that search always finds the real text.
-      { ...note, content: readNotebookText(note.notebookContent ?? '') ?? '' }
-    : { ...note, notebookContent: undefined };
+  return normalizeNote(input);
 }

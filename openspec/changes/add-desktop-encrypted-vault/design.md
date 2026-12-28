@@ -3,9 +3,9 @@
 See proposal.md for motivation and for which decisions are confirmed or only
 proposed. What shapes the design in the current code:
 
-- Rendering is reusable: `NotebookRendererComponent`, `Markdown2HtmlPipe` and
-  `markdown-import.ts` in `codever-ui` need no server. `NoteContentComponent`
-  injects `PersonalNotesService`, which calls the API.
+- Rendering is reusable: `Markdown2HtmlPipe` and `markdown-import.ts` in
+  `codever-ui` need no server. `NoteContentComponent` injects
+  `PersonalNotesService`, which calls the API.
 - `main.ts` in `codever-ui` starts with Keycloak, the service worker and HTTP
   interceptors, so the web app cannot be the desktop app's entry point.
 - `DraftService` writes plaintext to `localStorage`.
@@ -114,7 +114,7 @@ A note record holds, in readable form, only the note's UUID, format version,
 revision and a deleted flag. It has two encrypted parts:
 
 - `meta`: title, tags, created and updated dates
-- `body`: content, notebook, content type, copyable fields, reference and
+- `body`: content, content type, copyable fields, reference and
   source file name
 
 At sync time only `meta` is sent in readable form, and `body` can be uploaded
@@ -136,8 +136,8 @@ could lose all of it.
 ### 5. Search in memory
 
 After opening the vault, the main process decrypts all notes once and builds an
-in-memory list of searchable text. Raw notebooks are read only when opened.
-Locking drops the list. Nothing is indexed on disk.
+in-memory list of searchable text. Locking drops the list. Nothing is indexed
+on disk.
 
 ### 6. The main process holds the keys
 

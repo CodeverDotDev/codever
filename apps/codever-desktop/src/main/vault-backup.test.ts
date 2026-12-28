@@ -433,18 +433,17 @@ describe('export', () => {
   };
 
   it('contains every note with all fields', async () => {
-    const notebook = {
+    const imported = {
       title: 'Secret title',
       tags: [],
-      content: 'Cell',
-      contentType: 'notebook' as const,
-      notebookContent: '{"cells":[]}',
-      sourceFileName: 'my.ipynb',
+      content: 'Text',
+      contentType: 'markdown' as const,
+      sourceFileName: 'my.md',
     };
     await session.saveNote(note);
     await session.saveNote({ ...note, title: 'secret title', content: 'B' });
     await session.saveNote({ ...note, title: '../a/b' });
-    await session.saveNote(notebook);
+    await session.saveNote(imported);
     await session.deleteNote(await session.saveNote(note));
     expect(await session.exportNotes(work)).toEqual({ notes: 4, skipped: 0 });
 
@@ -463,12 +462,10 @@ describe('export', () => {
       ['notes.json', ...list.map(({ file }) => file)].sort()
     );
     expect(list).toContainEqual(expect.objectContaining(note));
-    expect(list).toContainEqual(expect.objectContaining(notebook));
+    expect(list).toContainEqual(expect.objectContaining(imported));
     expect(list[0]).toHaveProperty('createdAt');
-    for (const { file, content, notebookContent } of list) {
-      expect(await readFile(path.join(folder, file), 'utf8')).toBe(
-        notebookContent ?? content
-      );
+    for (const { file, content } of list) {
+      expect(await readFile(path.join(folder, file), 'utf8')).toBe(content);
       expect((await stat(path.join(folder, file))).mode & 0o777).toBe(0o600);
     }
   });

@@ -62,8 +62,8 @@ function keepInsideApp(node: Node): void {
  * Shows images from the web as links to their address. Loading one would tell
  * its server that the note was opened, and when.
  *
- * DOMPurify removes scripts from all Markdown and notebooks before they reach
- * the page. A "hook" is called for each element on the way. At this point the
+ * DOMPurify removes scripts from all Markdown before it reaches the page. A
+ * "hook" is called for each element on the way. At this point the
  * image is not part of the page yet, so nothing tries to load it. Even without
  * this, the main process would block the request, but the user would only see
  * a broken image.

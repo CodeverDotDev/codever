@@ -12,9 +12,8 @@ export interface NoteMeta {
 /** What stays encrypted everywhere. */
 export interface NoteBody {
   content: string;
-  contentType: 'markdown' | 'notebook';
-  /** The raw .ipynb file of a notebook note. */
-  notebookContent?: string;
+  /** 'notebook' is reserved for Jupyter notebooks, see docs/vault-format.md. */
+  contentType: 'markdown';
   copyableFields?: { label: string; value: string }[];
   reference?: string;
   sourceFileName?: string;
