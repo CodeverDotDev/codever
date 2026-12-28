@@ -106,17 +106,17 @@
   finds none
 - [ ] 6.2 Check speed with 2,000 notes and 20 large notebooks; verify search
   answers within 200 ms and record the opening time in the README
-- [ ] 6.3 Build and test the vault in CI on macOS, and run the core module's
-  tests on macOS, Windows and Linux; verify the workflow passes on a pull
-  request with all three systems
+- [x] 6.3 Lint and test the vault in CI on Linux, run the core module's tests on
+  Windows, and add a workflow for all macOS checks that is started by hand;
+  verify that the checks pass on a pull request
 - [ ] 6.4 Run a security review of the key handling, preload API and
   rendering; verify that all serious findings are fixed
 - [ ] 6.5 Sign and notarize the Apple silicon and Intel builds, with the
   hardened runtime from design decision 6; verify that a
   downloaded build opens on another Mac without a warning about an unknown
   developer, that an updated build still opens the vault from the Keychain,
-  and that the script from task 1.7, extended by loading a foreign library,
-  passes on the signed build
+  that the script from task 1.7, extended by loading a foreign library, passes
+  on the signed build, and that the macOS workflow from task 6.3 passes
 - [ ] 6.6 Write the user guide, covering which notes belong in the vault, in
   the web app or in a password manager, recovery, backups, FileVault and what
   is not protected with and without the app lock, and add the app to

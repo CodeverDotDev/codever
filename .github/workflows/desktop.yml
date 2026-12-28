@@ -1,0 +1,95 @@
+name: "Desktop app"
+
+# The fast checks. The tests in the real app need a Mac and are in
+# desktop-macos.yml.
+#
+# The vault screens are in codever-ui and use its shared rendering code, so
+# changes there can break the desktop app as well.
+on:
+  push:
+    branches: [ master ]
+    paths: &paths
+      - 'apps/codever-desktop/**'
+      - 'apps/codever-ui/**'
+      - '.github/workflows/desktop.yml'
+  pull_request:
+    branches: [ master ]
+    paths: *paths
+
+permissions:
+  contents: read
+
+# A new push to a pull request makes the run for the old one pointless.
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  linux:
+    name: Lint and tests (Linux)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/codever-desktop
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: |
+          apps/codever-desktop/package-lock.json
+          apps/codever-ui/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Install UI dependencies
+      working-directory: apps/codever-ui
+      run: npm ci
+
+    - name: Lint
+      run: npm run lint
+
+    - name: Run the unit tests
+      run: npm test
+
+    - name: Lint and test the vault screens
+      working-directory: apps/codever-ui
+      run: npx eslint src/vault --ext .ts && npm run test:vault
+
+    - name: Build the app
+      run: npm run build:ui && node scripts/build.mjs release
+
+  # Encryption, note format, rules and search. This part must stay free of
+  # anything that does not exist on Windows, for a later version there. The job
+  # above covers it on Linux.
+  windows:
+    name: Core tests (Windows)
+    runs-on: windows-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: apps/codever-desktop
+
+    steps:
+    - name: Checkout repository
+      uses: actions/checkout@v7
+
+    - name: Set up Node
+      uses: actions/setup-node@v7
+      with:
+        node-version: 22
+        cache: npm
+        cache-dependency-path: apps/codever-desktop/package-lock.json
+
+    - name: Install dependencies
+      run: npm ci
+
+    - name: Run the tests of the core module
+      run: npx vitest run src/core

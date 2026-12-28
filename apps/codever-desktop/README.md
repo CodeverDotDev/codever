@@ -200,6 +200,16 @@ root, use `npm run install-desktop`, `npm run desktop` and
 | `npm run test:package` | checks the packaged app, also against misuse by other programs |
 | `npm run measure` | measures how long a passphrase takes on this Mac |
 
+On GitHub, `desktop.yml` in `.github/workflows` checks every pull request that
+changes this app or `codever-ui`. It runs lint, unit tests, vault screens and
+the build on Linux, and the tests of `src/core` on Windows, so that this part
+stays ready for it.
+
+The tests in the real app need a Mac, and GitHub often has none free. So run
+`npm run test-desktop` before a pull request. Before a release, start
+`desktop-macos.yml` by hand under "Actions" on GitHub. It runs everything except
+`measure`, also the check of the packaged app.
+
 ## Good to know
 
 - Development, test and packaged versions have their own names, vault folders

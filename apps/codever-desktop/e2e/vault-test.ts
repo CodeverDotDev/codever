@@ -14,7 +14,9 @@ export type VaultWindow = Window & { vault: VaultApi };
 /** Starts the test build. The folder is where the app keeps its files. */
 export const launch = (folder: string): Promise<ElectronApplication> =>
   _electron.launch({
-    args: [TEST_BUILD],
+    // A simulated camera, since not every computer has a real one. Without any,
+    // asking for it fails before the app gets to refuse it.
+    args: ['--use-fake-device-for-media-stream', TEST_BUILD],
     env: {
       ...(process.env as Record<string, string>),
       CODEVER_VAULT_TEST_DIR: folder,
