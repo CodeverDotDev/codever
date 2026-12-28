@@ -5,6 +5,7 @@
  * managed to run code, the code could call these functions with any values. So
  * each handler checks its arguments before the session sees them.
  */
+import path from 'node:path';
 import { isLockPeriod } from '../core/device-key';
 import { VaultError } from '../core/errors';
 import { isObject, isUuid } from '../core/json';
@@ -14,13 +15,17 @@ import type { NoteFilter } from '../core/search';
 import type { Credential, Result, VaultCalls } from '../preload/api';
 import type { VaultSession } from './vault-session';
 
-/** What copying and saving need from the system. */
+/** What copying, saving and opening files need from the system. */
 export interface SystemActions {
   /** The clipboard is cleared again after a while. */
   copy(text: string): Promise<void>;
   /** Asks where to save. Returns undefined if the user cancels. */
   chooseFile(suggestedName: string): Promise<string | undefined>;
   writeFile(file: string, content: string): Promise<void>;
+  /** Both ask for something that exists, and return undefined like above. */
+  chooseExistingFile(): Promise<string | undefined>;
+  chooseFolder(): Promise<string | undefined>;
+  showInFolder(file: string): void;
 }
 
 // Much longer than anyone types, but keeps huge texts away from Argon2id.
@@ -157,6 +162,45 @@ function createHandlers(
     discardDraft: async (id) => session.discardDraft(parseId(id)),
 
     copyText: async (text) => system.copy(parseCopiedText(text)),
+
+    // The dialogs are open outside the session, which could not lock while it
+    // waits for them. The page never learns or chooses a path.
+    getBackupInfo: () => session.getBackupInfo(),
+    dismissBackupReminder: () => session.dismissBackupReminder(),
+    createBackup: async () => {
+      // Sweden writes dates like ISO 8601, but this is the local date.
+      const date = new Date().toLocaleDateString('sv-SE');
+      const file = await system.chooseFile(
+        `Codever Vault ${date}.codever-backup`
+      );
+      return file === undefined ? undefined : session.createBackup(file);
+    },
+    chooseBackup: async () => {
+      const file = await system.chooseExistingFile();
+      if (file === undefined) {
+        return undefined;
+      }
+      await session.readBackup(file);
+      return path.basename(file);
+    },
+    checkBackup: async (credential) =>
+      session.checkBackup(parseCredential(credential)),
+    restoreBackup: () => session.restoreBackup(),
+    cancelRestore: () => session.cancelRestore(),
+    showPreviousVaults: async () => {
+      const newest = (await session.previousVaults()).at(-1);
+      if (newest !== undefined) {
+        system.showInFolder(newest);
+      }
+    },
+    exportNotes: async (value) => {
+      const passphrase = parseOptionalSecret(value);
+      await session.checkExportAllowed(passphrase);
+      const folder = await system.chooseFolder();
+      return folder === undefined
+        ? undefined
+        : session.exportNotes(folder, passphrase);
+    },
   };
 }
 

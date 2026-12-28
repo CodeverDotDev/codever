@@ -6,9 +6,12 @@
  *   device.json         this computer's copy of the vault key
  *   notes/<id>.json     one file per note
  *   drafts/<id>.json    unsaved changes of a note
+ *   backup.json         date of the last backup
  */
 import { mkdir, readdir, readFile, rm } from 'node:fs/promises';
 import path from 'node:path';
+import type { BackupStatus } from '../core/backup-status';
+import { parseBackupStatus } from '../core/backup-status';
 import type { DeviceFile } from '../core/device-key';
 import { parseDeviceFile } from '../core/device-key';
 import type { DraftRecord } from '../core/draft-record';
@@ -20,10 +23,16 @@ import type { VaultHeader } from '../core/keys';
 import { parseVaultHeader } from '../core/keys';
 import type { NoteRecord } from '../core/note-record';
 import { parseNoteRecord } from '../core/note-record';
-import { removeTemporaryFiles, writeFileAtomically } from './atomic-file';
+import {
+  removeTemporaryFiles,
+  syncFolder,
+  writeFileAtomically,
+  writeNewFile,
+} from './atomic-file';
 
 const HEADER = 'vault.json';
 const DEVICE = 'device.json';
+const BACKUP = 'backup.json';
 const NOTES = 'notes';
 const DRAFTS = 'drafts';
 /** The system limits how many files an app may have open at a time. */
@@ -51,6 +60,20 @@ async function readIfExists(file: string): Promise<string | undefined> {
 const createFolder = async (folder: string): Promise<void> => {
   await mkdir(folder, { recursive: true, mode: 0o700 });
 };
+
+/** Runs the task for all items, a few at a time. Changes the list. */
+async function forEach<T>(
+  items: T[],
+  task: (item: T) => Promise<void>
+): Promise<void> {
+  // Several workers take the next item from the same list until it is empty.
+  const work = async (): Promise<void> => {
+    for (let item = items.pop(); item !== undefined; item = items.pop()) {
+      await task(item);
+    }
+  };
+  await Promise.all(Array.from({ length: FILES_AT_ONCE }, work));
+}
 
 const writeJson = (file: string, value: unknown): Promise<void> =>
   writeFileAtomically(file, `${JSON.stringify(value, null, 2)}\n`);
@@ -114,13 +137,28 @@ export class VaultStore {
   }
 
   /** Returns undefined if there is no such file. */
-  async readDevice(): Promise<DeviceFile | undefined> {
-    const text = await readIfExists(path.join(this.folder, DEVICE));
+  readDevice(): Promise<DeviceFile | undefined> {
+    return VaultStore.readDevice(this.folder);
+  }
+
+  /** Also for a folder whose vault cannot be opened. */
+  static async readDevice(folder: string): Promise<DeviceFile | undefined> {
+    const text = await readIfExists(path.join(folder, DEVICE));
     return text === undefined ? undefined : parseDeviceFile(text);
   }
 
   writeDevice(device: DeviceFile): Promise<void> {
     return writeJson(path.join(this.folder, DEVICE), device);
+  }
+
+  /** Returns undefined if there is no such file. */
+  async readBackupStatus(): Promise<BackupStatus | undefined> {
+    const text = await readIfExists(path.join(this.folder, BACKUP));
+    return text === undefined ? undefined : parseBackupStatus(text);
+  }
+
+  writeBackupStatus(status: BackupStatus): Promise<void> {
+    return writeJson(path.join(this.folder, BACKUP), status);
   }
 
   readNotes(): Promise<Records<NoteRecord>> {
@@ -142,20 +180,16 @@ export class VaultStore {
       .map((name) => path.basename(name, '.json'))
       // Skips files that are not from the app.
       .filter(isUuid);
-    // Several workers take the next ID from the same list until it is empty.
-    const readNext = async (): Promise<void> => {
-      for (let id = ids.pop(); id !== undefined; id = ids.pop()) {
-        try {
-          const text = await readFile(this.filePath(folder, id), 'utf8');
-          result.records.push(parse(text, id));
-        } catch (error) {
-          const code =
-            error instanceof VaultError ? error.code : 'file-unreadable';
-          result.unreadable.push({ id, code });
-        }
+    await forEach(ids, async (id) => {
+      try {
+        const text = await readFile(this.filePath(folder, id), 'utf8');
+        result.records.push(parse(text, id));
+      } catch (error) {
+        const code =
+          error instanceof VaultError ? error.code : 'file-unreadable';
+        result.unreadable.push({ id, code });
       }
-    };
-    await Promise.all(Array.from({ length: FILES_AT_ONCE }, readNext));
+    });
     return result;
   }
 
@@ -171,6 +205,23 @@ export class VaultStore {
    */
   writeNote(record: NoteRecord): Promise<void> {
     return writeJson(this.filePath(NOTES, record.id), record);
+  }
+
+  /**
+   * Fills a new vault, for restoring a backup. Nobody uses the folder yet, so
+   * a crash can only leave an unfinished vault that is thrown away. That is
+   * why the folder is synced once here and not after every note, which makes
+   * this twice as fast.
+   */
+  async writeNewNotes(records: NoteRecord[]): Promise<void> {
+    await forEach([...records], (record) =>
+      writeNewFile(
+        this.filePath(NOTES, record.id),
+        `${JSON.stringify(record, null, 2)}\n`,
+        { sync: true }
+      )
+    );
+    await syncFolder(path.join(this.folder, NOTES));
   }
 
   /** Reads one draft. Returns undefined if there is no such file. */

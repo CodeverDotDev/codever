@@ -125,13 +125,19 @@
         </span>
       </button>
     } @empty {
-      <p>
-        {{
-          vault.filter().text?.trim() || vault.filter().tag
-            ? 'No note matches.'
-            : 'There are no notes yet.'
-        }}
-      </p>
+      @if (vault.filter().text?.trim() || vault.filter().tag) {
+        <p>No note matches.</p>
+      } @else {
+        <p>There are no notes yet.</p>
+        <p>
+          Codever Vault is for notes that nobody else should read, such as
+          recovery codes, account details or private documents. For everything
+          else, use
+          <a href="https://www.codever.dev" target="_blank" rel="noopener"
+            >codever.dev</a
+          >, where you can read, share and search your notes in any browser.
+        </p>
+      }
     }
   </div>
 }

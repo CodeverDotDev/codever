@@ -5,6 +5,16 @@ nothing readable on disk and nothing sent over the network.
 
 ## ADDED Requirements
 
+### Requirement: Explain what the vault is for
+
+While the vault has no notes, the app SHALL say that it is meant for notes
+that nobody else should read, and that all other notes belong in the Codever
+web app. It SHALL NOT repeat this once there are notes.
+
+#### Scenario: Vault without notes
+- **WHEN** the user opens a vault that has no notes
+- **THEN** the app explains what belongs in it and links to codever.dev
+
 ### Requirement: Manage encrypted notes
 
 In an open vault the user SHALL be able to create, view, edit and delete

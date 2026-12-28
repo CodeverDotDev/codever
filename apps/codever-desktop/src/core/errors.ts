@@ -35,6 +35,8 @@ export type VaultErrorCode =
   | 'setup-missing'
   /** The re-entered part is not the requested part of the recovery key. */
   | 'wrong-recovery-key-part'
+  /** No checked backup is waiting, for example because the vault locked. */
+  | 'restore-missing'
   /** The page sent something that it never should. */
   | 'invalid-input'
   /** Anything else, such as a full disk. */

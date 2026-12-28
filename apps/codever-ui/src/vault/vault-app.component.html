@@ -1,6 +1,11 @@
 <main class="container py-5" style="max-width: 44rem">
   <h1>Codever Vault</h1>
-  @if (vault.state(); as state) {
+  @if (restoring()) {
+    <app-restore-backup
+      (finished)="restoring.set(false)"
+      (cancelled)="restoring.set(false)"
+    />
+  } @else if (vault.state(); as state) {
     @switch (state.kind) {
       @case ('open') {
         @if (state.keyNotSaved) {
@@ -25,17 +30,19 @@
             }
           </nav>
         }
-        @if (tab() === 'notes') {
-          @if (!editing()) {
-            <p class="alert alert-info">
-              Your notes exist only on this computer until you make a
-              backup. If it is lost or breaks before that, your notes are
-              lost too.
-            </p>
+        @switch (tab()) {
+          @case ('notes') {
+            @if (!editing()) {
+              <app-backup-reminder (opened)="tab.set('backup')" />
+            }
+            <app-notes (editing)="editing.set($event)" />
           }
-          <app-notes (editing)="editing.set($event)" />
-        } @else {
-          <app-security-settings [state]="state" />
+          @case ('backup') {
+            <app-backup [state]="state" />
+          }
+          @case ('security') {
+            <app-security-settings [state]="state" />
+          }
         }
       }
       @case ('locked') {
@@ -52,7 +59,6 @@
           </p>
           <app-unlock submitLabel="Open" />
         } @else {
-          <!-- Restoring a backup will be offered here as well. -->
           <p>
             The key of this vault is not in the Keychain of this Mac, or
             cannot be read. Without it, and without a passphrase, the vault
@@ -99,6 +105,18 @@
           Try again
         </button>
       }
+    }
+    @if (canRestore(state)) {
+      <p class="mt-4">
+        If you cannot open the vault anymore, you can go back to a backup.
+        <button
+          type="button"
+          class="btn btn-link p-0 align-baseline"
+          (click)="restoring.set(true)"
+        >
+          Restore a backup
+        </button>
+      </p>
     }
   } @else if (action.error()) {
     <p class="alert alert-danger" role="alert">{{ action.error() }}</p>

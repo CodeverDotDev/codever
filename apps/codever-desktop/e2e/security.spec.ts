@@ -49,6 +49,15 @@ test('the page has no access to Node or Electron', async ({ page }) => {
     'getDraft',
     'discardDraft',
     'copyText',
+    'getBackupInfo',
+    'dismissBackupReminder',
+    'createBackup',
+    'chooseBackup',
+    'checkBackup',
+    'restoreBackup',
+    'cancelRestore',
+    'showPreviousVaults',
+    'exportNotes',
     'onSaveDrafts',
   ]);
 });

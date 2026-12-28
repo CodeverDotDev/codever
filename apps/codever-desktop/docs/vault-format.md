@@ -10,6 +10,7 @@ vault.json          vault ID, passphrase and recovery key data
 device.json         this computer's copy of the vault key
 notes/<id>.json     one file per note
 drafts/<id>.json    unsaved changes of a note
+backup.json         date of the last backup
 ```
 
 - All files are UTF-8 JSON. Binary data is Base64 with padding (RFC 4648).
@@ -38,6 +39,7 @@ without spaces:
 | title and tags of a note | `["codever-vault/note",1,"<vaultId>","<id>",<revision>,"meta"]` |
 | rest of a note | `["codever-vault/note",1,"<vaultId>","<id>",<revision>,"body"]` |
 | draft | `["codever-vault/draft",1,"<vaultId>","<id>",<noteRevision>]` |
+| list of a backup's contents | `["codever-vault/backup",1,"<vaultId>"]` |
 
 The `1` is the format version.
 
@@ -156,6 +158,49 @@ a file are not detected as changes made outside the app.
 
 Drafts are never part of a backup.
 
+## backup.json
+
+```json
+{
+  "formatVersion": 1,
+  "lastBackupAt": "2026-12-28T10:00:00.000Z",
+  "remindAfter": "2027-01-04T10:00:00.000Z"
+}
+```
+
+Used only for the reminder, and never part of a backup. Both dates can be
+missing, and so can the file. After a restore, `lastBackupAt` is the date of
+the restored backup.
+
+## Backup file
+
+One file with a JSON object on each line:
+
+```
+{"formatVersion":1,"type":"codever-vault-backup","vault":{ vault.json }}
+{"formatVersion":1,"id":"<uuid>","revision":1, ...}
+{"formatVersion":1,"contents":"<encrypted JSON>"}
+```
+
+- The first line contains `vault.json`, so the passphrase and recovery key
+  that were valid when the backup was made open it.
+- Then follows one line per note, the same as `notes/<id>.json`. Deleted notes
+  are included, and damaged ones are left out.
+- `contents` in the last line has `createdAt` and `notes`, a list of `id`,
+  `revision` and `deleted` of all notes in the order of the file. The app
+  refuses a backup whose notes differ from this list, or have a part that
+  cannot be decrypted.
+
+Readable without a key is the same as in a vault, but not the date.
+
+## Folders of a restore
+
+A restore writes `vault.restoring` next to the folder `vault`, renames it to
+`vault.restored` once it is complete, renames the old vault to
+`vault.previous-<time>`, and then `vault.restored` to `vault`. After a crash,
+the next start finishes this if there is no `vault`, and otherwise removes the
+two unfinished folders. The app never deletes a `vault.previous-<time>`.
+
 ## Versions
 
 The app refuses a vault whose `formatVersion` in `vault.json` is higher than
@@ -172,5 +217,8 @@ only. Its credentials are public, so never use them for a real vault:
 - Recovery key:
   `5FH4-Q6P0-DEEG-5BZT-K1D5-3X10-MA4N-2V42-TC1Y-TKX0-V1F3-1C06-NQHX-07SF`
 
-`test/sample-vault.test.ts` opens it. The sample must never be created again:
-it proves that existing vaults stay readable.
+[`sample.codever-backup`](sample.codever-backup) is a backup of it with the
+same credentials.
+
+`test/sample-vault.test.ts` opens both. They must never be created again: they
+prove that existing vaults and backups stay readable.

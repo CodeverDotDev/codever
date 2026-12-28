@@ -10,7 +10,11 @@
  * renderer, which will display note content, gets only what it needs.
  */
 import path from 'node:path';
-import type { IpcMainEvent, IpcMainInvokeEvent } from 'electron';
+import type {
+  IpcMainEvent,
+  IpcMainInvokeEvent,
+  OpenDialogOptions,
+} from 'electron';
 import {
   app,
   BrowserWindow,
@@ -20,6 +24,7 @@ import {
   Menu,
   powerMonitor,
   protocol,
+  shell,
 } from 'electron';
 import { checkEncryption } from '../core/encryption';
 import { APP_ORIGIN } from './app-protocol';
@@ -118,7 +123,18 @@ const system: SystemActions = {
     return result.canceled ? undefined : result.filePath;
   },
   writeFile: writeFileAtomically,
+  chooseExistingFile: () => choose({ properties: ['openFile'] }),
+  chooseFolder: () =>
+    choose({ properties: ['openDirectory', 'createDirectory'] }),
+  showInFolder: (file) => shell.showItemInFolder(file),
 };
+
+/** The system's own dialog. It belongs to macOS, so the page cannot see it. */
+async function choose(options: OpenDialogOptions): Promise<string | undefined> {
+  const [window] = BrowserWindow.getAllWindows();
+  const result = await dialog.showOpenDialog(window, options);
+  return result.canceled ? undefined : result.filePaths[0];
+}
 
 // The sender of a message is checked because any page loaded in one of our
 // windows could send them.

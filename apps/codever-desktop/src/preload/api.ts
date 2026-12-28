@@ -1,6 +1,11 @@
 import type { VaultErrorCode } from '../core/errors';
 import type { LockPeriod } from '../core/limits';
-import type { NoteBody, NoteInput, NoteMeta } from '../core/note';
+import type {
+  BackupSummary,
+  NoteBody,
+  NoteInput,
+  NoteMeta,
+} from '../core/note';
 import type { NoteFilter } from '../core/search';
 
 /**
@@ -65,6 +70,31 @@ export interface VaultCalls {
 
   /** Copies, and clears the clipboard again after a while. */
   copyText(text: string): Reply<void>;
+
+  getBackupInfo(): Reply<BackupInfo>;
+  /** Hides the reminder for some days. */
+  dismissBackupReminder(): Reply<void>;
+  /** Asks for a file. Returns undefined if the user cancels. */
+  createBackup(): Reply<CopyResult | undefined>;
+
+  /**
+   * Restoring takes three steps: choosing the file, checking it, and replacing
+   * the vault. chooseBackup() returns the file's name without its folder, or
+   * undefined if the user cancels.
+   */
+  chooseBackup(): Reply<string | undefined>;
+  checkBackup(credential: Credential): Reply<BackupSummary>;
+  /** Replaces the vault with the checked backup. Keeps the old files. */
+  restoreBackup(): Reply<VaultState>;
+  cancelRestore(): Reply<void>;
+  /** Shows the replaced vaults in the Finder. */
+  showPreviousVaults(): Reply<void>;
+
+  /**
+   * Saves readable copies in a folder that the user chooses. The passphrase is
+   * needed while the app lock is on.
+   */
+  exportNotes(passphrase?: string): Reply<CopyResult | undefined>;
 }
 
 /**
@@ -96,6 +126,22 @@ export type VaultState =
   /** Opened with the recovery key. Notes stay closed until a passphrase is set. */
   | { kind: 'new-passphrase' }
   | { kind: 'failed'; code: VaultErrorCode };
+
+export interface BackupInfo {
+  /** Missing until the first backup. */
+  lastBackupAt?: string;
+  /** Whether to remind the user of a backup now. */
+  due: boolean;
+  /** How many vaults were replaced by a restore and are still there. */
+  previousVaults: number;
+}
+
+/** How many notes a backup or export contains. */
+export interface CopyResult {
+  notes: number;
+  /** Damaged notes, which were left out. */
+  skipped: number;
+}
 
 export interface NewRecoveryKey {
   recoveryKey: string;

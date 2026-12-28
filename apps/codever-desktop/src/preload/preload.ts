@@ -50,6 +50,19 @@ const api: VaultApi = {
 
   copyText: (text) => ipcRenderer.invoke('vault:copyText', text),
 
+  getBackupInfo: () => ipcRenderer.invoke('vault:getBackupInfo'),
+  dismissBackupReminder: () =>
+    ipcRenderer.invoke('vault:dismissBackupReminder'),
+  createBackup: () => ipcRenderer.invoke('vault:createBackup'),
+  chooseBackup: () => ipcRenderer.invoke('vault:chooseBackup'),
+  checkBackup: (credential) =>
+    ipcRenderer.invoke('vault:checkBackup', credential),
+  restoreBackup: () => ipcRenderer.invoke('vault:restoreBackup'),
+  cancelRestore: () => ipcRenderer.invoke('vault:cancelRestore'),
+  showPreviousVaults: () => ipcRenderer.invoke('vault:showPreviousVaults'),
+  exportNotes: (passphrase) =>
+    ipcRenderer.invoke('vault:exportNotes', passphrase),
+
   onSaveDrafts: (save) => {
     saveDrafts = save;
   },

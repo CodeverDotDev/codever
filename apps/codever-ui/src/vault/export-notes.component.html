@@ -1,0 +1,41 @@
+<h2 class="h4">Export readable notes</h2>
+<p class="alert alert-warning">
+  The exported files are not encrypted. Everyone and every program with access
+  to them can read your notes. Delete them when you no longer need them, and do
+  not save them in a folder that is synced or shared.
+</p>
+<p>
+  You get a new folder with one file per note, and a file "notes.json" with all
+  notes including tags and copyable fields. Unsaved changes are not included.
+</p>
+<form (submit)="$event.preventDefault(); export()">
+  @if (askPassphrase()) {
+    <div class="mb-3">
+      <label class="form-label" for="passphrase">Passphrase</label>
+      <app-passphrase-field>
+        <input
+          id="passphrase"
+          class="form-control"
+          type="password"
+          autocomplete="off"
+          [formControl]="passphrase"
+          appAutofocus
+        />
+      </app-passphrase-field>
+    </div>
+  }
+  @if (action.error()) {
+    <p class="text-danger" role="alert">{{ action.error() }}</p>
+  }
+  <button type="submit" class="btn btn-danger" [disabled]="action.busy()">
+    {{ action.busy() ? 'Please wait…' : 'Export without encryption' }}
+  </button>
+  <button
+    type="button"
+    class="btn btn-link"
+    [disabled]="action.busy()"
+    (click)="cancelled.emit()"
+  >
+    Cancel
+  </button>
+</form>

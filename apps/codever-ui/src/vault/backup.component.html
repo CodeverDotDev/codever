@@ -1,0 +1,101 @@
+@switch (step()) {
+  @case ('setup') {
+    <p class="alert alert-info">
+      A backup needs a passphrase, because the key in your Mac's Keychain does
+      not work on another computer. You choose it once. The vault still opens
+      by itself on this Mac.
+    </p>
+    <app-recovery-key-setup
+      [withPassphrase]="true"
+      (finished)="create()"
+      (cancelled)="show()"
+    />
+  }
+  @case ('restore') {
+    <app-restore-backup (finished)="restored()" (cancelled)="show()" />
+  }
+  @case ('export') {
+    <app-export-notes
+      [askPassphrase]="state().appLock"
+      (finished)="show(undefined, $event)"
+      (cancelled)="show()"
+    />
+  }
+  @default {
+    <h2 class="h4">Backup</h2>
+    @if (info(); as info) {
+      <p>
+        @if (info.lastBackupAt) {
+          Last backup: {{ info.lastBackupAt | date: 'medium' }}
+        } @else {
+          There is no backup yet. Your notes exist only on this computer.
+        }
+      </p>
+    }
+    <p>
+      A backup is one encrypted file with all saved notes, but without unsaved
+      changes. Keep it on another disk or computer. It opens with the
+      passphrase or recovery key you have now, also after you change them.
+    </p>
+    @if (state().hasPassphrase && !state().appLock) {
+      <p>
+        If you are not sure that you remember your passphrase, change it under
+        "Security" first.
+      </p>
+    }
+    <button
+      type="button"
+      class="btn btn-primary"
+      [disabled]="action.busy()"
+      (click)="start()"
+    >
+      {{ action.busy() ? 'Please wait…' : 'Create a backup' }}
+    </button>
+    @if (action.error()) {
+      <p class="text-danger mt-3" role="alert">{{ action.error() }}</p>
+    }
+    <p class="mt-3" role="status">{{ notice() }}</p>
+
+    <h2 class="h4 mt-4">Restore a backup</h2>
+    <p>
+      Replaces the notes on this computer with those of a backup. The current
+      vault is kept in a folder of its own.
+    </p>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      [disabled]="action.busy()"
+      (click)="show('restore')"
+    >
+      Restore a backup
+    </button>
+    @if (info()?.previousVaults) {
+      <p class="mt-3">
+        Vaults that were replaced are still on this computer, encrypted. If you
+        do not need them anymore, you can delete the folders whose names start
+        with "vault.previous".
+        <button
+          type="button"
+          class="btn btn-link p-0 align-baseline"
+          (click)="showPreviousVaults()"
+        >
+          Show in Finder
+        </button>
+      </p>
+    }
+
+    <h2 class="h4 mt-4">Export readable notes</h2>
+    <p>
+      Saves all notes as normal files that other programs can open. They are
+      not encrypted.
+    </p>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      [disabled]="action.busy()"
+      (click)="show('export')"
+    >
+      Export notes
+    </button>
+  }
+}

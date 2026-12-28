@@ -20,6 +20,8 @@ encrypted note apps, and what a later subscription could pay for.
   app, but not read or edited.
 - Let users copy a link to an encrypted note in the desktop app and use it
   elsewhere, for example in a normal Codever note.
+- Say on the download page and in the web editor that sensitive notes belong in
+  the desktop app, and all others in the web app.
 - Refuse every other way to change, share or publish an encrypted note,
   including over MCP.
 - Let users turn sync off and remove everything encrypted from the server.

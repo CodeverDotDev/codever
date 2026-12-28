@@ -28,6 +28,12 @@ const names = [
   'saveDraft',
   'getDraft',
   'discardDraft',
+  'createBackup',
+  'readBackup',
+  'checkBackup',
+  'previousVaults',
+  'checkExportAllowed',
+  'exportNotes',
 ] as const;
 const session = {
   ...Object.fromEntries(names.map((name) => [name, vi.fn()])),
@@ -39,6 +45,9 @@ const system = {
   copy: vi.fn<SystemActions['copy']>(),
   chooseFile: vi.fn<SystemActions['chooseFile']>(),
   writeFile: vi.fn<SystemActions['writeFile']>(),
+  chooseExistingFile: vi.fn<SystemActions['chooseExistingFile']>(),
+  chooseFolder: vi.fn<SystemActions['chooseFolder']>(),
+  showInFolder: vi.fn<SystemActions['showInFolder']>(),
 };
 const calls = createVaultCalls(session as unknown as VaultSession, system);
 const call = (name: string, ...args: unknown[]) => calls.get(name)!(...args);
@@ -66,6 +75,9 @@ it.each<[(typeof names)[number], ...unknown[]]>([
   ['turnOffAppLock'],
   ['setLockPeriod', 2],
   ['setLockPeriod', '5'],
+  ['checkBackup', 'text'],
+  ['checkBackup', { recoveryKey: 1 }],
+  ['exportNotes', 1],
   ['getNote', '../vault'],
   ['getNote', ID.toUpperCase()],
   ['saveNote', undefined],
@@ -188,4 +200,49 @@ it('copies only text', async () => {
   expect(system.copy).not.toHaveBeenCalled();
   expect(await call('copyText', 'x')).toMatchObject({ ok: true });
   expect(system.copy).toHaveBeenCalledWith('x');
+});
+
+it('chooses files itself and never tells the page their folder', async () => {
+  system.chooseFile.mockResolvedValueOnce('/disk/my backup');
+  session.createBackup.mockResolvedValue({ notes: 1, skipped: 0 });
+  expect(await call('createBackup', '/from/the/page')).toEqual({
+    ok: true,
+    value: { notes: 1, skipped: 0 },
+  });
+  expect(session.createBackup).toHaveBeenCalledWith('/disk/my backup');
+
+  system.chooseExistingFile.mockResolvedValueOnce('/disk/my backup');
+  expect(await call('chooseBackup', '/from/the/page')).toEqual({
+    ok: true,
+    value: 'my backup',
+  });
+  expect(session.readBackup).toHaveBeenCalledWith('/disk/my backup');
+
+  session.previousVaults.mockResolvedValue(['/a/old', '/a/new']);
+  expect(await call('showPreviousVaults')).toEqual({ ok: true });
+  expect(system.showInFolder).toHaveBeenCalledWith('/a/new');
+});
+
+it('does nothing when the user cancels a dialog', async () => {
+  for (const name of ['createBackup', 'chooseBackup', 'exportNotes']) {
+    expect(await call(name)).toEqual({ ok: true, value: undefined });
+  }
+  expect(session.createBackup).not.toHaveBeenCalled();
+  expect(session.readBackup).not.toHaveBeenCalled();
+  expect(session.exportNotes).not.toHaveBeenCalled();
+});
+
+it('asks for an export folder only with the right passphrase', async () => {
+  session.checkExportAllowed.mockRejectedValueOnce(
+    new VaultError('wrong-passphrase')
+  );
+  expect(await call('exportNotes', 'wrong')).toEqual({
+    ok: false,
+    code: 'wrong-passphrase',
+  });
+  expect(system.chooseFolder).not.toHaveBeenCalled();
+
+  system.chooseFolder.mockResolvedValueOnce('/disk');
+  await call('exportNotes', 'right');
+  expect(session.exportNotes).toHaveBeenCalledWith('/disk', 'right');
 });
