@@ -51,6 +51,17 @@ const content = () => root().querySelector('.vault-note');
 beforeEach(prepare);
 afterEach(() => vi.useRealTimers());
 
+it('says in an empty vault what belongs in it', async () => {
+  await show(open());
+  expect(text()).toContain('for notes that nobody else should read');
+  expect(root().querySelector('a').href).toBe('https://www.codever.dev/');
+
+  type('Search all notes', 'something');
+  await settle();
+  expect(text()).toContain('No note matches.');
+  expect(text()).not.toContain('nobody else should read');
+});
+
 describe('note', () => {
   it('shows Markdown, tags and a reference', async () => {
     await openBank({

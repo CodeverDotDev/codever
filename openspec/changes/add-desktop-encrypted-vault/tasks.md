@@ -85,6 +85,8 @@
   changed clipboard content
 - [x] 4.9 Report damaged notes; verify with a test that alters one file and
   opens the others
+- [x] 4.10 Say in an empty vault which notes belong in it and which in the web
+  app; verify with a component test
 
 ## 5. Backup and export
 
@@ -115,7 +117,8 @@
   developer, that an updated build still opens the vault from the Keychain,
   and that the script from task 1.7, extended by loading a foreign library,
   passes on the signed build
-- [ ] 6.6 Write the user guide, covering recovery, backups, FileVault and what
+- [ ] 6.6 Write the user guide, covering which notes belong in the vault, in
+  the web app or in a password manager, recovery, backups, FileVault and what
   is not protected with and without the app lock, and add the app to
   `AGENTS.md`; verify by following the guide from installation to restore
 - [ ] 6.7 Test the signed build from task 6.5 in the App Sandbox of macOS;

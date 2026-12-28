@@ -31,6 +31,11 @@ Confirmed with the user on 2026-12-25:
 - Once sync exists, title and tags are readable online so that they stay
   searchable there. All other note data stays encrypted.
 
+Confirmed on 2026-12-28:
+
+- The app is meant only for sensitive notes. All others belong in the web app,
+  and the app says so.
+
 Confirmed on 2026-12-27:
 
 - The vault key is kept in the Keychain by default, and the passphrase lock

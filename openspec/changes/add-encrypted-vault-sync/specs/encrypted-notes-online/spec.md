@@ -165,6 +165,22 @@ or URL.
   an encrypted note
 - **THEN** no editor opens and the locked note is shown
 
+### Requirement: Explain where sensitive notes belong
+
+Once the desktop app is public, its download page SHALL say that it is meant
+only for sensitive notes and that all others belong in the web app. The
+editor for normal notes SHALL have a short hint that sensitive notes belong
+in the desktop app, with a link to that page.
+
+#### Scenario: Download page
+- **WHEN** a user opens the download page
+- **THEN** it says which notes belong in the desktop app before it offers the
+  download
+
+#### Scenario: Normal note
+- **WHEN** a user creates or edits a normal note
+- **THEN** the editor shows the hint, and saving works as before
+
 ### Requirement: Links to encrypted notes in normal notes
 
 A link to an encrypted note that was copied in the desktop app SHALL stay

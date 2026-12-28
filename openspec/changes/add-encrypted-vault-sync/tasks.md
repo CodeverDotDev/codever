@@ -55,6 +55,8 @@
 - [ ] 4.5 Allow links to encrypted notes in the content of normal notes;
   verify with unit tests that this exact form is kept and that other schemes
   and forms are still removed
+- [ ] 4.6 Say on the download page which notes belong in the desktop app, and
+  add a short hint to the editor for normal notes; verify with component tests
 
 ## 5. Desktop login
 
