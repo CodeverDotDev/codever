@@ -21,6 +21,11 @@
   builder), `npm run lint`, `npm run build` / `npm run build:aot`, and
   `npm run e2e:public` (Playwright, public pages, also run in CI) or
   `npm run e2e` (all; start infrastructure and the API first).
+- Desktop app (`apps/codever-desktop`, Electron, see its `README.md`): run
+  `npm run test-desktop` from the root, on a Mac, before opening or updating a
+  pull request that changes it or `apps/codever-ui/src/vault`. CI doesn't run
+  the tests in the real app on pull requests, so nothing else catches a
+  failure there.
 - For a backend port conflict, find the process using port 3000 and terminate it before rerunning `npm run debug`. Attach an IDE Node debugger to nodemon’s inspect process.
 
 ## Checking a change in the running app
