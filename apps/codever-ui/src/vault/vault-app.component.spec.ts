@@ -1,103 +1,37 @@
-import { provideZoneChangeDetection } from '@angular/core';
-import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
-import type { VaultErrorCode } from '../../../codever-desktop/src/core/errors';
-import type { VaultState } from '../../../codever-desktop/src/preload/api';
-import { VaultAppComponent } from './vault-app.component';
-import { VAULT_API } from './vault.service';
+import { beforeEach, describe, expect, it } from 'vitest';
+import {
+  api,
+  click,
+  fail,
+  field,
+  findButton,
+  ok,
+  open,
+  prepare,
+  root,
+  settle,
+  show,
+  text,
+  type,
+} from './testing';
 
 const RECOVERY_KEY = 'AAAA-BBBB-CCCC';
 const PASSPHRASE = 'a long passphrase';
 
-const ok = async (value?: unknown) => ({ ok: true, value });
-const fail = async (code: VaultErrorCode) => ({ ok: false, code });
-const open = (changes = {}): VaultState => ({
-  kind: 'open',
-  hasPassphrase: false,
-  appLock: false,
-  lockAfterMinutes: 5,
-  keyNotSaved: false,
-  ...changes,
-});
-
-// Stands in for the main process, which has tests of its own. Each test says
-// what it answers.
-const createApi = () => ({
-  getState: vi.fn(),
-  retry: vi.fn(),
-  unlock: vi.fn(),
-  lock: vi.fn(),
-  beginSetup: vi.fn(),
-  beginRecoveryKey: vi.fn(),
-  confirmRecoveryKey: vi.fn(),
-  cancelRecoveryKey: vi.fn(),
-  copyRecoveryKey: vi.fn(() => ok()),
-  saveRecoveryKey: vi.fn(() => ok(true)),
-  changePassphrase: vi.fn(),
-  turnOnAppLock: vi.fn(),
-  turnOffAppLock: vi.fn(),
-  setLockPeriod: vi.fn(),
-});
-
-let api: ReturnType<typeof createApi>;
-let fixture: ComponentFixture<VaultAppComponent>;
-
-const root = () => fixture.nativeElement as HTMLElement;
-const text = () => root().textContent.replace(/\s+/g, ' ');
-
-async function settle(): Promise<void> {
-  fixture.detectChanges();
-  await fixture.whenStable();
-  fixture.detectChanges();
+/** An open vault shows the notes first. The app lock is on another tab. */
+async function expectAppLock(state: 'on' | 'off'): Promise<void> {
+  await click('Security');
+  expect(text()).toContain(`The app lock is ${state}.`);
 }
 
-async function show(state: VaultState): Promise<void> {
-  api.getState.mockReturnValue(ok(state));
-  fixture = TestBed.createComponent(VaultAppComponent);
-  await settle();
-}
-
-const findButton = (label: string) =>
-  [...root().querySelectorAll('button')].find(
-    (button) => button.textContent.trim() === label
-  );
-
-async function click(label: string): Promise<void> {
-  const button = findButton(label);
-  expect(button, `button "${label}"`).toBeDefined();
-  button.click();
-  await settle();
-}
-
-/** Finds a field by its label, as a user does. */
-function type(label: string, value: string): void {
-  const element = [...root().querySelectorAll('label')].find((candidate) =>
-    candidate.textContent.trim().startsWith(label)
-  );
-  expect(element, `field "${label}"`).toBeDefined();
-  const field = root().querySelector<HTMLInputElement>(
-    `#${element.getAttribute('for')}`
-  );
-  field.value = value;
-  field.dispatchEvent(new Event('input'));
-}
-
-beforeEach(() => {
-  api = createApi();
-  TestBed.configureTestingModule({
-    providers: [
-      provideZoneChangeDetection(),
-      { provide: VAULT_API, useValue: api },
-    ],
-  });
-});
+beforeEach(prepare);
 
 describe('start', () => {
   it('shows an open vault and that there is no backup', async () => {
     await show(open());
     expect(text()).toContain('only on this computer until you make a backup');
-    expect(text()).toContain('The app lock is off.');
-    expect(root().querySelector('input')).toBeNull();
+    expect(root().querySelector('[type=password]')).toBeNull();
+    await expectAppLock('off');
   });
 
   it('explains a problem and tries again', async () => {
@@ -105,7 +39,7 @@ describe('start', () => {
     expect(text()).toContain('The Keychain of this Mac cannot be used.');
     api.retry.mockReturnValue(ok(open()));
     await click('Try again');
-    expect(text()).toContain('The app lock is off.');
+    await expectAppLock('off');
   });
 });
 
@@ -115,6 +49,7 @@ describe('setup', () => {
     api.beginSetup.mockReturnValue(
       ok({ recoveryKey: RECOVERY_KEY, requestedGroup: 2 })
     );
+    await click('Security');
     await click('Turn on the app lock');
   });
 
@@ -146,7 +81,7 @@ describe('setup', () => {
     await click('Finish');
     expect(api.confirmRecoveryKey).toHaveBeenCalledWith('BBBB');
     expect(api.turnOnAppLock).toHaveBeenCalledTimes(1);
-    expect(text()).toContain('The app lock is on.');
+    await expectAppLock('on');
     expect(text()).not.toContain(RECOVERY_KEY);
   });
 
@@ -186,7 +121,7 @@ describe('setup', () => {
     expect(api.cancelRecoveryKey).toHaveBeenCalledTimes(1);
     expect(api.confirmRecoveryKey).not.toHaveBeenCalled();
     expect(api.turnOnAppLock).not.toHaveBeenCalled();
-    expect(text()).toContain('The app lock is off.');
+    await expectAppLock('off');
   });
 });
 
@@ -206,7 +141,35 @@ describe('locked vault', () => {
     type('Passphrase', PASSPHRASE);
     await click('Unlock');
     expect(api.unlock).toHaveBeenLastCalledWith({ passphrase: PASSPHRASE });
-    expect(text()).toContain('The app lock is on.');
+    await expectAppLock('on');
+  });
+
+  it('shows the passphrase on request until it is submitted', async () => {
+    const input = field('Passphrase') as HTMLInputElement;
+    const clickEye = async (label: string) => {
+      field(label).click();
+      await settle();
+    };
+    expect(input.type).toBe('password');
+    type('Passphrase', PASSPHRASE);
+    await clickEye('Show passphrase');
+    expect(input.type).toBe('text');
+    expect(input.value).toBe(PASSPHRASE);
+    expect(api.unlock).not.toHaveBeenCalled();
+    await clickEye('Hide passphrase');
+    expect(input.type).toBe('password');
+
+    await clickEye('Show passphrase');
+    window.dispatchEvent(new Event('blur'));
+    await settle();
+    expect(input.type).toBe('password');
+
+    await clickEye('Show passphrase');
+    api.unlock.mockReturnValueOnce(fail('wrong-passphrase'));
+    await click('Unlock');
+    expect(api.unlock).toHaveBeenCalledWith({ passphrase: PASSPHRASE });
+    expect(input.type).toBe('password');
+    expect(field('Show passphrase')).toBeDefined();
   });
 
   it('asks for a new passphrase after the recovery key', async () => {
@@ -235,7 +198,7 @@ describe('locked vault', () => {
     type('Repeat new passphrase', PASSPHRASE);
     await click('Save and open the vault');
     expect(api.changePassphrase).toHaveBeenCalledWith(PASSPHRASE);
-    expect(text()).toContain('The app lock is on.');
+    await expectAppLock('on');
   });
 });
 
@@ -246,7 +209,7 @@ describe('missing key', () => {
     api.unlock.mockReturnValue(ok(open({ hasPassphrase: true })));
     type('Passphrase', PASSPHRASE);
     await click('Open');
-    expect(text()).toContain('The app lock is off.');
+    await expectAppLock('off');
   });
 
   it('explains when nothing can open the vault, and tries again', async () => {
@@ -255,7 +218,7 @@ describe('missing key', () => {
     expect(root().querySelector('input')).toBeNull();
     api.retry.mockReturnValue(ok(open()));
     await click('Try the Keychain again');
-    expect(text()).toContain('The app lock is off.');
+    await expectAppLock('off');
   });
 
   it('says so if the key could not be saved again', async () => {
@@ -269,7 +232,13 @@ describe('settings', () => {
 
   it('ask for the current passphrase only with the app lock on', async () => {
     await show(locked);
+    await click('Security');
     await click('Change the passphrase');
+    // Each field has its own eye.
+    expect(root().querySelectorAll('[type=password]').length).toBe(3);
+    field('Show passphrase').click();
+    await settle();
+    expect(root().querySelectorAll('[type=password]').length).toBe(2);
     api.changePassphrase.mockReturnValueOnce(fail('wrong-passphrase'));
     type('Current passphrase', 'wrong');
     type('New passphrase', PASSPHRASE);
@@ -283,6 +252,7 @@ describe('settings', () => {
     expect(text()).toContain('The passphrase was changed.');
 
     await show(open({ hasPassphrase: true }));
+    await click('Security');
     await click('Change the passphrase');
     expect(text()).toContain('Backups you made earlier still open');
     expect(root().querySelector('#current')).toBeNull();
@@ -290,6 +260,7 @@ describe('settings', () => {
 
   it('replace the recovery key', async () => {
     await show(locked);
+    await click('Security');
     await click('Replace the recovery key');
     api.beginRecoveryKey.mockReturnValue(
       ok({ recoveryKey: RECOVERY_KEY, requestedGroup: 1 })
@@ -307,6 +278,7 @@ describe('settings', () => {
 
   it('turn the app lock off with the passphrase', async () => {
     await show(locked);
+    await click('Security');
     await click('Turn off the app lock');
     api.turnOffAppLock.mockReturnValueOnce(fail('wrong-passphrase'));
     type('Passphrase', 'wrong');
@@ -314,11 +286,12 @@ describe('settings', () => {
     expect(text()).toContain('This passphrase is wrong.');
     api.turnOffAppLock.mockReturnValueOnce(ok(open({ hasPassphrase: true })));
     await click('Turn off');
-    expect(text()).toContain('The app lock is off.');
+    await expectAppLock('off');
   });
 
   it('change the period and lock on request', async () => {
     await show(locked);
+    await click('Security');
     const select = root().querySelector('select');
     expect(select.value).toBe('5');
     expect([...select.options].map((option) => option.value)).toEqual([

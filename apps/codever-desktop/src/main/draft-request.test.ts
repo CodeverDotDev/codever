@@ -1,0 +1,42 @@
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+import { DraftRequest } from './draft-request';
+
+beforeEach(() => void vi.useFakeTimers());
+afterEach(() => vi.useRealTimers());
+
+it('waits for the answer of the page', async () => {
+  const request = new DraftRequest(() => true);
+  const done = vi.fn();
+  const waiting = request.send().then(done);
+  await vi.advanceTimersByTimeAsync(500);
+  expect(done).not.toHaveBeenCalled();
+  request.answered();
+  await waiting;
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('goes on after a second without an answer', async () => {
+  const request = new DraftRequest(() => true);
+  const done = vi.fn();
+  void request.send().then(done);
+  await vi.advanceTimersByTimeAsync(999);
+  expect(done).not.toHaveBeenCalled();
+  await vi.advanceTimersByTimeAsync(1);
+  expect(done).toHaveBeenCalled();
+});
+
+it('does not wait without a page', async () => {
+  await new DraftRequest(() => false).send();
+  expect(vi.getTimerCount()).toBe(0);
+});
+
+it('asks once for calls at the same time, and again later', async () => {
+  const ask = vi.fn(() => true);
+  const request = new DraftRequest(ask);
+  const both = Promise.all([request.send(), request.send()]);
+  expect(ask).toHaveBeenCalledTimes(1);
+  request.answered();
+  await both;
+  void request.send();
+  expect(ask).toHaveBeenCalledTimes(2);
+});

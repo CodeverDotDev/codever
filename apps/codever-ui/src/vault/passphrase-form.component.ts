@@ -8,6 +8,7 @@ import {
 import { FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
 import { PASSPHRASE_MIN_LENGTH } from '../../../codever-desktop/src/core/limits';
 import { AutofocusDirective } from './autofocus.directive';
+import { PassphraseFieldComponent } from './passphrase-field.component';
 
 export interface NewPassphrase {
   passphrase: string;
@@ -21,68 +22,8 @@ export interface NewPassphrase {
  */
 @Component({
   selector: 'app-passphrase-form',
-  imports: [ReactiveFormsModule, AutofocusDirective],
-  template: `
-    <form [formGroup]="form" (ngSubmit)="submit()">
-      @if (askCurrent()) {
-        <div class="mb-3">
-          <label class="form-label" for="current">Current passphrase</label>
-          <input
-            id="current"
-            class="form-control"
-            type="password"
-            autocomplete="off"
-            formControlName="current"
-            appAutofocus
-          />
-        </div>
-      }
-      <div class="mb-3">
-        <label class="form-label" for="passphrase">New passphrase</label>
-        <input
-          id="passphrase"
-          class="form-control"
-          type="password"
-          autocomplete="off"
-          aria-describedby="passphrase-help"
-          formControlName="passphrase"
-          [appAutofocus]="!askCurrent()"
-        />
-        <div id="passphrase-help" class="form-text">
-          At least {{ minLength }} characters. Several random words are easier
-          to remember than a short passphrase with special characters.
-        </div>
-      </div>
-      <div class="mb-3">
-        <label class="form-label" for="repeated">Repeat new passphrase</label>
-        <input
-          id="repeated"
-          class="form-control"
-          type="password"
-          autocomplete="off"
-          formControlName="repeated"
-        />
-      </div>
-      @if (mismatch() || error()) {
-        <p class="text-danger" role="alert">
-          {{ mismatch() ? 'The two entries are different.' : error() }}
-        </p>
-      }
-      <button type="submit" class="btn btn-primary" [disabled]="busy()">
-        {{ busy() ? 'Please wait…' : submitLabel() }}
-      </button>
-      @if (canCancel()) {
-        <button
-          type="button"
-          class="btn btn-link"
-          [disabled]="busy()"
-          (click)="cancelled.emit()"
-        >
-          Cancel
-        </button>
-      }
-    </form>
-  `,
+  imports: [ReactiveFormsModule, AutofocusDirective, PassphraseFieldComponent],
+  templateUrl: './passphrase-form.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class PassphraseFormComponent {

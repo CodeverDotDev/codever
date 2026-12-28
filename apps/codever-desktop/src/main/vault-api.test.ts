@@ -23,6 +23,11 @@ const names = [
   'setLockPeriod',
   'getNote',
   'saveNote',
+  'listNotes',
+  'deleteNote',
+  'saveDraft',
+  'getDraft',
+  'discardDraft',
 ] as const;
 const session = {
   ...Object.fromEntries(names.map((name) => [name, vi.fn()])),
@@ -31,7 +36,7 @@ const session = {
   pendingRecoveryKey: ReturnType<typeof vi.fn>;
 };
 const system = {
-  copy: vi.fn(),
+  copy: vi.fn<SystemActions['copy']>(),
   chooseFile: vi.fn<SystemActions['chooseFile']>(),
   writeFile: vi.fn<SystemActions['writeFile']>(),
 };
@@ -72,6 +77,17 @@ it.each<[(typeof names)[number], ...unknown[]]>([
   ['saveNote', { ...note, contentType: 'html' }],
   ['saveNote', { ...note, reference: {} }],
   ['saveNote', { ...note, copyableFields: [{ label: 'x' }] }],
+  ['saveNote', { ...note, content: ' ' }],
+  ['saveNote', { ...note, contentType: 'notebook', notebookContent: '{}' }],
+  ['listNotes', 'text'],
+  ['listNotes', { text: 1 }],
+  ['listNotes', { text: 'x'.repeat(1001) }],
+  ['listNotes', { tag: ['x'] }],
+  ['deleteNote', '../vault'],
+  ['saveDraft', { ...note, title: undefined }],
+  ['saveDraft', { ...note, id: '../vault' }],
+  ['getDraft', '../vault'],
+  ['discardDraft', undefined],
 ])('%s refuses invalid input %#', async (name, ...args) => {
   expect(await call(name, ...args)).toEqual({
     ok: false,
@@ -142,4 +158,34 @@ it('saves no recovery key if the vault locked in the meantime', async () => {
     code: 'setup-missing',
   });
   expect(system.writeFile).not.toHaveBeenCalled();
+});
+
+it('accepts a draft that could not be saved as a note', async () => {
+  session.saveDraft.mockResolvedValue(ID);
+  const draft = { ...note, title: '', content: 'x'.repeat(100_001) };
+  expect(await call('saveDraft', draft)).toEqual({ ok: true, value: ID });
+  expect(session.saveDraft).toHaveBeenCalledWith(draft);
+});
+
+it('takes the text of a notebook from the notebook itself', async () => {
+  const notebookContent = JSON.stringify({
+    cells: [{ cell_type: 'code', source: ['a = 1\n', 'b = 2'] }],
+  });
+  await call('saveNote', {
+    ...note,
+    contentType: 'notebook',
+    notebookContent,
+    content: 'something else',
+  });
+  expect(session.saveNote.mock.calls[0][0]).toMatchObject({
+    content: 'a = 1\nb = 2',
+    notebookContent,
+  });
+});
+
+it('copies only text', async () => {
+  expect(await call('copyText', { text: 'x' })).toMatchObject({ ok: false });
+  expect(system.copy).not.toHaveBeenCalled();
+  expect(await call('copyText', 'x')).toMatchObject({ ok: true });
+  expect(system.copy).toHaveBeenCalledWith('x');
 });

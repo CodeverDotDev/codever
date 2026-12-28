@@ -2,6 +2,7 @@ import { inject, Injectable, InjectionToken, signal } from '@angular/core';
 // Only types come from here. They are gone after compiling, so no code of the
 // main process gets into the page.
 import type { VaultErrorCode } from '../../../codever-desktop/src/core/errors';
+import type { NoteFilter } from '../../../codever-desktop/src/core/search';
 import type {
   Reply,
   VaultApi,
@@ -45,6 +46,16 @@ export class VaultService {
   private readonly currentState = signal<VaultState | undefined>(undefined);
   /** Undefined until the main process has answered for the first time. */
   readonly state = this.currentState.asReadonly();
+
+  /** The current search. It is kept while a note is open. */
+  readonly filter = signal<NoteFilter>({});
+
+  /** Set by the editor while it is open. Keeps its changes as a draft. */
+  saveChanges?: () => Promise<void>;
+
+  constructor() {
+    this.api.onSaveDrafts(async () => this.saveChanges?.());
+  }
 
   /** For all calls that return the new state. */
   async update(reply: Reply<VaultState>): Promise<void> {

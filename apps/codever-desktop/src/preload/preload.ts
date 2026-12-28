@@ -12,6 +12,8 @@ import type { VaultApi } from './api';
 //
 // The arguments are not checked here but in the main process
 // (src/main/vault-api.ts), because this script runs in the page's process.
+let saveDrafts: (() => Promise<void>) | undefined;
+
 const api: VaultApi = {
   getState: () => ipcRenderer.invoke('vault:getState'),
   retry: () => ipcRenderer.invoke('vault:retry'),
@@ -36,10 +38,32 @@ const api: VaultApi = {
   setLockPeriod: (minutes) =>
     ipcRenderer.invoke('vault:setLockPeriod', minutes),
 
-  listNotes: () => ipcRenderer.invoke('vault:listNotes'),
+  listNotes: (filter) => ipcRenderer.invoke('vault:listNotes', filter),
   getNote: (id) => ipcRenderer.invoke('vault:getNote', id),
   saveNote: (note) => ipcRenderer.invoke('vault:saveNote', note),
+  deleteNote: (id) => ipcRenderer.invoke('vault:deleteNote', id),
+
+  saveDraft: (note) => ipcRenderer.invoke('vault:saveDraft', note),
+  listDrafts: () => ipcRenderer.invoke('vault:listDrafts'),
+  getDraft: (id) => ipcRenderer.invoke('vault:getDraft', id),
+  discardDraft: (id) => ipcRenderer.invoke('vault:discardDraft', id),
+
+  copyText: (text) => ipcRenderer.invoke('vault:copyText', text),
+
+  onSaveDrafts: (save) => {
+    saveDrafts = save;
+  },
 };
+
+// The main process asks, and this answers when the page is done. Without an
+// answer, for example from a page that hangs, it goes on after a second.
+ipcRenderer.on('vault:saveDrafts', async () => {
+  try {
+    await saveDrafts?.();
+  } finally {
+    ipcRenderer.send('vault:draftsSaved');
+  }
+});
 
 // Makes the functions available to Angular as window.vault. contextBridge
 // copies values between the two worlds, so the page gets no access to Electron.

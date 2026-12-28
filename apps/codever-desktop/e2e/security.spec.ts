@@ -43,6 +43,13 @@ test('the page has no access to Node or Electron', async ({ page }) => {
     'listNotes',
     'getNote',
     'saveNote',
+    'deleteNote',
+    'saveDraft',
+    'listDrafts',
+    'getDraft',
+    'discardDraft',
+    'copyText',
+    'onSaveDrafts',
   ]);
 });
 

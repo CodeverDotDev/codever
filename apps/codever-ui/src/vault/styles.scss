@@ -1,0 +1,42 @@
+// Styles for rendered notes. The web app has the same rules in src/styles.scss,
+// which contains too much else to be included here.
+
+.vault-note {
+  overflow-wrap: anywhere;
+
+  img {
+    max-width: 100%;
+    height: auto;
+  }
+
+  // The highlight.js theme has its own dark background.
+  pre:has(code.hljs) {
+    background-color: transparent;
+    padding: 0;
+  }
+
+  table {
+    margin-bottom: 1rem;
+
+    th,
+    td {
+      border: 1px solid var(--bs-border-color);
+      padding: 0.25rem 0.5rem;
+    }
+  }
+
+  li.note-task-list-item {
+    list-style: none;
+    margin-left: -1.2em;
+  }
+
+  input.note-task-checkbox {
+    margin-right: 0.4rem;
+    vertical-align: middle;
+  }
+
+  // Unchecks a list. Task lists are changed in the editor here.
+  button.note-task-reset {
+    display: none;
+  }
+}

@@ -1,4 +1,5 @@
 import { signal } from '@angular/core';
+import type { Messages } from './messages';
 import { errorMessage } from './messages';
 import { VaultFailure } from './vault.service';
 
@@ -11,6 +12,9 @@ export class Action {
   readonly busy = signal(false);
   readonly error = signal('');
 
+  /** `messages` replaces general texts by ones that fit the screen better. */
+  constructor(private readonly messages: Messages = {}) {}
+
   /** Ignores a second click while the first one is still running. */
   async run(task: () => Promise<void>): Promise<void> {
     if (this.busy()) {
@@ -21,11 +25,15 @@ export class Action {
     try {
       await task();
     } catch (error) {
-      this.error.set(
-        errorMessage(error instanceof VaultFailure ? error.code : undefined)
-      );
+      this.fail(error);
     } finally {
       this.busy.set(false);
     }
+  }
+
+  /** Shows an error of something that did not use run(). */
+  fail(error: unknown): void {
+    const code = error instanceof VaultFailure ? error.code : undefined;
+    this.error.set((code && this.messages[code]) || errorMessage(code));
   }
 }

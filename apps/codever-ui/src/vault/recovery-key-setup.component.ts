@@ -10,6 +10,7 @@ import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import type { NewRecoveryKey } from '../../../codever-desktop/src/preload/api';
 import { Action } from './action';
 import { AutofocusDirective } from './autofocus.directive';
+import { PassphraseFieldComponent } from './passphrase-field.component';
 import type { NewPassphrase } from './passphrase-form.component';
 import { PassphraseFormComponent } from './passphrase-form.component';
 import { unwrap, VaultService } from './vault.service';
@@ -24,143 +25,13 @@ import { unwrap, VaultService } from './vault.service';
  */
 @Component({
   selector: 'app-recovery-key-setup',
-  imports: [ReactiveFormsModule, AutofocusDirective, PassphraseFormComponent],
-  template: `
-    @if (!created()) {
-      @if (withPassphrase()) {
-        <h2 class="h4">Set up a passphrase and recovery key</h2>
-        <p>
-          Codever does not know your passphrase and cannot reset it. In the next
-          step you get a recovery key for the case that you forget it.
-        </p>
-        <app-passphrase-form
-          submitLabel="Continue"
-          [busy]="action.busy()"
-          [error]="action.error()"
-          (submitted)="begin($event)"
-          (cancelled)="cancel()"
-        />
-      } @else {
-        <h2 class="h4">Replace the recovery key</h2>
-        <p>
-          The old recovery key stops working once you have confirmed the new
-          one. Backups you made earlier still open with the old one.
-        </p>
-        <form (submit)="$event.preventDefault(); beginReplacing()">
-          @if (askCurrent()) {
-            <div class="mb-3">
-              <label class="form-label" for="current">Current passphrase</label>
-              <input
-                id="current"
-                class="form-control"
-                type="password"
-                autocomplete="off"
-                [formControl]="current"
-                appAutofocus
-              />
-            </div>
-          }
-          @if (action.error()) {
-            <p class="text-danger" role="alert">{{ action.error() }}</p>
-          }
-          <button
-            type="submit"
-            class="btn btn-primary"
-            [disabled]="action.busy()"
-          >
-            {{ action.busy() ? 'Please wait…' : 'Create a new recovery key' }}
-          </button>
-          <button
-            type="button"
-            class="btn btn-link"
-            [disabled]="action.busy()"
-            (click)="cancel()"
-          >
-            Cancel
-          </button>
-        </form>
-      }
-    } @else if (!confirming()) {
-      <h2 class="h4">Your recovery key</h2>
-      <p>
-        It opens your vault if you forget the passphrase. Print it or write it
-        down, and keep it in a safe place, not only on this computer.
-        <strong>
-          If you lose both, nobody can open your notes, not even Codever.
-        </strong>
-      </p>
-      <p class="border rounded p-3 font-monospace fs-5" data-recovery-key>
-        {{ created()?.recoveryKey }}
-      </p>
-      <p>
-        <button
-          type="button"
-          class="btn btn-outline-secondary me-2"
-          (click)="copy()"
-        >
-          Copy
-        </button>
-        <button
-          type="button"
-          class="btn btn-outline-secondary"
-          (click)="save()"
-        >
-          Save as a text file
-        </button>
-        <span class="ms-2" role="status">{{ notice() }}</span>
-      </p>
-      @if (action.error()) {
-        <p class="text-danger" role="alert">{{ action.error() }}</p>
-      }
-      <button
-        type="button"
-        class="btn btn-primary"
-        (click)="confirming.set(true)"
-      >
-        I have saved it
-      </button>
-      <button type="button" class="btn btn-link" (click)="cancel()">
-        Cancel
-      </button>
-    } @else {
-      <h2 class="h4">Check your recovery key</h2>
-      <form (submit)="$event.preventDefault(); confirm()">
-        <div class="mb-3">
-          <label class="form-label" for="group">
-            Enter group {{ created()?.requestedGroup }} of your recovery key
-          </label>
-          <input
-            id="group"
-            class="form-control font-monospace"
-            autocomplete="off"
-            autocapitalize="characters"
-            aria-describedby="group-help"
-            [formControl]="group"
-            appAutofocus
-          />
-          <div id="group-help" class="form-text">
-            A group is 4 characters between two dashes.
-          </div>
-        </div>
-        @if (action.error()) {
-          <p class="text-danger" role="alert">{{ action.error() }}</p>
-        }
-        <button
-          type="submit"
-          class="btn btn-primary"
-          [disabled]="action.busy()"
-        >
-          Finish
-        </button>
-        <button type="button" class="btn btn-link" (click)="showAgain()">
-          Show the key again
-        </button>
-        <button type="button" class="btn btn-link" (click)="cancel()">
-          Cancel
-        </button>
-      </form>
-    }
-  `,
+  imports: [
+    ReactiveFormsModule,
+    AutofocusDirective,
+    PassphraseFieldComponent,
+    PassphraseFormComponent,
+  ],
+  templateUrl: './recovery-key-setup.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class RecoveryKeySetupComponent {
@@ -196,7 +67,7 @@ export class RecoveryKeySetupComponent {
   copy(): Promise<void> {
     return this.action.run(async () => {
       await unwrap(this.vault.api.copyRecoveryKey());
-      this.notice.set('Copied');
+      this.notice.set('Copied. The clipboard is cleared after 60 seconds.');
     });
   }
 

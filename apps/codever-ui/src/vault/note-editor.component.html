@@ -1,0 +1,165 @@
+<h2 class="h4">{{ heading() }}</h2>
+<form [formGroup]="form" (ngSubmit)="save()">
+  <div class="mb-3">
+    <label class="form-label" for="title">Title</label>
+    <input
+      id="title"
+      class="form-control"
+      autocomplete="off"
+      aria-describedby="privacy"
+      formControlName="title"
+      appAutofocus
+    />
+  </div>
+  <div class="mb-3">
+    <label class="form-label" for="tags">Tags</label>
+    <input
+      id="tags"
+      class="form-control"
+      autocomplete="off"
+      aria-describedby="tags-help privacy"
+      formControlName="tags"
+    />
+    <div id="tags-help" class="form-text">
+      Separated by commas, at most {{ limits.tags }}.
+    </div>
+    <div id="privacy" class="alert alert-info mt-2 mb-0 py-2">
+      Title and tags are encrypted on this computer. If you sync the note in
+      the future, they will be readable online. Put sensitive data into the
+      content or the copyable fields.
+    </div>
+  </div>
+  @if (isNotebook) {
+    <p>
+      The notebook {{ initial().sourceFileName }} is part of this note. Its
+      content cannot be edited here.
+    </p>
+  } @else {
+    <div class="mb-3">
+      <label class="form-label" for="content">Content (Markdown)</label>
+      <textarea
+        id="content"
+        class="form-control font-monospace"
+        rows="14"
+        aria-describedby="content-help"
+        formControlName="content"
+      ></textarea>
+      <div id="content-help" class="form-text">
+        {{ form.controls.content.value.length.toLocaleString('en-US') }} of
+        {{ limits.content.toLocaleString('en-US') }} characters
+      </div>
+    </div>
+  }
+  <fieldset class="mb-3" formArrayName="copyableFields">
+    <legend class="fs-6">Copyable fields</legend>
+    <p class="form-text mt-0">
+      For values you want to copy with one click, such as a password or an
+      account number. They are removed from the clipboard after 60 seconds.
+    </p>
+    @for (field of fields.controls; track field; let index = $index) {
+      <div class="row g-2 mb-2" [formGroupName]="index">
+        <div class="col-4">
+          <input
+            class="form-control"
+            autocomplete="off"
+            placeholder="Label"
+            [attr.aria-label]="'Label of field ' + (index + 1)"
+            formControlName="label"
+          />
+        </div>
+        <div class="col">
+          <input
+            class="form-control"
+            autocomplete="off"
+            placeholder="Value"
+            [attr.aria-label]="'Value of field ' + (index + 1)"
+            formControlName="value"
+          />
+        </div>
+        <div class="col-auto">
+          <button
+            type="button"
+            class="btn btn-outline-secondary"
+            [attr.aria-label]="'Remove field ' + (index + 1)"
+            (click)="fields.removeAt(index)"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+    }
+    @if (fields.length < limits.copyableFields) {
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary"
+        (click)="addField()"
+      >
+        Add a field
+      </button>
+    }
+  </fieldset>
+  <div class="mb-3">
+    <label class="form-label" for="reference">Reference (optional)</label>
+    <input
+      id="reference"
+      class="form-control"
+      autocomplete="off"
+      placeholder="For example a web address"
+      formControlName="reference"
+    />
+  </div>
+  @if (problems().length) {
+    <div class="alert alert-danger" role="alert">
+      The note was not saved:
+      <ul class="mb-0">
+        @for (problem of problems(); track problem) {
+          <li>{{ problem }}</li>
+        }
+      </ul>
+    </div>
+  }
+  @if (action.error()) {
+    <p class="alert alert-danger" role="alert">{{ action.error() }}</p>
+  }
+  @if (drafts.failed()) {
+    <p class="alert alert-warning" role="alert">
+      Your changes cannot be kept as a draft. Save the note before you quit
+      the app or lock the vault.
+    </p>
+  }
+  @if (confirming()) {
+    <p>Discard your changes? They cannot be brought back.</p>
+    <button
+      type="button"
+      class="btn btn-danger me-2"
+      [disabled]="action.busy()"
+      (click)="discard()"
+    >
+      Discard changes
+    </button>
+    <button
+      type="button"
+      class="btn btn-outline-secondary"
+      [disabled]="action.busy()"
+      (click)="confirming.set(false)"
+    >
+      Keep editing
+    </button>
+  } @else {
+    <button
+      type="submit"
+      class="btn btn-primary"
+      [disabled]="action.busy()"
+    >
+      Save
+    </button>
+    <button
+      type="button"
+      class="btn btn-link"
+      [disabled]="action.busy()"
+      (click)="cancel()"
+    >
+      Cancel
+    </button>
+  }
+</form>

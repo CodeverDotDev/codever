@@ -8,62 +8,14 @@ import {
 import { FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Action } from './action';
 import { AutofocusDirective } from './autofocus.directive';
+import { PassphraseFieldComponent } from './passphrase-field.component';
 import { VaultService } from './vault.service';
 
 /** Opens the vault with the passphrase or the recovery key. */
 @Component({
   selector: 'app-unlock',
-  imports: [ReactiveFormsModule, AutofocusDirective],
-  template: `
-    <form (submit)="$event.preventDefault(); unlock()">
-      <!-- Two fields instead of one that changes, so that a passphrase never
-           appears readable in the field for the recovery key. -->
-      @if (!withRecoveryKey()) {
-        <div class="mb-3">
-          <label class="form-label" for="passphrase">Passphrase</label>
-          <input
-            id="passphrase"
-            class="form-control"
-            type="password"
-            autocomplete="off"
-            [formControl]="passphrase"
-            appAutofocus
-          />
-        </div>
-      } @else {
-        <div class="mb-3">
-          <label class="form-label" for="recovery-key">Recovery key</label>
-          <input
-            id="recovery-key"
-            class="form-control font-monospace"
-            autocomplete="off"
-            aria-describedby="recovery-key-help"
-            [formControl]="recoveryKey"
-            appAutofocus
-          />
-          <div id="recovery-key-help" class="form-text">
-            14 groups of 4 characters. You then choose a new passphrase.
-          </div>
-        </div>
-      }
-      @if (action.error()) {
-        <p class="text-danger" role="alert">{{ action.error() }}</p>
-      }
-      <button type="submit" class="btn btn-primary" [disabled]="action.busy()">
-        {{ action.busy() ? 'Opening…' : submitLabel() }}
-      </button>
-      <button
-        type="button"
-        class="btn btn-link"
-        [disabled]="action.busy()"
-        (click)="switchMethod()"
-      >
-        {{
-          withRecoveryKey() ? 'Use the passphrase' : 'Forgot your passphrase?'
-        }}
-      </button>
-    </form>
-  `,
+  imports: [ReactiveFormsModule, AutofocusDirective, PassphraseFieldComponent],
+  templateUrl: './unlock.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
 })
 export class UnlockComponent {

@@ -1,6 +1,7 @@
 import type { VaultErrorCode } from '../core/errors';
 import type { LockPeriod } from '../core/limits';
 import type { NoteBody, NoteInput, NoteMeta } from '../core/note';
+import type { NoteFilter } from '../core/search';
 
 /**
  * What the main process offers to the vault screens as `window.vault`. This is
@@ -9,7 +10,15 @@ import type { NoteBody, NoteInput, NoteMeta } from '../core/note';
  * All functions return promises, because each call is a message to another
  * process. None of them returns the vault key or a file path.
  */
-export interface VaultApi {
+export interface VaultApi extends VaultCalls {
+  /**
+   * The only message in the other direction. The main process sends it before
+   * the vault locks or the app quits, and waits shortly for the promise.
+   */
+  onSaveDrafts(save: () => Promise<void>): void;
+}
+
+export interface VaultCalls {
   getState(): Reply<VaultState>;
   /** Tries again to create or open the vault after a problem. */
   retry(): Reply<VaultState>;
@@ -41,10 +50,21 @@ export interface VaultApi {
   turnOffAppLock(passphrase: string): Reply<VaultState>;
   setLockPeriod(minutes: LockPeriod): Reply<VaultState>;
 
-  listNotes(): Reply<NoteList>;
+  /** Searches in memory. The filter never reaches a file. */
+  listNotes(filter?: NoteFilter): Reply<NoteList>;
   getNote(id: string): Reply<NoteDetails>;
-  /** Returns the ID of the saved note. */
+  /** Returns the ID of the saved note, and removes its draft. */
   saveNote(note: NoteInput): Reply<string>;
+  deleteNote(id: string): Reply<void>;
+
+  /** Returns the ID to use for a new note when saving it again. */
+  saveDraft(note: NoteInput): Reply<string>;
+  listDrafts(): Reply<DraftList>;
+  getDraft(id: string): Reply<NoteInput>;
+  discardDraft(id: string): Reply<void>;
+
+  /** Copies, and clears the clipboard again after a while. */
+  copyText(text: string): Reply<void>;
 }
 
 /**
@@ -89,6 +109,20 @@ export interface NoteDetails extends NoteMeta, NoteBody {
 
 export interface NoteList {
   notes: ({ id: string } & NoteMeta)[];
+  /** All tags in the vault, not only those of the notes found. */
+  tags: string[];
   /** Notes whose files cannot be used. */
   unreadable: { id: string; code: VaultErrorCode }[];
+}
+
+export interface DraftList {
+  drafts: {
+    id: string;
+    title: string;
+    savedAt: string;
+    /** The note itself was never saved. */
+    isNew: boolean;
+  }[];
+  /** How many drafts cannot be read. Their files are kept. */
+  unreadable: number;
 }

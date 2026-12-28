@@ -1,0 +1,90 @@
+<button type="button" class="btn btn-link px-0" (click)="closed.emit()">
+  ← All notes
+</button>
+@if (action.error()) {
+  <p class="alert alert-danger" role="alert">{{ action.error() }}</p>
+}
+@if (note(); as note) {
+  <h2>{{ note.title }}</h2>
+  <p class="text-secondary">
+    @for (tag of note.tags; track tag) {
+      <span class="badge text-bg-secondary me-1">{{ tag }}</span>
+    }
+    Changed {{ note.updatedAt | date: 'medium' }}
+  </p>
+  @if (hasDraft()) {
+    <p class="alert alert-warning">
+      This note has changes that were not saved.
+      <button
+        type="button"
+        class="btn btn-sm btn-primary ms-2"
+        [disabled]="action.busy()"
+        (click)="continueDraft()"
+      >
+        Continue editing
+      </button>
+      <button
+        type="button"
+        class="btn btn-sm btn-outline-secondary ms-2"
+        [disabled]="action.busy()"
+        (click)="discardDraft()"
+      >
+        Discard changes
+      </button>
+    </p>
+  }
+  <app-vault-note-content [note]="note" />
+  @if (note.reference; as reference) {
+    <p>
+      Reference:
+      @if (isWebAddress(reference)) {
+        <a [href]="reference" target="_blank" rel="noopener noreferrer">{{
+          reference
+        }}</a>
+      } @else {
+        {{ reference }}
+      }
+    </p>
+  }
+  <div class="mt-4">
+    @if (confirming()) {
+      <p>
+        Delete this note? It cannot be brought back. Backups you made
+        earlier still contain it.
+      </p>
+      <button
+        type="button"
+        class="btn btn-danger me-2"
+        [disabled]="action.busy()"
+        (click)="delete()"
+      >
+        Delete note
+      </button>
+      <button
+        type="button"
+        class="btn btn-outline-secondary"
+        [disabled]="action.busy()"
+        (click)="confirming.set(false)"
+      >
+        Keep note
+      </button>
+    } @else {
+      @if (!hasDraft()) {
+        <button
+          type="button"
+          class="btn btn-primary me-2"
+          (click)="edited.emit(note)"
+        >
+          Edit
+        </button>
+      }
+      <button
+        type="button"
+        class="btn btn-outline-danger"
+        (click)="confirming.set(true)"
+      >
+        Delete…
+      </button>
+    }
+  </div>
+}
