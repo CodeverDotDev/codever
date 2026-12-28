@@ -28,7 +28,7 @@ default app only when the user clicks them.
 - **THEN** it opens in the default browser and the app stays on the note
 
 #### Scenario: Active content in a note
-- **WHEN** a note or notebook contains scripts or event handlers
+- **WHEN** a note contains scripts or event handlers
 - **THEN** they do not run
 
 ### Requirement: Explain which fields stay private

@@ -92,8 +92,6 @@ const PROBLEMS: Record<NoteProblem['code'], string> = {
   'title-missing': 'Enter a title.',
   'content-missing': 'Enter some content.',
   'content-too-long': `The content is too long. It can have at most ${count(NOTE_LIMITS.content)} characters.`,
-  'notebook-invalid': 'The notebook is not valid.',
-  'notebook-too-long': `The notebook is too large. It can have at most ${count(NOTE_LIMITS.notebookContent)} characters.`,
   'too-many-tags': `Use at most ${NOTE_LIMITS.tags} tags.`,
   'too-many-fields': `Use at most ${NOTE_LIMITS.copyableFields} copyable fields.`,
   'field-invalid': `needs a label of up to ${NOTE_LIMITS.fieldLabel} characters and a value of up to ${count(NOTE_LIMITS.fieldValue)} characters, each on one line.`,

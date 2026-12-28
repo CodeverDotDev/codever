@@ -31,7 +31,6 @@ export class SearchIndex {
     const texts = [
       meta.title,
       ...meta.tags,
-      // For a notebook, this is the text of its cells.
       body.content,
       body.reference ?? '',
       ...fields.flatMap(({ label, value }) => [label, value]),

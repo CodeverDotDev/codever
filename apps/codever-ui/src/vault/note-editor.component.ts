@@ -64,16 +64,14 @@ export class NoteEditorComponent implements OnInit, OnDestroy {
     reference: text(),
   });
   readonly fields = this.form.controls.copyableFields;
-  isNotebook = false;
 
   /** Missing for a new note until its first draft is saved. */
   private id?: string;
   private changed = false;
 
   ngOnInit(): void {
-    const { id, contentType, copyableFields, tags, ...note } = this.initial();
+    const { id, copyableFields, tags, ...note } = this.initial();
     this.id = id;
-    this.isNotebook = contentType === 'notebook';
     copyableFields?.forEach((field) => this.fields.push(fieldGroup(field)));
     this.form.patchValue({ ...note, tags: tags.join(', ') });
     this.form.valueChanges.subscribe(() => this.noteChanged());
@@ -95,16 +93,13 @@ export class NoteEditorComponent implements OnInit, OnDestroy {
   }
 
   private value(): NoteInput {
-    const { contentType, notebookContent, sourceFileName, content } =
-      this.initial();
+    const { contentType, sourceFileName } = this.initial();
     const form = this.form.getRawValue();
     return {
       ...form,
       id: this.id,
       tags: form.tags.split(',').filter((tag) => tag.trim() !== ''),
-      content: this.isNotebook ? content : form.content,
       contentType,
-      notebookContent,
       sourceFileName,
     };
   }

@@ -6,15 +6,12 @@
  */
 import { NOTE_LIMITS } from './limits';
 import type { NoteInput } from './note';
-import { readNotebookText } from './notebook';
 
 export interface NoteProblem {
   code:
     | 'title-missing'
     | 'content-missing'
     | 'content-too-long'
-    | 'notebook-invalid'
-    | 'notebook-too-long'
     | 'too-many-tags'
     | 'too-many-fields'
     | 'field-invalid'
@@ -61,18 +58,8 @@ export function findNoteProblems(input: NoteInput): NoteProblem[] {
   };
 
   check(note.title === '', 'title-missing');
-  if (note.contentType === 'notebook') {
-    const notebook = note.notebookContent ?? '';
-    const tooLong = notebook.length > NOTE_LIMITS.notebookContent;
-    check(tooLong, 'notebook-too-long');
-    check(
-      !tooLong && readNotebookText(notebook) === undefined,
-      'notebook-invalid'
-    );
-  } else {
-    check(note.content.trim() === '', 'content-missing');
-    check(note.content.length > NOTE_LIMITS.content, 'content-too-long');
-  }
+  check(note.content.trim() === '', 'content-missing');
+  check(note.content.length > NOTE_LIMITS.content, 'content-too-long');
   check(note.tags.length > NOTE_LIMITS.tags, 'too-many-tags');
   check(fields.length > NOTE_LIMITS.copyableFields, 'too-many-fields');
   fields.forEach(({ label, value }, index) =>

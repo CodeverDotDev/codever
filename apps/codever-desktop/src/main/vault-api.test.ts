@@ -179,22 +179,6 @@ it('accepts a draft that could not be saved as a note', async () => {
   expect(session.saveDraft).toHaveBeenCalledWith(draft);
 });
 
-it('takes the text of a notebook from the notebook itself', async () => {
-  const notebookContent = JSON.stringify({
-    cells: [{ cell_type: 'code', source: ['a = 1\n', 'b = 2'] }],
-  });
-  await call('saveNote', {
-    ...note,
-    contentType: 'notebook',
-    notebookContent,
-    content: 'something else',
-  });
-  expect(session.saveNote.mock.calls[0][0]).toMatchObject({
-    content: 'a = 1\nb = 2',
-    notebookContent,
-  });
-});
-
 it('copies only text', async () => {
   expect(await call('copyText', { text: 'x' })).toMatchObject({ ok: false });
   expect(system.copy).not.toHaveBeenCalled();

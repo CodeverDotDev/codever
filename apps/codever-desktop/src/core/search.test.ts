@@ -1,6 +1,5 @@
 import { beforeEach, expect, it } from 'vitest';
 import type { NoteBody, NoteMeta } from './note';
-import { readNotebookText } from './notebook';
 import { SearchIndex } from './search';
 
 const meta = (title: string, tags: string[], updatedAt = ''): NoteMeta => ({
@@ -23,29 +22,20 @@ beforeEach(() => {
     reference: 'https://bank.example/login',
     copyableFields: [{ label: 'IBAN', value: 'CH93 0076' }],
   });
-  const notebook = {
-    cells: [
-      { cell_type: 'markdown', source: '# Forecast' },
-      { cell_type: 'code', source: ['import pandas\n', 'x = 1'] },
-      { cell_type: 'raw', source: 'not searched' },
-    ],
-  };
-  index.set('notebook', meta('Model', ['python', 'money'], '2026-12-02'), {
-    contentType: 'notebook',
-    content: readNotebookText(JSON.stringify(notebook))!,
-    notebookContent: JSON.stringify(notebook),
+  index.set('script', meta('Model', ['python', 'money'], '2026-12-02'), {
+    ...body,
+    content: '# Forecast\n\n```python\nimport pandas\n```',
   });
 });
 
 it.each([
   ['title', 'savings', 'bank'],
-  ['tag', 'python', 'notebook'],
+  ['tag', 'python', 'script'],
   ['content', 'anna', 'bank'],
   ['reference', 'bank.example', 'bank'],
   ['label of a field', 'iban', 'bank'],
   ['value of a field', '0076', 'bank'],
-  ['text of a notebook', 'forecast', 'notebook'],
-  ['code of a notebook', 'pandas', 'notebook'],
+  ['code in the content', 'pandas', 'script'],
 ])('searches the %s', (_field, text, id) => {
   expect(find(text)).toEqual([id]);
 });
@@ -55,13 +45,11 @@ it('ignores case and accents, and needs every word', () => {
   expect(find('zürich')).toEqual(['bank']);
   expect(find('  anna   savings ')).toEqual(['bank']);
   expect(find('anna pandas')).toEqual([]);
-  // The structure of the notebook file is not its text.
-  expect(find('cell_type')).toEqual([]);
 });
 
 it('filters by tag, alone and with a text', () => {
-  expect(find()).toEqual(['notebook', 'bank']);
-  expect(find('', 'money')).toEqual(['notebook', 'bank']);
+  expect(find()).toEqual(['script', 'bank']);
+  expect(find('', 'money')).toEqual(['script', 'bank']);
   expect(find('anna', 'money')).toEqual(['bank']);
   expect(find('anna', 'python')).toEqual([]);
   // Only whole tags.

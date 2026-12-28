@@ -153,10 +153,10 @@ an `encrypted-vault.service.js`, which uses the models.
 
 ### 8. Size limit
 
-Base64 makes a 5 MB notebook about 6.7 MB. The upload route gets its own JSON
-parser with a limit of 8 MB, mounted before the general one, and its own
-nginx location. All other routes keep 6 MB. A note that is still larger stays
-local and is marked.
+A note has at most 100,000 characters of content, so even in Base64 it is
+normally far below 1 MB. The existing limit of 6 MB for a request is enough,
+and Express and nginx stay as they are. A note that is still larger, for
+example because of its title, stays local and is marked.
 
 ### 9. Login
 

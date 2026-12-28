@@ -128,9 +128,13 @@ It is missing until the user changes it, which means 5.
   encrypted again each time.
 - `meta` contains `title`, `tags`, `createdAt` and `updatedAt`. Dates are ISO
   8601 in UTC.
-- `body` contains `content` and `contentType` (`markdown` or `notebook`), and
-  if used `notebookContent` (the raw `.ipynb` text), `copyableFields` (a list
-  of `label` and `value`), `reference` and `sourceFileName`.
+- `body` contains `content` and `contentType` (`markdown`), and if used
+  `copyableFields` (a list of `label` and `value`), `reference` and
+  `sourceFileName`.
+- The `contentType` `notebook`, with the raw `.ipynb` text in
+  `notebookContent` and the text of its cells in `content`, is reserved. The
+  app does not write such notes. It shows and searches only their `content`,
+  and does not change them.
 - For a deleted note, `deleted` is `true`, and `meta` and `body` are missing.
 
 Readable without a key are the number of notes, their approximate size,
@@ -209,9 +213,10 @@ number before it writes the first file in a new format.
 
 ## Sample
 
-[`sample-vault`](sample-vault) contains a Markdown note, a notebook and a
-deleted note. It has no `device.json`, since that would work on one computer
-only. Its credentials are public, so never use them for a real vault:
+[`sample-vault`](sample-vault) contains a Markdown note, a note of the
+reserved type `notebook` and a deleted note. It has no `device.json`, since
+that would work on one computer only. Its credentials are public, so never
+use them for a real vault:
 
 - Passphrase: `sample passphrase`
 - Recovery key:

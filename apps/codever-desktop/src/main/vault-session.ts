@@ -534,7 +534,7 @@ export class VaultSession {
 
   /**
    * Decrypts all notes once and keeps their titles, tags and searchable text.
-   * This also finds every damaged note. Notebooks themselves are not kept.
+   * This also finds every damaged note.
    */
   private async loadNotes(): Promise<LoadedNotes> {
     const { store, header, vaultKey } = this.requireOpen();

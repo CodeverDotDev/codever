@@ -73,6 +73,11 @@ Windows and Linux builds, attachments, automatic updates, Touch ID, showing
 normal Codever entries, and converting existing online notes. Converting
 could not remove their old plaintext from database backups.
 
+Jupyter notebooks are not part of the vault either (decided on 2026-12-28).
+They are working files rather than sensitive notes, their original stays
+readable for Jupyter, and showing them needs more code that has to be safe.
+The file format reserves a type for them, so they can be added later.
+
 ## Capabilities
 
 ### New Capabilities

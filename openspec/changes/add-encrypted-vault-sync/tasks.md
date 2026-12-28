@@ -21,8 +21,8 @@
   steps
 - [ ] 2.5 Add the `encryptedSync` toggle and the limits; verify with tests
   that uploads are refused while downloading and deleting still work
-- [ ] 2.6 Add the 8 MB limit for uploads in Express and nginx; verify that a
-  7 MB upload works through nginx and that other routes still refuse it
+- [ ] 2.6 Verify through nginx that a note with the longest allowed content and
+  all copyable fields can be uploaded, and that one above 6 MB gives HTTP 413
 - [ ] 2.7 Document the routes in `openapi.yaml`; verify that `/api/docs`
   shows them
 

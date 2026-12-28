@@ -83,33 +83,6 @@ describe('note', () => {
     expect(checkbox.checked).toBe(true);
   });
 
-  it('shows a notebook', async () => {
-    await openBank({
-      contentType: 'notebook',
-      sourceFileName: 'model.ipynb',
-      notebookContent: JSON.stringify({
-        metadata: { kernelspec: { language: 'python' } },
-        cells: [
-          { cell_type: 'markdown', source: '# Forecast' },
-          {
-            cell_type: 'code',
-            execution_count: 1,
-            source: ['print(1)'],
-            outputs: [{ output_type: 'stream', name: 'stdout', text: '42' }],
-          },
-        ],
-      }),
-    });
-    expect(content().querySelector('h1').textContent).toBe('Forecast');
-    expect(content().querySelector('.notebook-source').textContent).toContain(
-      'print(1)'
-    );
-    expect(
-      content().querySelector('.notebook-output-text').textContent
-    ).toContain('42');
-    expect(content().textContent).toContain('model.ipynb');
-  });
-
   it('copies fields and code through the main process', async () => {
     const original = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
     copyThroughMainProcess({
@@ -180,28 +153,6 @@ describe('remote content', () => {
     await openBank({ content: `[![Logo](${REMOTE})](https://bank.example/)` });
     expect(links()).toEqual(['https://bank.example/', REMOTE]);
     expect(content().querySelector('a').textContent).toBe('Logo');
-  });
-
-  it('in the output of a notebook appears as a link', async () => {
-    await openBank({
-      contentType: 'notebook',
-      notebookContent: JSON.stringify({
-        cells: [
-          {
-            cell_type: 'code',
-            source: '',
-            outputs: [
-              {
-                output_type: 'display_data',
-                data: { 'text/html': `<img src="${REMOTE}">` },
-              },
-            ],
-          },
-        ],
-      }),
-    });
-    expect(links()).toEqual([REMOTE]);
-    expect(content().querySelector('img')).toBeNull();
   });
 
   it('is told apart from embedded and local images', async () => {
@@ -514,21 +465,6 @@ describe('import', () => {
     expect(text()).not.toContain('still readable');
   });
 
-  it('saves a notebook without editing it', async () => {
-    const notebook = '{"cells":[{"cell_type":"code","source":"x = 1"}]}';
-    await choose('model.ipynb', notebook);
-    expect(root().querySelector('textarea')).toBeNull();
-    expect(field('Title').value).toBe('model');
-    api.getNote.mockReturnValue(ok(details()));
-    await click('Save');
-    expect(api.saveNote).toHaveBeenCalledWith(
-      expect.objectContaining({
-        contentType: 'notebook',
-        notebookContent: notebook,
-      })
-    );
-  });
-
   it('counts as an unsaved change', async () => {
     await choose('note.md', 'Text');
     const [askPage] = api.onSaveDrafts.mock.calls[0];
@@ -546,9 +482,7 @@ describe('import', () => {
     ['note.md', 'x'.repeat(400_000), 'at most 100,000 characters'],
     ['note.md', ' \n', 'This file is empty.'],
     ['note.md', new Uint8Array([0x89, 0x50, 0xff]), 'cannot be read as text'],
-    ['model.ipynb', '{"cells"', 'not a valid notebook'],
-    ['model.ipynb', '{}', 'not a valid notebook'],
-    ['model.ipynb', ' '.repeat(5_000_001), 'at most 5,000,000 characters'],
+    ['model.ipynb', '{"cells":[]}', 'Notebooks (.ipynb) cannot be imported.'],
   ])('refuses %s (%#)', async (name, data, message) => {
     await choose(name, data);
     expect(text()).toContain(message);
