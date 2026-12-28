@@ -200,6 +200,11 @@ root, use `npm run install-desktop`, `npm run desktop` and
 | `npm run test:package` | checks the packaged app, also against misuse by other programs |
 | `npm run measure` | measures how long a passphrase takes on this Mac |
 
+On GitHub, `.github/workflows/desktop.yml` runs all of these except `measure`
+on macOS for every pull request that changes this app or `codever-ui`. The tests
+of `src/core` also run on Windows and Linux, so that this part stays ready for
+those systems.
+
 ## Good to know
 
 - Development, test and packaged versions have their own names, vault folders
