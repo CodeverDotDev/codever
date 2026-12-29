@@ -131,6 +131,17 @@ describe('note', () => {
   });
 });
 
+it('shows a notebook note, but offers no editing', async () => {
+  api.listNotes.mockReturnValue(ok(list()));
+  api.getNote.mockReturnValue(ok({ ...details(), contentType: 'notebook' }));
+  await show(open());
+  root().querySelector<HTMLElement>('[data-notes] button').click();
+  await settle();
+  expect(content().textContent).toContain('Anna');
+  expect(findButton('Edit')).toBeUndefined();
+  expect(findButton('Delete…')).toBeDefined();
+});
+
 describe('remote content', () => {
   const REMOTE = 'https://tracker.example/pixel.png';
   const links = () =>
@@ -149,6 +160,21 @@ describe('remote content', () => {
     expect(content().querySelector('img, video, source')).toBeNull();
     expect(content().textContent).toContain(REMOTE);
     expect(content().querySelector('a').target).toBe('_blank');
+  });
+
+  it.each([
+    `<picture><source srcset="${REMOTE}"><img src="data:image/png;base64,AAAA"></picture>`,
+    `<svg><image href="${REMOTE}"></image></svg>`,
+    `<svg><image xlink:href="${REMOTE}"></image></svg>`,
+    `<input type="image" src="${REMOTE}">`,
+    `<table background="${REMOTE}"><tr><td background="${REMOTE}">a</td></tr></table>`,
+    `<p style="background: url(${REMOTE})">a</p>`,
+    `<p style="background: u\\72l(${REMOTE})">a</p>`,
+    `<p style="background: image-set('${REMOTE}' 1x)">a</p>`,
+  ])('is left out of %s', async (html) => {
+    await openBank({ content: `Before\n\n${html}` });
+    expect(content().textContent).toContain('Before');
+    expect(content().innerHTML).not.toContain('tracker.example');
   });
 
   it('inside a link does not break that link', async () => {

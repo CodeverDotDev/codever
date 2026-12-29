@@ -4,7 +4,7 @@ import type { AddressInfo } from 'node:net';
 import path from 'node:path';
 import type { ElectronApplication, Page } from '@playwright/test';
 import type { VaultWindow } from './vault-test';
-import { expect, restarted, test } from './vault-test';
+import { confirmDialogs, expect, restarted, test } from './vault-test';
 
 const PASSPHRASE = 'a long passphrase';
 
@@ -239,17 +239,13 @@ test('quitting asks first if it is not known whether changes are saved', async (
     'Still there'
   );
   // "Quit anyway", so that the test can end.
-  await app.evaluate(({ dialog }) => {
-    dialog.showMessageBox = (async () => ({
-      response: 1,
-      checkboxChecked: false,
-    })) as typeof dialog.showMessageBox;
-  });
+  await confirmDialogs(app);
 });
 
 /** Turns on the app lock without the screens, which have their own test. */
-const turnOnAppLock = (page: Page) =>
-  page.evaluate(async (passphrase) => {
+const turnOnAppLock = async (app: ElectronApplication, page: Page) => {
+  await confirmDialogs(app);
+  return page.evaluate(async (passphrase) => {
     const { vault } = window as unknown as VaultWindow;
     const setup = await vault.beginSetup(passphrase);
     if (setup.ok) {
@@ -260,6 +256,7 @@ const turnOnAppLock = (page: Page) =>
     }
     return (await vault.turnOnAppLock(passphrase)).ok;
   }, PASSPHRASE);
+};
 
 const suspend = (app: ElectronApplication) =>
   app.evaluate(({ powerMonitor }) => {
@@ -286,7 +283,7 @@ test('changes typed just before locking are kept, and copies cleared', async ({
         (globalThis as unknown as { fakeClipboard: { text: string } })
           .fakeClipboard.text
     );
-  expect(await turnOnAppLock(page)).toBe(true);
+  expect(await turnOnAppLock(app, page)).toBe(true);
 
   await createNote(page, 'Bank', '```\nsecret code\n```');
   await page.locator('pre').hover();
@@ -311,7 +308,7 @@ test('locking removes a note from the screen although the page hangs', async ({
   app,
   page,
 }) => {
-  expect(await turnOnAppLock(page)).toBe(true);
+  expect(await turnOnAppLock(app, page)).toBe(true);
   await createNote(page, 'Bank', 'Still on the screen');
   const shownDialogs = await answerDialogs(app);
   await page.evaluate(() => {

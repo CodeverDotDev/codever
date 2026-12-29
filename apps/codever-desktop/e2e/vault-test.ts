@@ -69,6 +69,18 @@ export async function restarted(
 }
 
 /**
+ * Clicks the second button of every question from the main process, such as
+ * "Turn on" for the app lock. The first one never changes anything.
+ */
+export const confirmDialogs = (app: ElectronApplication): Promise<void> =>
+  app.evaluate(({ dialog }) => {
+    dialog.showMessageBox = (async () => ({
+      response: 1,
+      checkboxChecked: false,
+    })) as typeof dialog.showMessageBox;
+  });
+
+/**
  * Playwright can control Electron like a browser: `page` is the window's page,
  * and `app.evaluate` runs code in the main process.
  *

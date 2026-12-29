@@ -3,6 +3,10 @@ import DOMPurify from 'dompurify';
 /** Images that are part of the note itself. */
 const EMBEDDED = /^(data|blob):/i;
 const MEDIA = 'img, video, audio';
+/** Attributes with which other elements load something, such as <source>. */
+const LOADING = ['src', 'srcset', 'poster', 'background', 'data'];
+/** SVG elements that load what their "href" says. In <a>, it is only a link. */
+const SVG_LOADING = 'image, feImage, use';
 
 function createLink(address: string): HTMLAnchorElement {
   const link = document.createElement('a');
@@ -16,6 +20,30 @@ function webAddress(source: string): string | undefined {
   // "//host/image.png" uses the protocol of the page, which is app: here.
   const address = source.startsWith('//') ? `https:${source}` : source;
   return /^https?:\/\//i.test(address) ? address : undefined;
+}
+
+/**
+ * Backgrounds and other rare ways to show an image. They only lose the address,
+ * since a link has no place in most of them, for example inside a drawing.
+ */
+function removeRemoteSources(node: Element): void {
+  const names = node.matches(SVG_LOADING)
+    ? [...LOADING, 'href', 'xlink:href']
+    : LOADING;
+  for (const name of names) {
+    const value = node.getAttribute(name)?.trim();
+    // "#name" is a part of the same drawing.
+    if (value && !EMBEDDED.test(value) && !value.startsWith('#')) {
+      node.removeAttribute(name);
+    }
+  }
+}
+
+/** Formulas need "style", but no images in it. CSS can hide "url" with "\". */
+function removeRemoteStyle(node: Element): void {
+  if (/url\(|image-set\(|\\/i.test(node.getAttribute('style') ?? '')) {
+    node.removeAttribute('style');
+  }
 }
 
 function keepInsideApp(node: Node): void {
@@ -37,7 +65,9 @@ function keepInsideApp(node: Node): void {
     node.setAttribute('target', '_blank');
     node.setAttribute('rel', 'noopener noreferrer');
   }
+  removeRemoteStyle(node);
   if (!node.matches(MEDIA)) {
+    removeRemoteSources(node);
     return;
   }
   // Other addresses for the same image, for example for larger screens.

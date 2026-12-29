@@ -88,11 +88,15 @@ export const createDeletedRecord = (
 // always this app: a backup can come from someone else, together with its
 // passphrase. One wrong value, such as a missing date, could then make the
 // whole list of notes fail. So the content is checked as well.
+//
+// The limits of note-rules.ts are left out on purpose. A note above them can
+// still be read and shortened, and refusing it would make a whole backup
+// useless, also if a later version of the app has lower limits.
 
 const isText = (value: unknown): value is string => typeof value === 'string';
 const isOptionalText = (value: unknown): boolean =>
   value === undefined || isText(value);
-const isDate = (value: unknown): boolean =>
+export const isDate = (value: unknown): boolean =>
   isText(value) && !Number.isNaN(Date.parse(value));
 
 const isMeta = (value: unknown): value is NoteMeta =>
@@ -106,7 +110,7 @@ const isMeta = (value: unknown): value is NoteMeta =>
 const isBody = (value: unknown): value is NoteBody =>
   isObject(value) &&
   isText(value.content) &&
-  isText(value.contentType) &&
+  (value.contentType === 'markdown' || value.contentType === 'notebook') &&
   isOptionalText(value.reference) &&
   isOptionalText(value.sourceFileName) &&
   (value.copyableFields === undefined ||
@@ -115,7 +119,8 @@ const isBody = (value: unknown): value is NoteBody =>
         (field) => isObject(field) && isText(field.label) && isText(field.value)
       )));
 
-function parsePart<T>(
+/** Reads decrypted JSON. Anything unexpected in it counts as damaged. */
+export function parsePart<T>(
   bytes: Uint8Array,
   isValid: (value: unknown) => value is T
 ): T {

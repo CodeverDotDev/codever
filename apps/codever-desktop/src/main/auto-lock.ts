@@ -1,4 +1,3 @@
-import { DEFAULT_LOCK_PERIOD } from '../core/limits';
 import type { VaultState } from '../preload/api';
 
 const MINUTE = 60_000;
@@ -21,10 +20,11 @@ export class AutoLock {
   update(state: VaultState): void {
     // With the recovery key entered, the key is in memory as well.
     // session.lock() ignores the call if the app lock is off.
-    if (state.kind === 'open' && state.appLock) {
+    if (
+      (state.kind === 'open' && state.appLock) ||
+      state.kind === 'new-passphrase'
+    ) {
       this.period = state.lockAfterMinutes * MINUTE;
-    } else if (state.kind === 'new-passphrase') {
-      this.period = DEFAULT_LOCK_PERIOD * MINUTE;
     } else {
       this.period = undefined;
     }

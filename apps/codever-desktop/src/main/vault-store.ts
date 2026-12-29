@@ -123,11 +123,7 @@ export class VaultStore {
   static async open(
     folder: string
   ): Promise<{ store: VaultStore; header: VaultHeader }> {
-    const text = await readIfExists(path.join(folder, HEADER));
-    if (text === undefined) {
-      throw new VaultError('vault-missing');
-    }
-    const header = parseVaultHeader(text);
+    const header = await VaultStore.readHeader(folder);
     for (const name of ['', NOTES, DRAFTS]) {
       await createFolder(path.join(folder, name));
       await removeTemporaryFiles(path.join(folder, name));
@@ -135,8 +131,22 @@ export class VaultStore {
     return { store: new VaultStore(folder), header };
   }
 
+  /** Reads vault.json and changes nothing, unlike open(). */
+  static async readHeader(folder: string): Promise<VaultHeader> {
+    const text = await readIfExists(path.join(folder, HEADER));
+    if (text === undefined) {
+      throw new VaultError('vault-missing');
+    }
+    return parseVaultHeader(text);
+  }
+
   writeHeader(header: VaultHeader): Promise<void> {
-    return writeJson(path.join(this.folder, HEADER), header);
+    return VaultStore.writeHeader(this.folder, header);
+  }
+
+  /** For a vault that a restore has replaced, like writeDevice() below. */
+  static writeHeader(folder: string, header: VaultHeader): Promise<void> {
+    return writeJson(path.join(folder, HEADER), header);
   }
 
   /** Returns undefined if there is no such file. */
@@ -151,7 +161,11 @@ export class VaultStore {
   }
 
   writeDevice(device: DeviceFile): Promise<void> {
-    return writeJson(path.join(this.folder, DEVICE), device);
+    return VaultStore.writeDevice(this.folder, device);
+  }
+
+  static writeDevice(folder: string, device: DeviceFile): Promise<void> {
+    return writeJson(path.join(folder, DEVICE), device);
   }
 
   /** Returns undefined if there is no such file. */

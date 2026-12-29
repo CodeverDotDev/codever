@@ -108,6 +108,9 @@ independent of each other.
 computer can read it. While the app lock is on, it is missing. This file is
 never part of a backup.
 
+If the file is missing or damaged and `vault.json` has a passphrase, the app
+lock counts as on. The next unlock then writes the file again, without a key.
+
 `lockAfterMinutes` is 1, 5, 15 or 60, and used only while the app lock is on.
 It is missing until the user changes it, which means 5.
 
@@ -195,8 +198,8 @@ One file with a JSON object on each line:
 - `contents` in the last line has `createdAt` and `notes`, a list of `id`,
   `revision` and `deleted` of all notes in the order of the file. `skipped` is
   how many damaged notes were left out, and is missing in older backups. The app
-  refuses a backup whose notes differ from this list, or have a part that
-  cannot be decrypted.
+  refuses a backup whose notes differ from this list, have a part that cannot be
+  decrypted, or a `contentType` other than `markdown` and `notebook`.
 
 Readable without a key is the same as in a vault, but not the date.
 
@@ -210,9 +213,10 @@ two unfinished folders. The app never deletes a `vault.previous-<time>`.
 
 ## Versions
 
-The app refuses a vault whose `formatVersion` in `vault.json` is higher than
-it knows, and changes nothing. A future version must therefore raise that
-number before it writes the first file in a new format.
+The app refuses a vault whose `formatVersion` in `vault.json` is higher than it
+knows, and changes nothing, also not the folders of an unfinished restore. A
+future version must therefore raise that number before it writes the first file
+in a new format.
 
 ## Sample
 

@@ -1,5 +1,6 @@
 import {
   chmod,
+  cp,
   mkdtemp,
   readdir,
   readFile,
@@ -67,6 +68,8 @@ const titles = async (target: VaultSession) =>
   (await target.listNotes()).notes.map(({ title }) => title).sort();
 const files = async (name: string) =>
   (await readdir(path.join(work, name))).sort();
+const readJson = async (...names: string[]) =>
+  JSON.parse(await readFile(path.join(work, ...names), 'utf8'));
 const readLines = async () =>
   (await readFile(backup, 'utf8')).trimEnd().split('\n');
 const writeLines = (lines: string[]) =>
@@ -193,6 +196,56 @@ describe('backup', () => {
     expect(await titles(old)).toEqual(['Secret title']);
   });
 
+  it('finds the key of a replaced vault although vault.json is damaged', async () => {
+    await setUp();
+    await session.createBackup(backup);
+    await session.close();
+    await writeFile(path.join(work, 'old/vault/vault.json'), 'damaged');
+    const again = computer('old');
+    await again.start();
+    await restore(again);
+    // The settings could be read, so the app lock is still off.
+    expect(await again.getState()).toMatchObject({ appLock: false });
+    const previous = (await files('old')).find((name) => name !== 'vault')!;
+    expect(await again.checkAppLock(PASSPHRASE)).toBe(0);
+    await again.turnOnAppLock(PASSPHRASE);
+    expect(await readJson('old', previous, 'device.json')).toEqual({
+      formatVersion: 1,
+      appLock: true,
+    });
+  });
+
+  it('leaves a replaced vault without a passphrase usable', async () => {
+    await session.saveNote(note);
+    const vault = path.join(work, 'old/vault');
+    const previous = `${vault}.previous-2026-01-01`;
+    await cp(vault, previous, { recursive: true });
+    await setUp();
+    await session.turnOnAppLock(PASSPHRASE);
+    const old = new VaultSession({
+      folder: previous,
+      keyStore: new FakeKeyStore(),
+    });
+    sessions.push(old);
+    expect(await old.start()).toEqual({ kind: 'locked' });
+    await old.unlock({ passphrase: PASSPHRASE });
+    expect(await titles(old)).toEqual(['Secret title']);
+  });
+
+  it('counts replaced vaults of another origin, and keeps their key', async () => {
+    await setUp();
+    await session.createBackup(backup);
+    const other = computer('new');
+    await other.start();
+    await restore(other);
+    const previous = (await files('new')).find((name) => name !== 'vault')!;
+    const before = await readJson('new', previous, 'device.json');
+    expect(await other.checkAppLock(PASSPHRASE)).toBe(1);
+    await other.turnOnAppLock(PASSPHRASE);
+    expect(before.vaultKey).toBeDefined();
+    expect(await readJson('new', previous, 'device.json')).toEqual(before);
+  });
+
   it('never replaces a file with a backup that lacks notes', async () => {
     await setUp();
     const id = await session.saveNote(note);
@@ -293,7 +346,7 @@ describe('restore', () => {
 
   it('asks for a new passphrase after the recovery key', async () => {
     const other = computer('new');
-    expect(await restore(other, { recoveryKey })).toEqual({
+    expect(await restore(other, { recoveryKey })).toMatchObject({
       kind: 'new-passphrase',
     });
     await expect(other.listNotes()).rejects.toThrow('vault-closed');
@@ -354,6 +407,32 @@ describe('restore', () => {
       kind: 'open',
     });
   });
+
+  it.each([
+    ['can be opened', false],
+    ['is damaged as well', true],
+  ])(
+    'keeps the app lock on if its setting is lost and the vault %s',
+    async (_name, damaged) => {
+      const other = computer('new');
+      await other.start();
+      await setUp(other, OTHER);
+      await other.turnOnAppLock(OTHER);
+      await other.close();
+      await rm(path.join(work, 'new/vault/device.json'));
+      if (damaged) {
+        await writeFile(path.join(work, 'new/vault/vault.json'), 'damaged');
+      }
+      const again = computer('new');
+      await again.start();
+      expect(await restore(again)).toMatchObject({
+        kind: 'open',
+        appLock: true,
+      });
+      const device = await readJson('new', 'vault', 'device.json');
+      expect(device.vaultKey).toBeUndefined();
+    }
+  );
 
   it('helps when the vault cannot be opened', async () => {
     const other = computer('new');

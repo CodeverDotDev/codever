@@ -39,6 +39,12 @@ vault unchanged, and offer the passphrase or recovery key if they are set up.
 - **THEN** the vault opens and its key is saved in the system's key store
   again, unless the app lock is on
 
+#### Scenario: Settings of this computer are lost
+- **WHEN** the file with the app lock setting is missing or damaged and a
+  passphrase exists
+- **THEN** the app lock counts as on, the app says why, and the user can turn it
+  off after unlocking
+
 #### Scenario: Key is missing and no passphrase exists
 - **WHEN** the key cannot be read and no passphrase was set up
 - **THEN** the app explains that the vault cannot be opened, changes nothing,
@@ -76,7 +82,8 @@ it is on, the vault SHALL open only with the passphrase or recovery key, and
 the system's key store alone MUST NOT be enough. While the vault is locked,
 the app MUST NOT show titles, tags, content or the number of notes. Turning
 the lock on or off SHALL require the passphrase, except right after the user
-has set it up.
+has set it up. Turning it on SHALL also require an answer in a dialog that the
+page cannot answer.
 
 #### Scenario: App lock is on
 - **WHEN** the app lock is on and the user starts the app
@@ -91,6 +98,17 @@ has set it up.
 #### Scenario: Existing passphrase is forgotten
 - **WHEN** the user turns the lock on and enters a wrong passphrase
 - **THEN** the lock stays off, and the app says how to choose a new passphrase
+
+#### Scenario: Code in the page turns on the lock
+- **WHEN** the lock is about to be turned on and the user cancels the dialog
+- **THEN** the lock stays off, and the vault still opens with the system's key
+  store
+
+#### Scenario: A restore has kept a vault of another origin
+- **WHEN** the user turns the lock on, and a restore has kept a vault with a
+  different key
+- **THEN** that vault stays as it is, and the dialog says that it still opens
+  without a passphrase
 
 #### Scenario: A restore has kept an older vault
 - **WHEN** the user turns the lock on, and a restore has kept an older state of
@@ -120,7 +138,8 @@ the form or switches to another window.
 
 While the app lock is on, the vault SHALL lock after a period without input
 in the app, when the computer sleeps, when its screen locks, when the app
-quits, and when the user chooses to lock it. The period SHALL be 5 minutes by
+quits, and when the user chooses to lock it. This includes the screen for a new
+passphrase after the recovery key was entered. The period SHALL be 5 minutes by
 default, and the user SHALL be able to choose 1, 5, 15 or 60 minutes. Locking
 SHALL NOT wait for a backup or export that is being written. Notes SHALL
 disappear from the screen about 1 second after locking starts, even if the page

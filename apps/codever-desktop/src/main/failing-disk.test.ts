@@ -296,8 +296,11 @@ describe('a disk that does not answer', () => {
     const closing = session.close().then(() => (closed = true));
     await new Promise((done) => setTimeout(done, 50));
     expect(closed).toBe(false);
+    // main.ts asks before it quits without waiting for this.
+    expect(session.isExporting()).toBe(true);
     disk.answer();
     await closing;
+    expect(session.isExporting()).toBe(false);
     // Nothing readable is left behind.
     expect(await readdir(work)).toEqual(['vault']);
     await failure;

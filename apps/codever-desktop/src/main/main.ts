@@ -144,8 +144,31 @@ const system: SystemActions = {
   writeFile: writeFileAtomically,
   chooseExistingFile: () => choose({ properties: ['openFile'] }),
   chooseFolder: () =>
-    choose({ properties: ['openDirectory', 'createDirectory'] }),
+    choose({
+      properties: ['openDirectory', 'createDirectory'],
+      // The page has warned already. But if code in the page asks for an
+      // export, this dialog is all the user sees.
+      message:
+        'Export all notes as readable files. They are not encrypted, and anyone who can open this folder can read them.',
+      buttonLabel: 'Export',
+    }),
   showInFolder: (file) => shell.showItemInFolder(file),
+  confirmAppLock: async (otherVaults) => {
+    const [window] = BrowserWindow.getAllWindows();
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'question',
+      message: 'Turn on the app lock?',
+      detail:
+        'The vault will then open only with your passphrase or recovery key. If you lose both, your notes are lost.' +
+        (otherVaults > 0
+          ? '\n\nA restore has kept an older vault that is not a copy of this one. It still opens without a passphrase. If you no longer need it, delete it: the Backup screen shows where it is.'
+          : ''),
+      buttons: ['Cancel', 'Turn on'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    return response === 1;
+  },
 };
 
 /** The system's own dialog. It belongs to macOS, so the page cannot see it. */
@@ -187,6 +210,7 @@ app.on('web-contents-created', (_event, contents) =>
 // latest changes as a draft, and tasks that are still running finish. The time
 // limit is for a question of macOS about the Keychain that nobody answers.
 const QUIT_AFTER_MS = 2000;
+const ASK_AGAIN_MS = 10_000;
 let closing = false;
 let closed = false;
 function closeVaultFirst(event: { preventDefault(): void }): void {
@@ -220,7 +244,40 @@ async function closeVault(): Promise<boolean> {
   const cleanedUp = Promise.all([session.close(), copiedText.clear()]);
   const timeLimit = new Promise((done) => setTimeout(done, QUIT_AFTER_MS));
   await Promise.race([cleanedUp, timeLimit]).catch(() => undefined);
+  await waitForExport(cleanedUp);
   return true;
+}
+
+/**
+ * An export that has to stop deletes its readable files. On a slow network
+ * drive, this can take longer than the time limit, and quitting would leave
+ * them behind. So here the user decides.
+ */
+async function waitForExport(cleanedUp: Promise<unknown>): Promise<void> {
+  // Closes the dialog as soon as the files are gone.
+  const finished = new AbortController();
+  const done = cleanedUp
+    .catch(() => undefined)
+    .finally(() => finished.abort());
+  while (session.isExporting()) {
+    const [window] = BrowserWindow.getAllWindows();
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      message: 'The export is still being stopped.',
+      detail:
+        'The app is deleting the readable files it has already written. If you quit now, some of them may stay in the folder you chose.',
+      buttons: ['Wait', 'Quit anyway'],
+      defaultId: 0,
+      cancelId: 0,
+      signal: finished.signal,
+    });
+    if (response === 1) {
+      return;
+    }
+    // Asks again after a while. A disconnected drive may never answer.
+    const pause = new Promise((next) => setTimeout(next, ASK_AGAIN_MS));
+    await Promise.race([done, pause]);
+  }
 }
 
 async function confirmLosingChanges(
@@ -277,7 +334,9 @@ void app.whenReady().then(async () => {
   await openWindow();
   const { kind } = await started;
   const encryption = await checkEncryption();
-  const keyStore = await checkKeyStore();
+  // A locked vault does not need the Keychain, and using it can make macOS ask
+  // the user for access.
+  const keyStore = kind === 'locked' ? 'unused' : await checkKeyStore();
   // Read by scripts/check-package.mjs.
   console.log(
     `[vault] ready encryption=${encryption} keyStore=${keyStore} vault=${kind}`

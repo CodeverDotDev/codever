@@ -118,3 +118,72 @@ test('notes are exported after a warning', async ({ app, page, folder }) => {
     'Secret content'
   );
 });
+
+test('quitting waits until a stopped export has deleted its files', async ({
+  app,
+  page,
+  folder,
+}) => {
+  const target = path.join(folder, 'export');
+  await mkdir(target);
+  await answerDialogs(app, target);
+  await page.evaluate(async () => {
+    const { vault } = window as unknown as VaultWindow;
+    for (const title of ['First', 'Second']) {
+      await vault.saveNote({
+        title,
+        tags: [],
+        content: 'Secret content',
+        contentType: 'markdown',
+      });
+    }
+  });
+  // A disk that does not answer when the second note is written.
+  await app.evaluate(({ dialog }) => {
+    const fs = process.getBuiltinModule('node:fs/promises');
+    const { open } = fs;
+    const test = { questions: [] as string[], answer: () => {}, files: 0 };
+    Object.assign(globalThis, { test });
+    const answered = new Promise<void>((done) => (test.answer = done));
+    fs.open = (async (...args: Parameters<typeof open>) => {
+      if (String(args[0]).endsWith('.md') && ++test.files === 2) {
+        await answered;
+      }
+      return open(...args);
+    }) as typeof open;
+    // Stays open until the app closes it, like the real one without a click.
+    dialog.showMessageBox = ((...args: unknown[]) => {
+      const options = args.at(-1) as { message: string; signal?: AbortSignal };
+      test.questions.push(options.message);
+      return new Promise((done) =>
+        options.signal?.addEventListener('abort', () =>
+          done({ response: 0, checkboxChecked: false })
+        )
+      );
+    }) as typeof dialog.showMessageBox;
+  });
+  type Test = { questions: string[]; answer: () => void; files: number };
+  const read = () =>
+    app.evaluate(() => {
+      const { questions, files } = (globalThis as unknown as { test: Test })
+        .test;
+      return { questions, files };
+    });
+  // Not awaited: the page is gone before there is an answer.
+  await page.evaluate(
+    () => void (window as unknown as VaultWindow).vault.exportNotes()
+  );
+  await expect.poll(async () => (await read()).files).toBe(2);
+  expect(await readdir(target)).toHaveLength(1);
+
+  await app.evaluate(({ app }) => app.quit());
+  await expect
+    .poll(async () => (await read()).questions)
+    .toEqual(['The export is still being stopped.']);
+  const closed = app.waitForEvent('close');
+  await app.evaluate(() =>
+    (globalThis as unknown as { test: Test }).test.answer()
+  );
+  await closed;
+  expect(await readdir(target)).toEqual([]);
+});

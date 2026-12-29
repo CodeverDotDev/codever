@@ -12,8 +12,11 @@ export interface NoteMeta {
 /** What stays encrypted everywhere. */
 export interface NoteBody {
   content: string;
-  /** 'notebook' is reserved for Jupyter notebooks, see docs/vault-format.md. */
-  contentType: 'markdown';
+  /**
+   * 'notebook' is reserved for Jupyter notebooks, see docs/vault-format.md. The
+   * app shows such notes, but cannot create or change them.
+   */
+  contentType: 'markdown' | 'notebook';
   copyableFields?: { label: string; value: string }[];
   reference?: string;
   sourceFileName?: string;
@@ -24,6 +27,7 @@ export interface NoteInput extends NoteBody {
   id?: string;
   title: string;
   tags: string[];
+  contentType: 'markdown';
 }
 
 /** What a backup contains, once it was opened. */

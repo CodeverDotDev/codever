@@ -65,6 +65,7 @@ it('refuses content that this app would not write', () => {
     { ...body, content: undefined },
     { ...body, copyableFields: [{ label: 'PIN' }] },
     { ...body, reference: {} },
+    { ...body, contentType: 'evil' },
   ];
   for (const wrong of metas) {
     const changed = encryptNote(vaultKey, vaultId, info, {

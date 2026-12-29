@@ -25,7 +25,8 @@ const packaged = path.join(
 );
 const plain = path.join(root, 'node_modules/electron/dist/Electron.app');
 const testBuild = path.join(root, 'build/test');
-const READY = '[vault] ready encryption=true keyStore=true';
+const READY = '[vault] ready encryption=true keyStore=';
+const KEY_STORE_WORKS = `${READY}true`;
 const REFUSED = '[vault] refused';
 // The second message appears if another program uses the default port.
 const DEBUGGER = /Debugger listening|Starting inspector/;
@@ -79,6 +80,9 @@ async function run(
   const child = spawn(executable(app), args, {
     env: {
       ...process.env,
+      // Set in terminals of some editors. Plain Electron would then not start
+      // as an app. Checks that need it pass it in `env`.
+      ELECTRON_RUN_AS_NODE: undefined,
       CODEVER_VAULT_TEST_DIR: await mkdtemp(path.join(work, 'data-')),
       ...env,
     },
@@ -242,10 +246,12 @@ try {
   const { output } = await start(packaged, { seconds: 30 });
   report(
     'starts, with encryption and the Keychain',
-    output.includes(READY),
+    output.includes(KEY_STORE_WORKS),
     output
   );
-  if (failed) {
+  if (output.includes(`${READY}unused`)) {
+    console.log('Turn off the app lock of Codever Vault, then retry.');
+  } else if (failed) {
     console.log(
       'If macOS asks for access to the Keychain, allow it and retry.'
     );

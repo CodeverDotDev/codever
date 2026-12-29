@@ -97,8 +97,17 @@ lock is real: without the passphrase or recovery key, not even the app can open
 the vault. Locking wipes the key and reloads the page, which removes everything
 the page had in memory. Turning the lock on asks for the passphrase, so that you
 do not lock yourself out with one you have forgotten. It also deletes the key
-from older vaults that a restore has kept. It cannot reach copies elsewhere,
+from older states of this vault that a restore has kept. A replaced vault of
+another origin keeps its key, which may be the only way to open it, and the app
+tells you so. It cannot reach copies elsewhere,
 such as those of Time Machine.
+
+The question before turning it on comes from the main process, not from the page.
+It is the one step that could lock you out, so code in the page must not be able
+to take it alone.
+
+If `device.json` is missing or damaged, the app cannot know whether the lock was
+on. It then counts as on, and you can turn it off after unlocking.
 
 The page is replaced first, about a second after locking starts. A page that
 hangs ignores a reload, so the main process ends its process (`replacePages` in
@@ -218,8 +227,10 @@ choose the file --> check every note --> confirm --> write a new folder
 
 The **export** writes readable files, so it warns first, and asks for the
 passphrase while the app lock is on. If it fails, it deletes what it has
-written. File names are made from the titles in `src/core/file-names.ts`,
-because a title such as `../../x` must not lead out of the folder.
+written. If you quit and this takes long, for example on a network drive, the
+app asks whether to wait. File names are made from the titles in
+`src/core/file-names.ts`, because a title such as `../../x` must not lead out of
+the folder.
 
 The page never learns or chooses a path. It asks for "a backup", and the main
 process opens the file dialog.
@@ -277,6 +288,10 @@ the two `measure` commands, also the check of the packaged app.
 - Turning on the app lock does not change older copies of `device.json`, such as
   in a Time Machine backup. Together with this Mac's Keychain, such a copy still
   opens the vault.
+- Without a developer signature, macOS lets another program load its own code
+  into the app when starting it (`DYLD_INSERT_LIBRARIES`), and so reach the
+  Keychain entry. Only the hardened runtime of a signed build prevents that. Do
+  not give an unsigned build to others for real notes.
 - After packaging again, macOS may ask for access to the Keychain entry,
   because the app has no developer signature yet.
 - Only one app per vault folder can run. A second start shows the first one.

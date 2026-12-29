@@ -199,3 +199,29 @@ Each fix has a test that fails without it.
 - [x] 9.6 Refuse downloads (20); verify with code in the page that starts one
 - [x] 9.7 Update DOMPurify and KaTeX to versions without known vulnerabilities;
   verify that formulas look the same
+
+## 10. Findings of the third review
+
+An independent review of the whole app on 2026-12-29 found these. Its number of
+the finding is in brackets. Each fix has a test that fails without it, except
+10.8.
+
+- [x] 10.1 Treat the app lock as on if its setting is lost, when opening and when
+  restoring (H1); verify with a missing and a damaged `device.json`
+- [x] 10.2 Ask in a dialog of the main process before turning on the app lock,
+  and say in the folder dialog that an export is readable (H2); verify that code
+  in the page cannot turn on the lock. Deleting and overwriting notes stay
+  without such a question, see design decision 6
+- [x] 10.3 Find key copies in replaced vaults with a damaged `vault.json` or no
+  passphrase, and name replaced vaults of another origin (M1); verify each case
+- [x] 10.4 Refuse unknown note types and a manipulated list of contents in a
+  backup (M2); verify that a note above a limit is still restored
+- [x] 10.5 Ask before quitting while the files of an export are being deleted
+  (M3); verify with a write that does not finish
+- [x] 10.6 Offer no editing for notes of the reserved type "notebook", and refuse
+  to overwrite them (L1); verify with a component and a unit test
+- [x] 10.7 Remove addresses on the web from all other elements and styles (L2);
+  verify with SVG, tables, inputs and backgrounds
+- [x] 10.8 Do not use the Keychain when starting with a locked vault (L4)
+- [x] 10.9 Use the chosen period on the screen for a new passphrase (L3), and
+  leave an unfinished restore of a newer version alone (L5); verify both

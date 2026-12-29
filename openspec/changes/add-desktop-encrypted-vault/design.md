@@ -75,6 +75,10 @@ recovery key ---hash---> key B ------+
   or recovery key rewrites only that copy.
 - Turning on the app lock deletes the device copy, so the lock is not just a
   screen in front of an open vault. Turning it off creates the copy again.
+- The app lock is a setting in `device.json`. If that file is missing or
+  damaged and the vault has a passphrase, the lock counts as on, also for a
+  restore. Otherwise losing the file would turn the lock off at the next unlock.
+  This is not a protection against a program that writes a file of its own there.
 - If the Keychain is unavailable, no vault is created. The key is never
   saved unprotected as a fallback.
 - Argon2id starts at 256 MiB and 3 passes. The salt and parameters are in the
@@ -145,6 +149,16 @@ The renderer gets decrypted notes through a small preload API, such as
 `unlock`, `listNotes`, `getNote` and `saveNote`. It never gets keys or file
 paths. The main process validates every call and its sender.
 
+If code ever ran in the page, it could read and overwrite notes, since that is
+what the page is for. A question for every change would not prevent this, and
+people would stop reading it. But two calls do more, and need an answer in a
+dialog of the main process:
+
+- Turning on the app lock. Until then, the Keychain opens the vault, so a
+  passphrase set by such code can be replaced. Afterwards, the user would be
+  locked out.
+- The readable export. The folder dialog says that the files are not encrypted.
+
 - The renderer runs sandboxed, with context isolation and without Node.
 - Pages load from an app protocol with a strict Content Security Policy that
   allows no remote source.
@@ -175,7 +189,10 @@ running needs the key and can take long. If the page has not answered within a
 second, its process is ended, since a page that hangs ignores a reload.
 
 Turning on the app lock also deletes the key copy in older states of the vault
-that a restore has kept. Copies made outside of the app, for example by Time
+that a restore has kept, also if their `vault.json` is damaged. A replaced vault
+of another origin has a key of its own. Deleting that could make its notes
+unreadable for good, so the app keeps it and says so before turning on the lock.
+Copies made outside of the app, for example by Time
 Machine, still open the vault together with this Mac's Keychain. Making them
 useless needs a new vault key and encrypting every note again. This version does
 not do that, and the user guide says so.
@@ -218,6 +235,13 @@ are copied encrypted. Drafts are not included, and the backup screen says so.
 Restore works in a new folder. Only after every record is checked does that
 folder take the vault's place, and the old one is renamed. A new device copy
 is created unless the app lock is on.
+
+The check covers the form of each note and its type, but not the limits of the
+editor. A note above them can be read and shortened, and refusing the whole
+backup would cost the user all others.
+
+Quitting stops an export and deletes its files. If that takes longer than 2
+seconds, the app asks whether to wait, since the files are readable.
 
 The readable export makes safe, unique file names from titles and writes to a
 new folder.

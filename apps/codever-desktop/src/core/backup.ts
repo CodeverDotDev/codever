@@ -15,7 +15,6 @@
  * So it can be written and read line by line. One big JSON text could become
  * longer than the longest text JavaScript allows.
  */
-import sodium from 'libsodium-wrappers-sumo';
 import { decrypt, encrypt } from './encryption';
 import { VaultError } from './errors';
 import { FORMAT_VERSION, isObject, parseVersioned } from './json';
@@ -23,7 +22,13 @@ import type { VaultHeader } from './keys';
 import { parseVaultHeader } from './keys';
 import type { BackupSummary } from './note';
 import type { NoteRecord } from './note-record';
-import { decryptBody, decryptMeta, toNoteRecord } from './note-record';
+import {
+  decryptBody,
+  decryptMeta,
+  isDate,
+  parsePart,
+  toNoteRecord,
+} from './note-record';
 
 const TYPE = 'codever-vault-backup';
 
@@ -46,6 +51,14 @@ interface Contents {
   /** Damaged notes that were left out. Older backups do not have this. */
   skipped?: number;
 }
+
+// The entries of `notes` are compared with the records, which checks them.
+const isContents = (value: unknown): value is Contents =>
+  isObject(value) &&
+  isDate(value.createdAt) &&
+  Array.isArray(value.notes) &&
+  (value.skipped === undefined ||
+    (Number.isSafeInteger(value.skipped) && (value.skipped as number) >= 0));
 
 const listNotes = (records: NoteRecord[]): Contents['notes'] =>
   records.map(({ id, revision, deleted }) => ({ id, revision, deleted }));
@@ -134,9 +147,10 @@ export function checkBackup(
     createdAt,
     notes,
     skipped = 0,
-  } = JSON.parse(
-    sodium.to_string(decrypt(vaultKey, contents, contentsContext(header)))
-  ) as Contents;
+  } = parsePart(
+    decrypt(vaultKey, contents, contentsContext(header)),
+    isContents
+  );
   if (JSON.stringify(notes) !== JSON.stringify(listNotes(records))) {
     throw new VaultError('damaged');
   }

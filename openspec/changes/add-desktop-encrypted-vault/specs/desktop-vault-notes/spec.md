@@ -42,6 +42,10 @@ input.
   space
 - **THEN** copying the field returns the value with that space
 
+#### Scenario: Note of the reserved type "notebook"
+- **WHEN** the user views a note with the type "notebook"
+- **THEN** its content is shown, and the app offers no editing
+
 #### Scenario: Note is deleted
 - **WHEN** the user deletes a note and confirms
 - **THEN** the note no longer appears, and its title, tags and content are
@@ -154,13 +158,19 @@ remove other text that was copied since.
 
 The app MUST NOT make network requests, including for images, fonts or
 embedded content in notes. Remote images SHALL appear as a link to their
-address. Web and email links SHALL open in the system's default app only
+address. Where a link has no place, such as a background or a drawing, the
+address SHALL be removed. Web and email links SHALL open in the system's default app only
 when the user clicks them or presses Enter on them. A note MUST NOT change how
 the app around it looks.
 
 #### Scenario: Note with a remote image
 - **WHEN** the user views a note that refers to an image on the web
 - **THEN** no request is made and the image's address is shown as a link
+
+#### Scenario: Remote image in a background or drawing
+- **WHEN** a note refers to an image on the web in a style, an SVG drawing or a
+  similar place
+- **THEN** the reference is removed and the rest of the note is shown
 
 #### Scenario: Link is clicked
 - **WHEN** the user clicks a web link in a note
