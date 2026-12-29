@@ -17,14 +17,19 @@ export interface Clipboard {
 export class CopiedText {
   private text?: string;
   private timer?: ReturnType<typeof setTimeout>;
+  /** Ends when the last copy is in the clipboard, or has failed. */
+  private written: Promise<unknown> = Promise.resolve();
 
   constructor(private readonly clipboard: Clipboard) {}
 
   async copy(text: string): Promise<void> {
     clearTimeout(this.timer);
     this.text = text;
-    await this.clipboard.writeText(text);
     this.timer = setTimeout(() => void this.clear(), CLEAR_AFTER_MS);
+    // One after the other, so that the last copy is the one that stays.
+    const writing = this.written.then(() => this.clipboard.writeText(text));
+    this.written = writing.catch(() => undefined);
+    await writing;
   }
 
   /** After 60 seconds, and when the vault locks or the app quits. */
@@ -35,6 +40,9 @@ export class CopiedText {
     if (text === undefined) {
       return;
     }
+    // The vault can lock right after a click on "Copy". Without waiting, the text
+    // would arrive in the clipboard after it was cleared.
+    await this.written;
     // The user may have copied something else since. That is not ours. If the
     // clipboard cannot be read, nobody knows, so it stays as it is.
     const current = await this.clipboard.readText().catch(() => undefined);

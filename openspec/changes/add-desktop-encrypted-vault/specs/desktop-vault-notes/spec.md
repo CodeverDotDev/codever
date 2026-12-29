@@ -150,6 +150,10 @@ remove other text that was copied since.
   unchanged
 - **THEN** the clipboard is cleared
 
+#### Scenario: Vault locks while a value is being copied
+- **WHEN** the vault locks before a copied value has reached the clipboard
+- **THEN** the clipboard is cleared once it has
+
 #### Scenario: Something else was copied
 - **WHEN** the user copies other text before the 60 seconds pass
 - **THEN** that text stays in the clipboard

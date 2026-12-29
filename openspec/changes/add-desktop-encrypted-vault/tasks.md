@@ -225,3 +225,5 @@ the finding is in brackets. Each fix has a test that fails without it, except
 - [x] 10.8 Do not use the Keychain when starting with a locked vault (L4)
 - [x] 10.9 Use the chosen period on the screen for a new passphrase (L3), and
   leave an unfinished restore of a newer version alone (L5); verify both
+- [x] 10.10 Clear a value that is still being copied when the vault locks (L6);
+  verify with a clipboard that answers late
