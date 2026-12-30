@@ -116,7 +116,10 @@
   downloaded build opens on another Mac without a warning about an unknown
   developer, that an updated build still opens the vault from the Keychain,
   that the script from task 1.7, extended by loading a foreign library, passes
-  on the signed build, and that the macOS workflow from task 6.3 passes
+  on the signed build, and that the macOS workflow from task 6.3 passes.
+  Then update the user guide from task 6.6: remove the preview warning and
+  replace building from source with the download; verify by following the new
+  install section on another Mac
 - [ ] 6.6 Write the user guide, covering which notes belong in the vault, in
   the web app or in a password manager, recovery, backups, FileVault and what
   is not protected with and without the app lock, and add the app to

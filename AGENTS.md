@@ -3,6 +3,14 @@
 ## Repository map
 
 - This is a two-app MEAN monorepo: `apps/codever-api` is the Express/Mongoose REST API; `apps/codever-ui` is the Angular 16 SPA. Docker Compose supplies MongoDB and Keycloak (with PostgreSQL for Keycloak).
+- `apps/codever-desktop` is Codever Vault, an Electron app for macOS with
+  encrypted notes that stay on the computer. It uses neither the API nor
+  Keycloak and makes no network requests. `src/core` (encryption, note format)
+  must not import Electron or Node, `src/main` holds the keys and files, and
+  `src/preload` is all the page can call. Its screens are the Angular project
+  `codever-vault` in `apps/codever-ui/src/vault`. Its `README.md` explains the
+  code, and `docs/user-guide.md` is for users: update it when a screen, label or
+  protection it describes changes.
 - The backend starts at `apps/codever-api/bin/www`; middleware, Mongo connection, route mounting, Swagger, body limits, and error mapping are in `apps/codever-api/src/app.js`.
 - Backend routes are organized by boundary under `apps/codever-api/src/routes/`: public endpoints, authenticated personal user resources, and admin/feature-toggle endpoints. Follow Router → Service → Mongoose Model; there is no controller layer.
 - Personal routes are mounted below `/api/personal/users/:userId`. Preserve the pattern `keycloak.protect()` followed by `userid.validator`/`UserIdValidator.validateUserId(request)` before accessing user data.

@@ -5,7 +5,8 @@ sensitive notes. All others belong in the web app, where they can be read and
 shared in any browser. Passwords belong in a password manager.
 
 You can write, search and import notes, back them up, restore and export them,
-with an optional app lock. The app is not released yet. The plan is in
+with an optional app lock. The [user guide](docs/user-guide.md) explains how, and
+what is not protected. The app is not released yet. The plan is in
 [`openspec/changes/add-desktop-encrypted-vault`](../../openspec/changes/add-desktop-encrypted-vault).
 
 ## Structure
@@ -15,6 +16,7 @@ with an optional app lock. The app is not released yet. The plan is in
 - `src/main`: main process with the window, security settings, Keychain,
   vault files and the open vault.
 - `docs/vault-format.md`: what is in the vault and backup files, with samples.
+- `docs/user-guide.md`: for the people who use the app.
 - `src/preload`: what the vault screens can call, as `window.vault`.
 - The vault screens are the Angular project `codever-vault` in
   `apps/codever-ui/src/vault`.
