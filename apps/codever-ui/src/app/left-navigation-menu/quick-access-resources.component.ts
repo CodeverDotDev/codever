@@ -224,6 +224,15 @@ export class QuickAccessResourcesComponent {
     }
   }
 
+  /**
+   * "Open in new tab" icon of a note entry. Middle-clicks are not handled: the
+   * enclosing link already opens the same page in a new tab.
+   */
+  openInNewTab(event: Event, resource: UserDataResource): void {
+    this.stopOuterLink(event);
+    window.open(this.detailsHref(resource), '_blank', 'noopener');
+  }
+
   /** Keeps a click on an icon inside the entry from following its link. */
   stopOuterLink(event: Event): void {
     event.preventDefault();

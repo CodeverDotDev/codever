@@ -53,6 +53,7 @@ describe('QuickAccessResourcesComponent links', () => {
 
   beforeEach(() => {
     windowOpen = vi.spyOn(window, 'open').mockReturnValue(null);
+    windowOpen.mockClear();
     render('pinned');
   });
 
@@ -157,6 +158,43 @@ describe('QuickAccessResourcesComponent links', () => {
       expect(windowOpen).toHaveBeenCalledWith('https://example.com/a', '_blank');
     }
   );
+
+  it.each(['pinned', 'last_visited'] as const)(
+    'shows the new-tab icon only on notes in the %s list',
+    (source) => {
+      render(source);
+      const hrefs = Array.from(
+        element.querySelectorAll('.open-new-tab-icon')
+      ).map((icon) => icon.closest('a').getAttribute('href'));
+
+      expect(hrefs).toEqual(['/my-notes/n1/details', '/notes/n2/details']);
+    }
+  );
+
+  it.each(['/my-notes/n1/details', '/notes/n2/details'])(
+    'opens %s once in a new tab from the icon, without navigating',
+    (href) => {
+      const icon = entry(href).querySelector('.open-new-tab-icon');
+
+      const event = dispatch(icon, 'click');
+
+      expect(event.defaultPrevented).toBe(true);
+      expect(navigate).not.toHaveBeenCalled();
+      expect(windowOpen).toHaveBeenCalledTimes(1);
+      expect(windowOpen).toHaveBeenCalledWith(href, '_blank', 'noopener');
+    }
+  );
+
+  it('leaves middle-click on the new-tab icon to the entry link', () => {
+    const icon = entry('/my-notes/n1/details').querySelector(
+      '.open-new-tab-icon'
+    );
+
+    const event = dispatch(icon, 'auxclick');
+
+    expect(event.defaultPrevented).toBe(false);
+    expect(windowOpen).not.toHaveBeenCalled();
+  });
 
   it.each(['click', 'auxclick'] as const)(
     '"Show collection contents" does not follow the entry link on %s',
