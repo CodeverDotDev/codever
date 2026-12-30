@@ -35,6 +35,8 @@ const names = [
   'checkExportAllowed',
   'exportNotes',
   'turnOnAppLock',
+  'checkAppLock',
+  'getState',
 ] as const;
 const session = {
   ...Object.fromEntries(names.map((name) => [name, vi.fn()])),
@@ -49,6 +51,7 @@ const system = {
   chooseExistingFile: vi.fn<SystemActions['chooseExistingFile']>(),
   chooseFolder: vi.fn<SystemActions['chooseFolder']>(),
   showInFolder: vi.fn<SystemActions['showInFolder']>(),
+  confirmAppLock: vi.fn<SystemActions['confirmAppLock']>(),
 };
 const calls = createVaultCalls(session as unknown as VaultSession, system);
 const call = (name: string, ...args: unknown[]) => calls.get(name)!(...args);
@@ -231,4 +234,29 @@ it('asks for an export folder only with the right passphrase', async () => {
   system.chooseFolder.mockResolvedValueOnce('/disk');
   await call('exportNotes', 'right');
   expect(session.exportNotes).toHaveBeenCalledWith('/disk', 'right');
+});
+
+it('turns on the app lock only if the user confirms it in a dialog', async () => {
+  session.checkAppLock.mockResolvedValue(1);
+  session.getState.mockResolvedValue('unchanged');
+  system.confirmAppLock.mockResolvedValue(false);
+  expect(await call('turnOnAppLock', 'right')).toEqual({
+    ok: true,
+    value: 'unchanged',
+  });
+  expect(system.confirmAppLock).toHaveBeenCalledWith(1);
+  expect(session.turnOnAppLock).not.toHaveBeenCalled();
+
+  system.confirmAppLock.mockResolvedValue(true);
+  await call('turnOnAppLock', 'right');
+  expect(session.turnOnAppLock).toHaveBeenCalledWith('right');
+
+  // A wrong passphrase is reported without a question.
+  system.confirmAppLock.mockClear();
+  session.checkAppLock.mockRejectedValue(new VaultError('wrong-passphrase'));
+  expect(await call('turnOnAppLock', 'wrong')).toEqual({
+    ok: false,
+    code: 'wrong-passphrase',
+  });
+  expect(system.confirmAppLock).not.toHaveBeenCalled();
 });

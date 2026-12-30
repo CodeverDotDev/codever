@@ -2,6 +2,7 @@ import { DatePipe } from '@angular/common';
 import {
   ChangeDetectionStrategy,
   Component,
+  computed,
   inject,
   input,
   OnInit,
@@ -32,6 +33,13 @@ export class NoteViewComponent implements OnInit {
   readonly note = signal<NoteDetails | undefined>(undefined);
   readonly hasDraft = signal(false);
   readonly confirming = signal(false);
+  /** Missing for the reserved type "notebook", which the app cannot change. */
+  readonly editable = computed((): NoteInput | undefined => {
+    const note = this.note();
+    return note?.contentType === 'markdown'
+      ? { ...note, contentType: note.contentType }
+      : undefined;
+  });
 
   ngOnInit(): void {
     void this.action.run(async () => {

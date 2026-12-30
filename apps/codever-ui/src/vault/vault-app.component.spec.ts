@@ -185,7 +185,7 @@ describe('locked vault', () => {
     expect(text()).toContain('typing error or is incomplete');
     expect(root().querySelector('#repeated')).toBeNull();
 
-    api.unlock.mockReturnValueOnce(ok({ kind: 'new-passphrase' }));
+    api.unlock.mockReturnValueOnce(ok({ kind: 'new-passphrase', lockAfterMinutes: 5 }));
     type('Recovery key', RECOVERY_KEY);
     await click('Unlock');
     expect(api.unlock).toHaveBeenLastCalledWith({ recoveryKey: RECOVERY_KEY });
@@ -201,6 +201,14 @@ describe('locked vault', () => {
     expect(api.changePassphrase).toHaveBeenCalledWith(PASSPHRASE);
     await expectAppLock('on');
   });
+});
+
+it('says why the vault is locked if its settings are lost', async () => {
+  await show({ kind: 'locked' });
+  expect(text()).not.toContain('missing or damaged');
+  await show({ kind: 'locked', settingsLost: true });
+  expect(text()).toContain('To be safe, it is on now.');
+  expect(findButton('Unlock')).toBeDefined();
 });
 
 describe('missing key', () => {

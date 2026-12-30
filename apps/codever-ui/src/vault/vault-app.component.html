@@ -47,6 +47,13 @@
       }
       @case ('locked') {
         <p>The vault is locked.</p>
+        @if (state.settingsLost) {
+          <p class="alert alert-warning">
+            The settings of this vault on this Mac are missing or damaged, so
+            the app does not know whether the app lock was on. To be safe, it
+            is on now. After unlocking, you can turn it off under "Security".
+          </p>
+        }
         <app-unlock />
       }
       @case ('key-missing') {

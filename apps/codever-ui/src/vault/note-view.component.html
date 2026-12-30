@@ -69,11 +69,11 @@
         Keep note
       </button>
     } @else {
-      @if (!hasDraft()) {
+      @if (!hasDraft() && editable(); as input) {
         <button
           type="button"
           class="btn btn-primary me-2"
-          (click)="edited.emit(note)"
+          (click)="edited.emit(input)"
         >
           Edit
         </button>

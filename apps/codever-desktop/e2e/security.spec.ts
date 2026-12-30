@@ -1,4 +1,5 @@
 import { createServer } from 'node:http';
+import { createServer as createTcpServer } from 'node:net';
 import type { AddressInfo } from 'node:net';
 import { expect, test } from './vault-test';
 
@@ -118,6 +119,59 @@ test('no request leaves the app', async ({ app, page }) => {
   } finally {
     server.close();
   }
+});
+
+test('no connection without a request leaves the app', async ({ page }) => {
+  // Counts connections, since WebRTC does not send HTTP requests.
+  let connections = 0;
+  const server = createTcpServer((socket) => {
+    connections += 1;
+    socket.on('error', () => undefined);
+  });
+  await new Promise<void>((done) => server.listen(0, '127.0.0.1', done));
+  const { port } = server.address() as AddressInfo;
+  try {
+    await page.evaluate(async (target) => {
+      const connection = new RTCPeerConnection({
+        // The name of a server can contain text as well.
+        iceServers: ['127.0.0.1', 'secret.localhost'].map((host) => ({
+          urls: `turn:${host}:${target}?transport=tcp`,
+          username: 'secret',
+          credential: 'secret',
+        })),
+      });
+      connection.createDataChannel('data');
+      await connection.setLocalDescription(await connection.createOffer());
+      await new Promise((done) => setTimeout(done, 2000));
+    }, port);
+    expect(connections).toBe(0);
+  } finally {
+    server.close();
+  }
+});
+
+test('the page cannot download anything', async ({ app, page }) => {
+  await app.evaluate(({ session }) => {
+    const states: boolean[] = [];
+    Object.assign(globalThis, { downloads: states });
+    // Runs after the app's own handler.
+    session
+      .fromPartition('vault')
+      .on('will-download', (event) => states.push(event.defaultPrevented));
+  });
+  await page.evaluate(() => {
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob(['secret']));
+    link.download = 'notes.txt';
+    link.click();
+  });
+  await expect
+    .poll(() =>
+      app.evaluate(
+        () => (globalThis as unknown as { downloads: boolean[] }).downloads
+      )
+    )
+    .toEqual([true]);
 });
 
 test('navigation is blocked', async ({ page, openedLinks }) => {

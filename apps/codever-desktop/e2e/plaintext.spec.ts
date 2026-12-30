@@ -5,7 +5,13 @@ import type { Page } from '@playwright/test';
 import { prepareEncryption } from '../src/core/encryption';
 import { openWithPassphrase, parseVaultHeader } from '../src/core/keys';
 import { findAppFiles, findInFiles } from './app-files';
-import { expect, restarted, setUpPassphrase, test } from './vault-test';
+import {
+  confirmDialogs,
+  expect,
+  restarted,
+  setUpPassphrase,
+  test,
+} from './vault-test';
 
 const button = (page: Page, name: string) =>
   page.getByRole('button', { name, exact: true });
@@ -140,7 +146,8 @@ test('nothing readable is written to the disk', async ({
   expect(await findSecrets()).toEqual([]);
 
   // Opening decrypts everything again.
-  await restarted(folder, async (again) => {
+  await restarted(folder, async (again, newApp) => {
+    await confirmDialogs(newApp);
     await expect(again.locator('[data-draft]')).toContainText(
       secrets.draftTitle
     );

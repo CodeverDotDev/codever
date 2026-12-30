@@ -1,4 +1,12 @@
-import { mkdtemp, readdir, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  cp,
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { inspect } from 'node:util';
@@ -34,7 +42,7 @@ vi.mock('../core/keys', async (importOriginal) => {
 let work: string;
 let folder: string;
 let keyStore: FakeKeyStore;
-let onLock: ReturnType<typeof vi.fn<() => void>>;
+let onLock: ReturnType<typeof vi.fn<(answer: DraftAnswer) => void>>;
 let saveDrafts: () => Promise<DraftAnswer>;
 let onDraftLost: ReturnType<typeof vi.fn<() => void>>;
 let session: VaultSession;
@@ -68,7 +76,7 @@ beforeEach(async () => {
   work = await mkdtemp(path.join(tmpdir(), 'codever-vault-session-'));
   folder = path.join(work, 'vault');
   keyStore = new FakeKeyStore();
-  onLock = vi.fn<() => void>();
+  onLock = vi.fn<(answer: DraftAnswer) => void>();
   saveDrafts = async () => 'saved';
   onDraftLost = vi.fn();
   session = createSession();
@@ -133,6 +141,22 @@ describe('start', () => {
       await writeFile(path.join(folder, name), before);
     }
   });
+
+  it('leaves an unfinished restore to the newer version', async () => {
+    const newer = JSON.stringify({ formatVersion: 2 });
+    const others = ['vault.restoring', 'vault.restored'];
+    for (const name of ['vault', ...others]) {
+      await mkdir(path.join(work, name));
+      await writeFile(path.join(work, name, 'vault.json'), newer);
+    }
+    const failed = { kind: 'failed', code: 'newer-format' };
+    expect(await session.start()).toEqual(failed);
+    expect((await readdir(work)).sort()).toEqual(['vault', ...others].sort());
+    // After a crash between the last two steps, there is no vault.
+    await rm(folder, { recursive: true });
+    expect(await session.start()).toEqual(failed);
+    expect((await readdir(work)).sort()).toEqual([...others].sort());
+  });
 });
 
 describe('note calls', () => {
@@ -171,7 +195,9 @@ describe('note calls', () => {
     expect(await restart()).toEqual({ kind: 'key-missing', canUnlock: true });
     await expectClosed();
     await session.unlock({ recoveryKey });
-    expect(await session.getState()).toEqual({ kind: 'new-passphrase' });
+    expect(await session.getState()).toMatchObject({
+      kind: 'new-passphrase',
+    });
     await expectClosed();
   });
 
@@ -196,6 +222,20 @@ describe('note calls', () => {
       unreadable: [],
     });
     expect(JSON.parse(await file(`notes/${id}.json`)).revision).toBe(2);
+  });
+
+  it('do not change a note of the reserved type "notebook"', async () => {
+    const sample = path.resolve(import.meta.dirname, '../../docs/sample-vault');
+    await cp(sample, folder, { recursive: true });
+    await session.start();
+    await session.unlock({ passphrase: 'sample passphrase' });
+    const { notes } = await session.listNotes({ text: 'Sample notebook' });
+    const [{ id }] = notes;
+    const before = await file(`notes/${id}.json`);
+    await expect(session.saveNote({ ...note, id })).rejects.toMatchObject({
+      code: 'invalid-input',
+    });
+    expect(await file(`notes/${id}.json`)).toBe(before);
   });
 
   it('do not create a note under an unknown ID', async () => {
@@ -359,6 +399,26 @@ describe('app lock', () => {
     expect(onLock).toHaveBeenCalledTimes(1);
   });
 
+  it('hides the notes before a running task has finished', async () => {
+    await session.turnOnAppLock(PASSPHRASE);
+    // A question of macOS that nobody answers for now.
+    let answer!: () => void;
+    const question = new Promise<void>((done) => (answer = done));
+    keyStore.isAvailable = async () => {
+      await question;
+      return false;
+    };
+    const turningOff = session.turnOffAppLock(PASSPHRASE);
+    saveDrafts = async () => 'no-answer';
+    // Sleep and the screen lock come together.
+    const locking = Promise.all([session.lock(), session.lock()]);
+    await vi.waitFor(() => expect(onLock).toHaveBeenCalled());
+    expect(onLock.mock.calls).toEqual([['no-answer']]);
+    answer();
+    await expect(turningOff).rejects.toThrow('key-store-unavailable');
+    expect(await locking).toEqual([{ kind: 'locked' }, { kind: 'locked' }]);
+  });
+
   it('ends an unfinished change of the recovery key when locking', async () => {
     await session.turnOnAppLock(PASSPHRASE);
     await session.beginRecoveryKey(PASSPHRASE);
@@ -384,13 +444,39 @@ describe('missing key', () => {
   it('is saved again after entering the passphrase', async () => {
     await session.start();
     await setUp();
-    for (const content of [undefined, 'not JSON']) {
-      const target = path.join(folder, 'device.json');
-      await (content === undefined ? rm(target) : writeFile(target, content));
-      expect(await restart()).toEqual({ kind: 'key-missing', canUnlock: true });
-      await session.unlock({ passphrase: PASSPHRASE });
-      expect(await restart()).toMatchObject({ kind: 'open' });
-    }
+    keyStore.readable = false;
+    expect(await restart()).toEqual({ kind: 'key-missing', canUnlock: true });
+    keyStore.readable = true;
+    await session.unlock({ passphrase: PASSPHRASE });
+    expect(keyStore.protectedCount).toBe(2);
+    expect(await restart()).toMatchObject({ kind: 'open', appLock: false });
+  });
+
+  it.each([
+    ['missing', undefined],
+    ['damaged', () => 'not JSON'],
+    // Still contains the key.
+    ['cut off', (before: string) => before.trimEnd().slice(0, -1)],
+  ])('counts as locked if device.json is %s', async (_name, damage) => {
+    await session.start();
+    await setUp();
+    const target = path.join(folder, 'device.json');
+    const before = await file('device.json');
+    await (damage ? writeFile(target, damage(before)) : rm(target));
+    const locked = { kind: 'locked', settingsLost: true };
+    expect(await restart()).toEqual(locked);
+    // Only the passphrase shows that it is the user.
+    expect(await restart()).toEqual(locked);
+    expect(await session.unlock({ passphrase: PASSPHRASE })).toMatchObject({
+      kind: 'open',
+      appLock: true,
+    });
+    expect(await device()).toEqual({ formatVersion: 1, appLock: true });
+    expect(await restart()).toEqual({ kind: 'locked' });
+
+    await session.unlock({ passphrase: PASSPHRASE });
+    await session.turnOffAppLock(PASSPHRASE);
+    expect(await restart()).toMatchObject({ kind: 'open', appLock: false });
   });
 
   it('does not keep the vault closed if saving it fails', async () => {
@@ -416,9 +502,10 @@ describe('recovery', () => {
       if (appLock) {
         await session.turnOnAppLock(PASSPHRASE);
       } else {
-        await rm(path.join(folder, 'device.json'));
+        keyStore.readable = false;
       }
       await restart();
+      keyStore.readable = true;
       await session.unlock({ recoveryKey });
       await expect(session.changePassphrase('short')).rejects.toMatchObject({
         code: 'passphrase-too-short',
@@ -438,7 +525,9 @@ describe('recovery', () => {
         session.unlock({ passphrase: PASSPHRASE })
       ).rejects.toMatchObject({ code: 'wrong-passphrase' });
       await session.unlock({ recoveryKey });
-      expect(await session.getState()).toEqual({ kind: 'new-passphrase' });
+      expect(await session.getState()).toMatchObject({
+      kind: 'new-passphrase',
+    });
       // Without a new passphrase, the one from before stays valid.
       await restart();
       await rm(path.join(folder, 'device.json'));
@@ -448,6 +537,18 @@ describe('recovery', () => {
       });
     }
   );
+
+  it('locks after the chosen period as well', async () => {
+    await session.start();
+    const recoveryKey = await setUp();
+    await session.turnOnAppLock(PASSPHRASE);
+    await session.setLockPeriod(1);
+    await session.lock();
+    expect(await session.unlock({ recoveryKey })).toEqual({
+      kind: 'new-passphrase',
+      lockAfterMinutes: 1,
+    });
+  });
 
   it('refuses invalid and foreign recovery keys', async () => {
     await session.start();
@@ -490,7 +591,7 @@ describe('changing passphrase and recovery key', () => {
       kind: 'open',
     });
     await session.lock();
-    expect(await session.unlock({ recoveryKey })).toEqual({
+    expect(await session.unlock({ recoveryKey })).toMatchObject({
       kind: 'new-passphrase',
     });
   });
@@ -509,7 +610,7 @@ describe('changing passphrase and recovery key', () => {
       kind: 'open',
     });
     await session.lock();
-    expect(await session.unlock({ recoveryKey: next.recoveryKey })).toEqual({
+    expect(await session.unlock({ recoveryKey: next.recoveryKey })).toMatchObject({
       kind: 'new-passphrase',
     });
   });
@@ -763,11 +864,15 @@ describe('drafts', () => {
     await session.turnOnAppLock(PASSPHRASE);
     saveDrafts = async () => 'no-answer';
     await session.lock();
-    expect(onDraftLost).not.toHaveBeenCalled();
+    expect(onDraftLost).toHaveBeenLastCalledWith('no-answer');
+    await session.unlock({ passphrase: PASSPHRASE });
+    saveDrafts = async () => 'saved';
+    await session.lock();
+    expect(onDraftLost).toHaveBeenCalledTimes(1);
     await session.unlock({ passphrase: PASSPHRASE });
     saveDrafts = async () => 'failed';
     expect(await session.lock()).toEqual({ kind: 'locked' });
-    expect(onDraftLost).toHaveBeenCalledTimes(1);
+    expect(onDraftLost).toHaveBeenLastCalledWith('failed');
   });
 
   it('that are damaged do not keep new text from being saved', async () => {

@@ -12,10 +12,26 @@ import { variant } from './variant';
 const PARTITION = 'vault';
 
 /**
+ * A proxy is a server that passes on all connections of a browser. Nothing can
+ * listen on port 0, so every connection ends here, on this computer.
+ *
+ * onBeforeRequest below sees only requests for a URL. WebRTC, made for video
+ * calls, connects without one, and code in the page could send notes that way.
+ * "<-loopback>" includes addresses of this computer, which skip a proxy
+ * otherwise. app:// does not use the network and works as before.
+ */
+const NO_NETWORK = {
+  mode: 'fixed_servers',
+  proxyRules: 'http://127.0.0.1:0',
+  proxyBypassRules: '<-loopback>',
+} as const;
+
+/**
  * Closes what a browser profile normally allows. These rules hold for
  * everything in the session, whatever a page tries.
  */
-function protectSession(vaultSession: Session): void {
+async function protectSession(vaultSession: Session): Promise<void> {
+  await vaultSession.setProxy(NO_NETWORK);
   // Chromium's spell checker can download dictionaries.
   vaultSession.setSpellCheckerEnabled(false);
   // Pages can ask for the camera, location, notifications and so on. There are
@@ -30,6 +46,9 @@ function protectSession(vaultSession: Session): void {
   vaultSession.webRequest.onBeforeRequest((details, decide) =>
     decide({ cancel: !isAllowedRequest(details.url, details.resourceType) })
   );
+  // Files are saved only by the main process. Code in the page could otherwise
+  // start a download, which writes readable text to the disk.
+  vaultSession.on('will-download', (event) => event.preventDefault());
 }
 
 /**
@@ -53,7 +72,7 @@ function openInSystem(url: string, links: LinkPermission): void {
 function protectContents(contents: WebContents): void {
   const links = new LinkPermission();
   contents.on('input-event', (_event, input) => links.inputReceived(input));
-  // WebRTC (video calls) uses UDP and bypasses the request rules above.
+  // UDP does not go through a proxy. With this, WebRTC has to use NO_NETWORK.
   contents.setWebRTCIPHandlingPolicy('disable_non_proxied_udp');
   // For window.open() and links with target="_blank".
   contents.setWindowOpenHandler(({ url }) => {
@@ -75,9 +94,9 @@ function protectContents(contents: WebContents): void {
 }
 
 /** Sets up the vault's session. Must run before the first window opens. */
-export function prepareSession(): void {
+export async function prepareSession(): Promise<void> {
   const vaultSession = session.fromPartition(PARTITION);
-  protectSession(vaultSession);
+  await protectSession(vaultSession);
   handleAppProtocol(vaultSession.protocol, path.join(__dirname, 'renderer'));
 }
 
@@ -112,4 +131,24 @@ export async function openWindow(): Promise<BrowserWindow> {
   await window.loadURL(START_URL);
   window.show();
   return window;
+}
+
+/**
+ * Throws away the page of every window with everything it has in memory, and
+ * loads a new one, which shows the unlock screen. Hiding the notes would leave
+ * them in memory.
+ *
+ * A page that hangs, for example over a note that is hard to display, would
+ * also ignore a reload and keep showing its note. Its process has to be ended
+ * first. That works from outside, because each page has a process of its own.
+ */
+export function replacePages({ hanging }: { hanging: boolean }): void {
+  for (const { webContents } of BrowserWindow.getAllWindows()) {
+    if (hanging && !webContents.isCrashed()) {
+      webContents.once('render-process-gone', () => webContents.reload());
+      webContents.forcefullyCrashRenderer();
+    } else {
+      webContents.reload();
+    }
+  }
 }

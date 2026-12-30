@@ -52,6 +52,26 @@ it('can be cleared at once, for locking and quitting', async () => {
   expect(content).toBe('secret');
 });
 
+it('also clears a copy that is still being written', async () => {
+  let finish = () => {};
+  const slow = new Promise<void>((done) => (finish = done));
+  copied = new CopiedText({
+    readText: async () => content,
+    writeText: async (text) => {
+      await slow;
+      content = text;
+    },
+    clear: () => (content = ''),
+  });
+  const copying = copied.copy('secret');
+  const clearing = copied.clear();
+  // Enough time for a clear() that does not wait to finish too early.
+  await vi.advanceTimersByTimeAsync(1);
+  finish();
+  await Promise.all([copying, clearing]);
+  expect(content).toBe('');
+});
+
 it('does not clear a copy made while it is clearing', async () => {
   await copied.copy('first');
   const clearing = copied.clear();

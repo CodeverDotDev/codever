@@ -36,9 +36,18 @@ MUST NOT change how the app around it looks.
 - **WHEN** a note contains a `<style>` element
 - **THEN** it is removed, and formulas look as before
 
+#### Scenario: Note tries to cover the app
+- **WHEN** a note contains an element that is placed over the whole window
+- **THEN** it stays inside the area of the note, and the buttons of the app work
+
 #### Scenario: Active content in a note
 - **WHEN** a note contains scripts or event handlers
 - **THEN** they do not run
+
+#### Scenario: Code connects without a request
+- **WHEN** code in the page opens a connection for a video call or starts a
+  download
+- **THEN** no connection is made and no file is written
 
 ### Requirement: Explain which fields stay private
 

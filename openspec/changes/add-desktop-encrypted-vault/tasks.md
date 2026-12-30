@@ -109,7 +109,7 @@
 - [x] 6.3 Lint and test the vault in CI on Linux, run the core module's tests on
   Windows, and add a workflow for all macOS checks that is started by hand;
   verify that the checks pass on a pull request
-- [ ] 6.4 Run a security review of the key handling, preload API and
+- [x] 6.4 Run a security review of the key handling, preload API and
   rendering; verify that all serious findings are fixed
 - [ ] 6.5 Sign and notarize the Apple silicon and Intel builds, with the
   hardened runtime from design decision 6; verify that a
@@ -120,12 +120,18 @@
 - [ ] 6.6 Write the user guide, covering which notes belong in the vault, in
   the web app or in a password manager, recovery, backups, FileVault and what
   is not protected with and without the app lock, and add the app to
-  `AGENTS.md`; verify by following the guide from installation to restore
+  `AGENTS.md`; say that turning on the app lock does not protect older copies
+  and backups, and that the clipboard history is not cleared; verify by
+  following the guide from installation to restore
 - [ ] 6.7 Test the signed build from task 6.5 in the App Sandbox of macOS;
   verify that the vault, the Keychain, the single running instance, links,
   import, backup, restore and export work, and that the app cannot read a
   file the user did not pick; record in `design.md` whether it is used, and
   if not, why
+
+- [ ] 6.8 Let someone who did not write the app test its security before the
+  public beta, with the signed build from task 6.5; verify that all serious
+  findings are fixed
 
 ## 7. Findings of the first review
 
@@ -159,3 +165,65 @@ without it.
 - [x] 7.12 Remove the notebook import from the proposal, and add the "Check for
   updates" menu item from design decision 9; verify that the item opens the
   download page in the browser
+
+## 8. Findings of the second review
+
+An independent review of the fixes on 2026-12-28 found these. Its number of the
+finding is in brackets.
+
+- [x] 8.1 Ask before quitting, and warn after locking, if it is not known in
+  time whether the latest changes are saved (3); verify with a page that does
+  not answer
+- [x] 8.2 Do not count a restored backup without all notes as the last backup
+  (13); verify that the reminder appears
+- [x] 8.3 Make the test of a restore that cannot be undone independent of the
+  path separator (14)
+- [x] 8.4 Remove notes from the screen before running tasks have finished (4);
+  verify with a question of the Keychain that nobody answers
+
+## 9. Findings of the security review
+
+The review for task 6.4 on 2026-12-28 found these in the running test build.
+Each fix has a test that fails without it.
+
+- [x] 9.1 End the process of a page that hangs when the vault locks (15); verify
+  that its note disappears from the screen
+- [x] 9.2 Delete the key copy in replaced vaults when the app lock is turned on
+  (16); verify that such a vault still opens with its passphrase
+- [x] 9.3 Send all connections of the page to a dead end (17); verify with
+  WebRTC and a local server that counts connections
+- [x] 9.4 Keep a note inside its own area (18); verify that the buttons of the
+  app work while a note tries to cover them
+- [x] 9.5 Check the content of decrypted notes (19); verify that a manipulated
+  note counts as damaged
+- [x] 9.6 Refuse downloads (20); verify with code in the page that starts one
+- [x] 9.7 Update DOMPurify and KaTeX to versions without known vulnerabilities;
+  verify that formulas look the same
+
+## 10. Findings of the third review
+
+An independent review of the whole app on 2026-12-29 found these. Its number of
+the finding is in brackets. Each fix has a test that fails without it, except
+10.8.
+
+- [x] 10.1 Treat the app lock as on if its setting is lost, when opening and when
+  restoring (H1); verify with a missing and a damaged `device.json`
+- [x] 10.2 Ask in a dialog of the main process before turning on the app lock,
+  and say in the folder dialog that an export is readable (H2); verify that code
+  in the page cannot turn on the lock. Deleting and overwriting notes stay
+  without such a question, see design decision 6
+- [x] 10.3 Find key copies in replaced vaults with a damaged `vault.json` or no
+  passphrase, and name replaced vaults of another origin (M1); verify each case
+- [x] 10.4 Refuse unknown note types and a manipulated list of contents in a
+  backup (M2); verify that a note above a limit is still restored
+- [x] 10.5 Ask before quitting while the files of an export are being deleted
+  (M3); verify with a write that does not finish
+- [x] 10.6 Offer no editing for notes of the reserved type "notebook", and refuse
+  to overwrite them (L1); verify with a component and a unit test
+- [x] 10.7 Remove addresses on the web from all other elements and styles (L2);
+  verify with SVG, tables, inputs and backgrounds
+- [x] 10.8 Do not use the Keychain when starting with a locked vault (L4)
+- [x] 10.9 Use the chosen period on the screen for a new passphrase (L3), and
+  leave an unfinished restore of a newer version alone (L5); verify both
+- [x] 10.10 Clear a value that is still being copied when the vault locks (L6);
+  verify with a clipboard that answers late

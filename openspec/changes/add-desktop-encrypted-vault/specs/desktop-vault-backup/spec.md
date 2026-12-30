@@ -24,6 +24,8 @@ existing file, and SHALL NOT count as the last backup.
 - **THEN** the earlier file is unchanged, and the app asks for a new name
 - **WHEN** the user saves it under a new name
 - **THEN** the app says how many notes are missing, also when it is restored
+- **WHEN** a backup with missing notes was restored
+- **THEN** the restored vault counts as having no backup yet
 
 #### Scenario: First backup without a passphrase
 - **WHEN** the user creates a backup and has no passphrase yet
@@ -52,7 +54,7 @@ vault. The backup SHALL be opened and checked completely before anything is
 replaced. If a vault exists, the user SHALL confirm the replacement, and the
 app SHALL keep the previous vault files until the user removes them. The
 computer's app lock setting SHALL stay as it is, which is off without an
-existing vault.
+existing vault. If the setting cannot be read, the lock SHALL be on.
 
 #### Scenario: Restore on a new computer
 - **WHEN** the user selects a valid backup and enters its passphrase or
@@ -71,8 +73,14 @@ existing vault.
   note is saved with the key of a vault that is not in place
 
 #### Scenario: Backup is damaged or cannot be opened
-- **WHEN** the file is damaged, or the passphrase or recovery key is wrong
+- **WHEN** the file is damaged, one of its notes has a form or type that the app
+  does not know, or the passphrase or recovery key is wrong
 - **THEN** the app reports it and the existing vault is unchanged
+
+#### Scenario: Note in the backup is above a limit
+- **WHEN** a note in the backup is longer than the editor allows
+- **THEN** it is restored and can be read, and has to be shortened before it is
+  saved again
 
 ### Requirement: Export readable notes
 
@@ -86,6 +94,12 @@ one JSON file with all note fields.
   and chooses a folder
 - **THEN** a new folder there contains every readable note, including its
   tags and copyable fields
+
+#### Scenario: App quits during an export
+- **WHEN** the user quits, and deleting the files of the stopped export takes
+  longer than 2 seconds
+- **THEN** the app asks whether to wait or to quit and perhaps leave readable
+  files behind
 
 #### Scenario: Passphrase is wrong
 - **WHEN** the app lock is on and the user enters a wrong passphrase

@@ -57,6 +57,7 @@ export interface VaultCalls {
     currentPassphrase?: string
   ): Reply<VaultState>;
   /** With the existing passphrase, to be sure that the user knows it. */
+  /** The user has to confirm it in a dialog. If not, nothing changes. */
   turnOnAppLock(passphrase: string): Reply<VaultState>;
   turnOffAppLock(passphrase: string): Reply<VaultState>;
   setLockPeriod(minutes: LockPeriod): Reply<VaultState>;
@@ -126,11 +127,15 @@ export type VaultState =
       keyNotSaved: boolean;
     }
   /** The app lock is on. Says nothing about the notes, not even how many. */
-  | { kind: 'locked' }
+  | {
+      kind: 'locked';
+      /** device.json is not usable, so the app lock counts as on. */
+      settingsLost?: boolean;
+    }
   /** The app lock is off, but the key store does not have the key. */
   | { kind: 'key-missing'; canUnlock: boolean }
   /** Opened with the recovery key. Notes stay closed until a passphrase is set. */
-  | { kind: 'new-passphrase' }
+  | { kind: 'new-passphrase'; lockAfterMinutes: LockPeriod }
   | { kind: 'failed'; code: VaultErrorCode };
 
 export interface BackupInfo {

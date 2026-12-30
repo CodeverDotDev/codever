@@ -63,8 +63,8 @@ it('does nothing while the app lock is off or the vault is locked', () => {
 });
 
 it('also locks a vault opened with the recovery key', () => {
-  autoLock.update({ kind: 'new-passphrase' });
-  vi.advanceTimersByTime(5 * MINUTE);
+  autoLock.update({ kind: 'new-passphrase', lockAfterMinutes: 1 });
+  vi.advanceTimersByTime(MINUTE);
   expect(lock).toHaveBeenCalledTimes(1);
 });
 

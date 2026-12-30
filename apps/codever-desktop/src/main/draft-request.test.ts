@@ -31,7 +31,8 @@ it('goes on after a second without an answer', async () => {
 });
 
 it('does not wait without a page', async () => {
-  await new DraftRequest(() => false).send();
+  // And nothing can be lost, so nobody has to be asked before quitting.
+  expect(await new DraftRequest(() => false).send()).toBe('saved');
   expect(vi.getTimerCount()).toBe(0);
 });
 

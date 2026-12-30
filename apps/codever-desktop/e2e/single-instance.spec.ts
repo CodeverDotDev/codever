@@ -18,7 +18,12 @@ test('a second start shows the running app instead', async ({ app, page }) => {
 
   // Playwright cannot start this one, since it quits immediately.
   const second = spawn(program, [TEST_BUILD], {
-    env: { ...process.env, CODEVER_VAULT_TEST_DIR: folder },
+    env: {
+      ...process.env,
+      // Set in terminals of some editors, and would start Node instead.
+      ELECTRON_RUN_AS_NODE: undefined,
+      CODEVER_VAULT_TEST_DIR: folder,
+    },
   });
   let output = '';
   second.stderr.on('data', (data) => (output += data));

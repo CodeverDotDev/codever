@@ -2,7 +2,13 @@ import { readFile, stat } from 'node:fs/promises';
 import path from 'node:path';
 import type { Page } from '@playwright/test';
 import type { VaultWindow } from './vault-test';
-import { expect, restarted, setUpPassphrase, test } from './vault-test';
+import {
+  confirmDialogs,
+  expect,
+  restarted,
+  setUpPassphrase,
+  test,
+} from './vault-test';
 
 const PASSPHRASE = 'a long passphrase';
 
@@ -55,6 +61,7 @@ test('the app lock needs the passphrase after sleep and a restart', async ({
   folder,
 }) => {
   await openSecurity(page);
+  await confirmDialogs(app);
   // Setup in the real screens, with the real key derivation.
   await page.getByRole('button', { name: 'Turn on the app lock' }).click();
   const recoveryKey = await setUpPassphrase(page, PASSPHRASE, async (shown) => {
@@ -126,4 +133,38 @@ test('sleep does not lock the vault while the app lock is off', async ({
     ok: true,
     value: { kind: 'open' },
   });
+});
+
+test('code in the page cannot turn on the app lock by itself', async ({
+  app,
+  page,
+  folder,
+}) => {
+  await app.evaluate(({ dialog }) => {
+    const questions: string[] = [];
+    Object.assign(globalThis, { questions });
+    dialog.showMessageBox = (async (...args: unknown[]) => {
+      questions.push((args.at(-1) as { message: string }).message);
+      return { response: 0, checkboxChecked: false };
+    }) as typeof dialog.showMessageBox;
+  });
+  const result = await page.evaluate(async (passphrase) => {
+    const { vault } = window as unknown as VaultWindow;
+    const setup = await vault.beginSetup(passphrase);
+    if (setup.ok) {
+      const { recoveryKey, requestedGroup } = setup.value;
+      await vault.confirmRecoveryKey(
+        recoveryKey.split('-')[requestedGroup - 1]
+      );
+    }
+    return vault.turnOnAppLock(passphrase);
+  }, PASSPHRASE);
+  expect(result).toMatchObject({ ok: true, value: { appLock: false } });
+  expect(
+    await app.evaluate(
+      () => (globalThis as unknown as { questions: string[] }).questions
+    )
+  ).toEqual(['Turn on the app lock?']);
+  // The Keychain still opens the vault.
+  expect((await readDevice(folder)).vaultKey).toBeTruthy();
 });

@@ -76,6 +76,7 @@ import {
   exists,
   findPreviousVaults,
   finishRestore,
+  refuseNewerVault,
   replaceVaultFolder,
 } from './restore-folder';
 import { VaultStore } from './vault-store';
@@ -86,15 +87,18 @@ export interface SessionOptions {
   now?: () => Date;
   /** Called after every change of the state. */
   onChange?: (state: VaultState) => void;
-  /** Called when an open vault was locked. The page must forget its notes. */
-  onLock?: () => void;
+  /**
+   * Called when an open vault starts to lock. The page must forget its notes at
+   * once. Without an answer from saveDrafts(), it may hang.
+   */
+  onLock?: (answer: DraftAnswer) => void;
   /**
    * Asks the page to save its latest changes as a draft. Called before an open
    * vault locks or closes, and must finish even if the page does not answer.
    */
   saveDrafts?: () => Promise<DraftAnswer>;
-  /** Called when the vault had to lock although saving a draft failed. */
-  onDraftLost?: () => void;
+  /** Called when the vault had to lock before a draft was surely saved. */
+  onDraftLost?: (answer: 'failed' | 'no-answer') => void;
   /** Called when an export was given up because the vault had to lock. */
   onExportStopped?: () => void;
 }
@@ -109,7 +113,11 @@ interface Pending extends NewRecoveryKey {
 interface Restore {
   backup: Backup;
   /** Set once the backup was opened and checked completely. */
-  checked?: { vaultKey: Uint8Array; recovering: boolean; createdAt: string };
+  checked?: {
+    vaultKey: Uint8Array;
+    recovering: boolean;
+    summary: BackupSummary;
+  };
 }
 
 interface OpenVault {
@@ -117,6 +125,8 @@ interface OpenVault {
   header: VaultHeader;
   /** The settings of this computer. Undefined if the file is not usable. */
   device: DeviceFile | undefined;
+  /** The file was not usable, so `device` is an assumption, not yet saved. */
+  settingsLost?: boolean;
 }
 
 /** What is kept in memory of all notes while the vault is open. */
@@ -131,10 +141,14 @@ export class VaultSession {
   private pending?: Pending;
   private notes?: LoadedNotes;
   private restore?: Restore;
+  /** The page is gone already, but the key is still needed by a task. */
+  private isLocking = false;
   private state: VaultState = { kind: 'failed', code: 'vault-closed' };
   private lastTask: Promise<unknown> = Promise.resolve();
   /** Backups and exports that are still being written. */
   private readonly copies = new Set<Promise<unknown>>();
+  /** How many of them are exports. */
+  private exports = 0;
 
   constructor(private readonly options: SessionOptions) {}
 
@@ -183,6 +197,8 @@ export class VaultSession {
       }
       try {
         await prepareEncryption();
+        // First of all, since even cleaning up would change a newer vault.
+        await refuseNewerVault(this.options.folder);
         await finishRestore(this.options.folder);
         return (await VaultStore.exists(this.options.folder))
           ? await this.openExisting()
@@ -234,6 +250,18 @@ export class VaultSession {
       }
       // Anything else only means that this computer's key is not usable.
     }
+    if (!device && (header.passphrase || header.recoveryKey)) {
+      // The setting of the app lock is lost with the file. Taking it as "off"
+      // would save the key in the Keychain again after the next unlock, and the
+      // lock would be gone without anyone having turned it off.
+      this.vault = {
+        store,
+        header,
+        device: createLockedDeviceFile(),
+        settingsLost: true,
+      };
+      return this.setState({ kind: 'locked', settingsLost: true });
+    }
     this.vault = { store, header, device };
     // Checked before the key, so that a key left in the file has no effect.
     if (device?.appLock) {
@@ -273,7 +301,7 @@ export class VaultSession {
         );
         // Whoever uses the recovery key has lost the passphrase. The state
         // stays "not open" until there is a new one.
-        return this.setState({ kind: 'new-passphrase' });
+        return this.showNewPassphrase();
       }
       this.vaultKey = openWithPassphrase(
         this.vault.header,
@@ -286,6 +314,11 @@ export class VaultSession {
   /** Repairs this computer's copy of the key, unless the app lock is on. */
   private async finishUnlock(): Promise<VaultState> {
     let saved = true;
+    if (this.vault?.settingsLost && this.vault.device) {
+      // Replaces a damaged file, which may still contain the key. If this
+      // fails, the next start assumes the same again.
+      await this.saveDevice(this.vault.device).catch(() => undefined);
+    }
     if (!this.vault?.device?.appLock) {
       // The vault is open either way. Without the copy, the next start asks
       // for the passphrase again.
@@ -305,7 +338,15 @@ export class VaultSession {
     const answer = this.vault?.device?.appLock
       ? await this.saveDrafts()
       : 'saved';
+    // Before run(), which waits for the tasks that have started. One of them may
+    // be a question of macOS about the Keychain that nobody answers, and the
+    // notes must not stay on the screen until then.
+    if (this.vault?.device?.appLock && this.vaultKey && !this.isLocking) {
+      this.isLocking = true;
+      this.options.onLock?.(answer);
+    }
     return this.run(() => {
+      this.isLocking = false;
       if (!this.vault?.device?.appLock) {
         return this.state;
       }
@@ -316,11 +357,10 @@ export class VaultSession {
       }
       this.forgetKey();
       const state = this.setState({ kind: 'locked' });
-      this.options.onLock?.();
       // Locking cannot wait for a disk that does not work: whoever walks up to
       // the computer could read the notes until then.
-      if (answer === 'failed') {
-        this.options.onDraftLost?.();
+      if (answer !== 'saved') {
+        this.options.onDraftLost?.(answer);
       }
       return state;
     });
@@ -370,6 +410,14 @@ export class VaultSession {
       wipe(this.restore.checked.vaultKey);
     }
     this.restore = undefined;
+  }
+
+  private showNewPassphrase(): VaultState {
+    return this.setState({
+      kind: 'new-passphrase',
+      lockAfterMinutes:
+        this.vault?.device?.lockAfterMinutes ?? DEFAULT_LOCK_PERIOD,
+    });
   }
 
   private showOpen(keyNotSaved = false): VaultState {
@@ -511,6 +559,22 @@ export class VaultSession {
   // --- App lock ---
 
   /**
+   * Asked before the user confirms the app lock, which turnOnAppLock() then
+   * checks again. Returns how many replaced vaults will still open without a
+   * passphrase, see findOldKeys().
+   */
+  checkAppLock(passphrase: string): Promise<number> {
+    return this.run(async () => {
+      const { header } = this.requireOpen();
+      if (!header.passphrase || !header.recoveryKey) {
+        throw new VaultError('setup-needed');
+      }
+      this.verifyPassphrase(passphrase);
+      return (await this.findOldKeys(header)).others;
+    });
+  }
+
+  /**
    * Deletes this computer's copy of the key, so that the Keychain alone can no
    * longer open the vault. The vault stays open for now.
    *
@@ -525,12 +589,67 @@ export class VaultSession {
         throw new VaultError('setup-needed');
       }
       this.verifyPassphrase(passphrase);
+      await this.removeOldDeviceKeys(header);
       await this.saveDevice({
         ...createLockedDeviceFile(),
         lockAfterMinutes: device?.lockAfterMinutes,
       });
       return this.showOpen();
     });
+  }
+
+  /**
+   * A restore keeps the replaced vault, with its copy of the key. If that is an
+   * older state of the same vault, it has the same key: copying its device.json
+   * back would open this vault without the passphrase.
+   *
+   * `others` counts replaced vaults with a key of their own. That key may be
+   * the only way to open them, so the app must not delete it.
+   */
+  private async findOldKeys(
+    header: VaultHeader
+  ): Promise<{ own: string[]; others: number }> {
+    const own: string[] = [];
+    let others = 0;
+    for (const folder of await this.previousVaults()) {
+      const old = await VaultStore.readHeader(folder).catch(() => undefined);
+      const device = await VaultStore.readDevice(folder).catch(() => undefined);
+      // vault.json can be damaged, which may be why it was replaced. Then only
+      // the key itself shows which vault it belongs to.
+      const isOwn =
+        old?.vaultId === header.vaultId ||
+        (await openWithDeviceFile(
+          this.options.keyStore,
+          header.vaultId,
+          device
+        ).then(
+          ({ vaultKey }) => {
+            wipe(vaultKey);
+            return true;
+          },
+          () => false
+        ));
+      if (isOwn) {
+        own.push(folder);
+      } else if (device?.vaultKey) {
+        others += 1;
+      }
+    }
+    return { own, others };
+  }
+
+  /** The old vaults stay usable, with the passphrase they had then. */
+  private async removeOldDeviceKeys(header: VaultHeader): Promise<void> {
+    for (const folder of (await this.findOldKeys(header)).own) {
+      const old = await VaultStore.readHeader(folder).catch(() => undefined);
+      if (old?.vaultId === header.vaultId && !old.passphrase) {
+        // From before the setup. It has the same key, so the passphrase and
+        // recovery key of today can open it as well. Comes first, or a crash
+        // would leave a vault that nothing opens.
+        await VaultStore.writeHeader(folder, header);
+      }
+      await VaultStore.writeDevice(folder, createLockedDeviceFile());
+    }
   }
 
   turnOffAppLock(passphrase: string): Promise<VaultState> {
@@ -571,6 +690,7 @@ export class VaultSession {
   private async saveDevice(device: DeviceFile): Promise<void> {
     await this.vault!.store.writeDevice(device);
     this.vault!.device = device;
+    this.vault!.settingsLost = false;
   }
 
   // --- Notes ---
@@ -653,7 +773,11 @@ export class VaultSession {
       if (existing && !existing.deleted) {
         createdAt = decryptMeta(vaultKey, header.vaultId, existing).createdAt;
         // Fails if the note is damaged. Its file must then stay as it is.
-        decryptBody(vaultKey, header.vaultId, existing);
+        const old = decryptBody(vaultKey, header.vaultId, existing);
+        if (old.contentType !== 'markdown') {
+          // Would drop the parts that this version of the app does not know.
+          throw new VaultError('invalid-input');
+        }
       }
       const meta = { title, tags, createdAt, updatedAt };
       await store.writeNote(
@@ -953,7 +1077,7 @@ export class VaultSession {
         this.forgetRestore();
         this.restore = {
           backup,
-          checked: { vaultKey, recovering, createdAt: summary.createdAt },
+          checked: { vaultKey, recovering, summary },
         };
         return summary;
       } catch (error) {
@@ -974,10 +1098,9 @@ export class VaultSession {
       }
       const { folder, keyStore } = this.options;
       const { header, records } = this.restore.backup;
-      const { vaultKey, recovering, createdAt } = this.restore.checked;
-      // The app lock is a setting of this computer, not of the backup. If the
-      // file cannot be read, the app treats the lock as off, as when opening.
-      const old = await VaultStore.readDevice(folder).catch(() => undefined);
+      const { vaultKey, recovering, summary } = this.restore.checked;
+      // The app lock is a setting of this computer, not of the backup.
+      const old = await this.readOldSettings();
       const device: DeviceFile = {
         ...(old?.appLock
           ? createLockedDeviceFile()
@@ -988,7 +1111,11 @@ export class VaultSession {
         await replaceVaultFolder(folder, this.date(), async (target) => {
           const store = await VaultStore.create(target, header, device);
           await store.writeNewNotes(records);
-          await store.writeBackupStatus(statusAfterBackup(createdAt));
+          // As in createBackup(), only one with all notes counts. Without a
+          // date, the reminder asks for a new backup.
+          if (summary.skipped === 0) {
+            await store.writeBackupStatus(statusAfterBackup(summary.createdAt));
+          }
         });
       } catch (error) {
         // Usually the old vault is in its place, and nothing has changed. If it
@@ -1018,10 +1145,32 @@ export class VaultSession {
       this.vaultKey = vaultKey;
       // As after unlock(): whoever needs the recovery key has lost the
       // passphrase.
-      return recovering
-        ? this.setState({ kind: 'new-passphrase' })
-        : this.showOpen();
+      return recovering ? this.showNewPassphrase() : this.showOpen();
     });
+  }
+
+  /**
+   * The settings of the vault that a restore replaces. If they cannot be read,
+   * the app lock counts as on, as in openExisting(). Without a vault, or if it
+   * never had a passphrase, it is off.
+   */
+  private async readOldSettings(): Promise<DeviceFile | undefined> {
+    const { folder } = this.options;
+    const saved = await VaultStore.readDevice(folder).catch(() => undefined);
+    if (saved) {
+      return saved;
+    }
+    if (this.vault) {
+      return this.vault.device;
+    }
+    return (await exists(folder).catch(() => true))
+      ? createLockedDeviceFile()
+      : undefined;
+  }
+
+  /** Whether a readable export is still being written, or cleaned up. */
+  isExporting(): boolean {
+    return this.exports > 0;
   }
 
   /** Asked before the user chooses a folder, and again by exportNotes(). */
@@ -1051,6 +1200,7 @@ export class VaultSession {
       }
       return this.decryptRecord(record);
     };
+    this.exports += 1;
     try {
       await this.writeCopy(() =>
         writeExport(parent, this.date(), function* () {
@@ -1068,6 +1218,8 @@ export class VaultSession {
         this.options.onExportStopped?.();
       }
       throw error;
+    } finally {
+      this.exports -= 1;
     }
     return { notes: saved.length, skipped };
   }

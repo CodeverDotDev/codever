@@ -14,7 +14,9 @@
  */
 import { readdir, rm, stat } from 'node:fs/promises';
 import path from 'node:path';
+import { VaultError } from '../core/errors';
 import { renameAndSync } from './atomic-file';
+import { VaultStore } from './vault-store';
 
 const incomplete = (folder: string) => `${folder}.restoring`;
 const complete = (folder: string) => `${folder}.restored`;
@@ -30,6 +32,23 @@ export const exists = (file: string): Promise<boolean> =>
       throw error;
     }
   );
+
+/**
+ * Must run before finishRestore() when the app starts. A newer version of the
+ * app may have left its own unfinished restore, which only that one may finish.
+ */
+export async function refuseNewerVault(folder: string): Promise<void> {
+  for (const candidate of [folder, complete(folder), incomplete(folder)]) {
+    try {
+      await VaultStore.readHeader(candidate);
+    } catch (error) {
+      if (error instanceof VaultError && error.code === 'newer-format') {
+        throw error;
+      }
+      // Missing or damaged. Opening the vault reports that, if it matters.
+    }
+  }
+}
 
 /**
  * Must run before the vault is opened. Deletes only copies made from a backup

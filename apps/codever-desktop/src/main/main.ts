@@ -39,7 +39,7 @@ import { appName, variant } from './variant';
 import type { SystemActions } from './vault-api';
 import { createVaultCalls } from './vault-api';
 import { VaultSession } from './vault-session';
-import { openWindow, prepareSession } from './window';
+import { openWindow, prepareSession, replacePages } from './window';
 
 // Must stay the first thing the app does, before any key can be read. Module
 // code like this runs before Electron is "ready", so no window exists yet.
@@ -99,18 +99,25 @@ const draftRequest = new DraftRequest(() => {
   return !!window;
 });
 
+const NOT_SAVED = {
+  failed: 'Your latest changes could not be saved.',
+  'no-answer': 'Your latest changes may not be saved.',
+};
+
 const session = new VaultSession({
   folder: path.join(app.getPath('userData'), 'vault'),
   keyStore: systemKeyStore,
   onChange: (state) => autoLock.update(state),
   saveDrafts: () => draftRequest.send(),
-  onDraftLost: () => {
+  onDraftLost: (answer) => {
     // Says nothing about the note, because the vault is locked now.
     void dialog.showMessageBox({
       type: 'warning',
-      message: 'Your latest changes could not be saved.',
+      message: NOT_SAVED[answer],
       detail:
-        'The vault locked while they could not be written to the disk. Check that there is free disk space.',
+        answer === 'failed'
+          ? 'The vault locked while they could not be written to the disk. Check that there is free disk space.'
+          : 'The vault locked before the app knew whether they were saved. After unlocking, check the note you were editing.',
     });
   },
   onExportStopped: () => {
@@ -120,14 +127,9 @@ const session = new VaultSession({
       detail: 'The files it had already written were deleted.',
     });
   },
-  onLock: () => {
+  onLock: (answer) => {
     void copiedText.clear();
-    // Reloading throws away the whole page with everything it has in memory.
-    // Hiding the notes would leave them there. The new page asks for the state
-    // and shows the unlock screen.
-    BrowserWindow.getAllWindows().forEach((window) =>
-      window.webContents.reload()
-    );
+    replacePages({ hanging: answer === 'no-answer' });
   },
 });
 const autoLock = new AutoLock(() => void session.lock());
@@ -142,8 +144,31 @@ const system: SystemActions = {
   writeFile: writeFileAtomically,
   chooseExistingFile: () => choose({ properties: ['openFile'] }),
   chooseFolder: () =>
-    choose({ properties: ['openDirectory', 'createDirectory'] }),
+    choose({
+      properties: ['openDirectory', 'createDirectory'],
+      // The page has warned already. But if code in the page asks for an
+      // export, this dialog is all the user sees.
+      message:
+        'Export all notes as readable files. They are not encrypted, and anyone who can open this folder can read them.',
+      buttonLabel: 'Export',
+    }),
   showInFolder: (file) => shell.showItemInFolder(file),
+  confirmAppLock: async (otherVaults) => {
+    const [window] = BrowserWindow.getAllWindows();
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'question',
+      message: 'Turn on the app lock?',
+      detail:
+        'The vault will then open only with your passphrase or recovery key. If you lose both, your notes are lost.' +
+        (otherVaults > 0
+          ? '\n\nA restore has kept an older vault that is not a copy of this one. It still opens without a passphrase. If you no longer need it, delete it: the Backup screen shows where it is.'
+          : ''),
+      buttons: ['Cancel', 'Turn on'],
+      defaultId: 0,
+      cancelId: 0,
+    });
+    return response === 1;
+  },
 };
 
 /** The system's own dialog. It belongs to macOS, so the page cannot see it. */
@@ -185,6 +210,7 @@ app.on('web-contents-created', (_event, contents) =>
 // latest changes as a draft, and tasks that are still running finish. The time
 // limit is for a question of macOS about the Keychain that nobody answers.
 const QUIT_AFTER_MS = 2000;
+const ASK_AGAIN_MS = 10_000;
 let closing = false;
 let closed = false;
 function closeVaultFirst(event: { preventDefault(): void }): void {
@@ -210,22 +236,61 @@ function closeVaultFirst(event: { preventDefault(): void }): void {
 /** Returns false if the user wants to go back to changes that are not saved. */
 async function closeVault(): Promise<boolean> {
   const answer = await session.saveDrafts();
-  if (answer === 'failed' && !(await confirmLosingChanges())) {
+  // Without an answer, saving may still succeed or fail. By the time that is
+  // known, the app would be gone, so the user has to decide now.
+  if (answer !== 'saved' && !(await confirmLosingChanges(answer))) {
     return false;
   }
   const cleanedUp = Promise.all([session.close(), copiedText.clear()]);
   const timeLimit = new Promise((done) => setTimeout(done, QUIT_AFTER_MS));
   await Promise.race([cleanedUp, timeLimit]).catch(() => undefined);
+  await waitForExport(cleanedUp);
   return true;
 }
 
-async function confirmLosingChanges(): Promise<boolean> {
+/**
+ * An export that has to stop deletes its readable files. On a slow network
+ * drive, this can take longer than the time limit, and quitting would leave
+ * them behind. So here the user decides.
+ */
+async function waitForExport(cleanedUp: Promise<unknown>): Promise<void> {
+  // Closes the dialog as soon as the files are gone.
+  const finished = new AbortController();
+  const done = cleanedUp
+    .catch(() => undefined)
+    .finally(() => finished.abort());
+  while (session.isExporting()) {
+    const [window] = BrowserWindow.getAllWindows();
+    const { response } = await dialog.showMessageBox(window, {
+      type: 'warning',
+      message: 'The export is still being stopped.',
+      detail:
+        'The app is deleting the readable files it has already written. If you quit now, some of them may stay in the folder you chose.',
+      buttons: ['Wait', 'Quit anyway'],
+      defaultId: 0,
+      cancelId: 0,
+      signal: finished.signal,
+    });
+    if (response === 1) {
+      return;
+    }
+    // Asks again after a while. A disconnected drive may never answer.
+    const pause = new Promise((next) => setTimeout(next, ASK_AGAIN_MS));
+    await Promise.race([done, pause]);
+  }
+}
+
+async function confirmLosingChanges(
+  answer: 'failed' | 'no-answer'
+): Promise<boolean> {
   const [window] = BrowserWindow.getAllWindows();
   const { response } = await dialog.showMessageBox(window, {
     type: 'warning',
-    message: 'Your latest changes could not be saved.',
+    message: NOT_SAVED[answer],
     detail:
-      'If you quit now, they are lost. Go back to copy them, or free some disk space and try again.',
+      answer === 'failed'
+        ? 'If you quit now, they are lost. Go back to copy them, or free some disk space and try again.'
+        : 'Saving takes longer than usual. If you quit now, they could be lost. Go back and try again in a moment.',
     buttons: ['Go back', 'Quit anyway'],
     // Enter and Escape must not lose anything.
     defaultId: 0,
@@ -261,7 +326,7 @@ void app.whenReady().then(async () => {
     app.quit();
   }) as () => void);
 
-  prepareSession();
+  await prepareSession();
   // Not awaited, so that the window can say what is happening: macOS may ask
   // the user for access to the Keychain first. The page's first question,
   // getState, waits until this is done.
@@ -269,7 +334,9 @@ void app.whenReady().then(async () => {
   await openWindow();
   const { kind } = await started;
   const encryption = await checkEncryption();
-  const keyStore = await checkKeyStore();
+  // A locked vault does not need the Keychain, and using it can make macOS ask
+  // the user for access.
+  const keyStore = kind === 'locked' ? 'unused' : await checkKeyStore();
   // Read by scripts/check-package.mjs.
   console.log(
     `[vault] ready encryption=${encryption} keyStore=${keyStore} vault=${kind}`

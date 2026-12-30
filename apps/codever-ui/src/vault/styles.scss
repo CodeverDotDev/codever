@@ -2,6 +2,12 @@
 // which contains too much else to be included here.
 
 .vault-note {
+  // Keeps a note in its place. A "style" attribute, which formulas need, could
+  // otherwise move a part of it over the whole window: a copy of the unlock
+  // screen, or an invisible link in front of the buttons. "contain" cuts off
+  // everything outside of this box, "isolation" keeps z-index inside it.
+  contain: paint;
+  isolation: isolate;
   overflow-wrap: anywhere;
 
   img {

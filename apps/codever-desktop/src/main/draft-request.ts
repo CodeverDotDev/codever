@@ -1,6 +1,9 @@
 const ANSWER_WITHIN_MS = 1000;
 
-/** "failed" means that the page still has changes that are saved nowhere. */
+/**
+ * "failed" means that the page still has changes that are saved nowhere. With
+ * "no-answer", nobody knows: perhaps the disk is only slow.
+ */
 export type DraftAnswer = 'saved' | 'failed' | 'no-answer';
 
 /**
@@ -31,8 +34,9 @@ export class DraftRequest {
         done(answer);
       };
       if (!this.ask()) {
-        // Not directly, because "waiting" is assigned only after this function.
-        queueMicrotask(() => this.finish?.('no-answer'));
+        // Without a page, there are no changes that could be lost. Not directly,
+        // because "waiting" is assigned only after this function.
+        queueMicrotask(() => this.finish?.('saved'));
       }
     });
     return this.waiting;

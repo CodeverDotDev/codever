@@ -157,7 +157,7 @@ describe('restore', () => {
     type('Recovery key', 'AAAA');
     await click('Check the backup');
     expect(api.checkBackup).toHaveBeenCalledWith({ recoveryKey: 'AAAA' });
-    api.restoreBackup.mockReturnValue(ok({ kind: 'new-passphrase' }));
+    api.restoreBackup.mockReturnValue(ok({ kind: 'new-passphrase', lockAfterMinutes: 5 }));
     await click('Replace the vault');
     expect(text()).toContain('Choose a new passphrase');
   });
@@ -193,7 +193,7 @@ describe('restore', () => {
   });
 
   it('is not offered while a new passphrase is chosen', async () => {
-    await show({ kind: 'new-passphrase' });
+    await show({ kind: 'new-passphrase', lockAfterMinutes: 5 });
     expect(findButton('Restore a backup')).toBeUndefined();
   });
 });

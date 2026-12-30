@@ -26,6 +26,11 @@ export interface SystemActions {
   chooseExistingFile(): Promise<string | undefined>;
   chooseFolder(): Promise<string | undefined>;
   showInFolder(file: string): void;
+  /**
+   * Asks whether to turn on the app lock. `otherVaults` is how many replaced
+   * vaults will still open without a passphrase.
+   */
+  confirmAppLock(otherVaults: number): Promise<boolean>;
 }
 
 // Much longer than anyone types, but keeps huge texts away from Argon2id.
@@ -141,8 +146,16 @@ function createHandlers(
         parseSecret(passphrase),
         parseOptionalSecret(current)
       ),
-    turnOnAppLock: async (passphrase) =>
-      session.turnOnAppLock(parseSecret(passphrase)),
+    // The only call that can lock the user out: until then, the Keychain opens
+    // the vault, and a passphrase set by code in the page can be replaced. So
+    // the question comes from this process, where the page cannot answer it.
+    turnOnAppLock: async (value) => {
+      const passphrase = parseSecret(value);
+      const otherVaults = await session.checkAppLock(passphrase);
+      return (await system.confirmAppLock(otherVaults))
+        ? session.turnOnAppLock(passphrase)
+        : session.getState();
+    },
     turnOffAppLock: async (passphrase) =>
       session.turnOffAppLock(parseSecret(passphrase)),
     setLockPeriod: async (minutes) => {

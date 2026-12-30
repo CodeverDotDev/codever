@@ -10,6 +10,7 @@ import { decrypt, encrypt } from './encryption';
 import { VaultError } from './errors';
 import {
   FORMAT_VERSION,
+  isObject,
   isPositiveInteger,
   isUuid,
   parseVersioned,
@@ -83,30 +84,77 @@ export const createDeletedRecord = (
   deleted: true,
 });
 
-// The two casts below are safe: a part that decrypts was written by this app
-// with this format version, so its content needs no further checks.
+// Decrypting proves that whoever wrote a part had the vault key. That is not
+// always this app: a backup can come from someone else, together with its
+// passphrase. One wrong value, such as a missing date, could then make the
+// whole list of notes fail. So the content is checked as well.
+//
+// The limits of note-rules.ts are left out on purpose. A note above them can
+// still be read and shortened, and refusing it would make a whole backup
+// useless, also if a later version of the app has lower limits.
+
+const isText = (value: unknown): value is string => typeof value === 'string';
+const isOptionalText = (value: unknown): boolean =>
+  value === undefined || isText(value);
+export const isDate = (value: unknown): boolean =>
+  isText(value) && !Number.isNaN(Date.parse(value));
+
+const isMeta = (value: unknown): value is NoteMeta =>
+  isObject(value) &&
+  isText(value.title) &&
+  Array.isArray(value.tags) &&
+  value.tags.every(isText) &&
+  isDate(value.createdAt) &&
+  isDate(value.updatedAt);
+
+const isBody = (value: unknown): value is NoteBody =>
+  isObject(value) &&
+  isText(value.content) &&
+  (value.contentType === 'markdown' || value.contentType === 'notebook') &&
+  isOptionalText(value.reference) &&
+  isOptionalText(value.sourceFileName) &&
+  (value.copyableFields === undefined ||
+    (Array.isArray(value.copyableFields) &&
+      value.copyableFields.every(
+        (field) => isObject(field) && isText(field.label) && isText(field.value)
+      )));
+
+/** Reads decrypted JSON. Anything unexpected in it counts as damaged. */
+export function parsePart<T>(
+  bytes: Uint8Array,
+  isValid: (value: unknown) => value is T
+): T {
+  let value: unknown;
+  try {
+    value = JSON.parse(sodium.to_string(bytes));
+  } catch {
+    throw new VaultError('damaged');
+  }
+  if (!isValid(value)) {
+    throw new VaultError('damaged');
+  }
+  return value;
+}
 
 export const decryptMeta = (
   vaultKey: Uint8Array,
   vaultId: string,
   record: SavedNoteRecord
 ): NoteMeta =>
-  JSON.parse(
-    sodium.to_string(
-      decrypt(vaultKey, record.meta, partContext(vaultId, record, 'meta'))
-    )
-  ) as NoteMeta;
+  parsePart(
+    decrypt(vaultKey, record.meta, partContext(vaultId, record, 'meta')),
+    isMeta
+  );
 
 export const decryptBody = (
   vaultKey: Uint8Array,
   vaultId: string,
   record: SavedNoteRecord
 ): NoteBody =>
-  JSON.parse(
-    sodium.to_string(
-      decrypt(vaultKey, record.body, partContext(vaultId, record, 'body'))
-    )
-  ) as NoteBody;
+  parsePart(
+    decrypt(vaultKey, record.body, partContext(vaultId, record, 'body')),
+    isBody
+  );
 
 /** Reads a note file. The ID must be the one in the file's name. */
 export function parseNoteRecord(text: string, expectedId: string): NoteRecord {

@@ -48,7 +48,7 @@ export function encryptDraft(
   };
 }
 
-/** The cast is safe for the same reason as in note-record.ts. */
+/** The cast is safe: drafts are in no backup, so only this app writes them. */
 export const decryptDraft = (
   vaultKey: Uint8Array,
   vaultId: string,
