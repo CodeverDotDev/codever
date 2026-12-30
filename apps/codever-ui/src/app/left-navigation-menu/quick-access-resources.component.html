@@ -75,6 +75,15 @@
                 ? getLabel(resource).substring(0, 30) + '...'
                 : getLabel(resource)
               }}</span>
+              @if (isNote(resource)) {
+                <span
+                  class="open-new-tab-icon"
+                  (click)="openInNewTab($event, resource)"
+                  title="Open in new tab"
+                  >
+                  <i class="fas fa-external-link-alt"></i>
+                </span>
+              }
               @if (isBookmark(resource)) {
                 <span
                   class="jump-to-main-link-icon"
@@ -132,6 +141,15 @@
                 ? getLabel(resource).substring(0, 30) + '...'
                 : getLabel(resource)
               }}</span>
+              @if (isNote(resource)) {
+                <span
+                  class="open-new-tab-icon"
+                  (click)="openInNewTab($event, resource)"
+                  title="Open in new tab"
+                  >
+                  <i class="fas fa-external-link-alt"></i>
+                </span>
+              }
               @if (isBookmark(resource)) {
                 <span
                   class="jump-to-main-link-icon"
