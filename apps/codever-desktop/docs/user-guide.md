@@ -3,9 +3,12 @@
 Codever Vault is a Mac app for notes that nobody else should read. It encrypts
 them on your computer, needs no account, and sends nothing over the network.
 
-> **Preview, not for real notes yet.** The app has no developer signature. Until
-> it has one, another program on your Mac can load its own code into the app and
-> reach your notes. Try it with made-up notes only.
+> **Preview for developers.** The app has no developer signature yet. Without it,
+> macOS lets other programs that run under your account, such as malware or a bad
+> npm package, add their own code to the app when they start it, and that code
+> can read your notes. The vault still protects your notes much better than plain
+> text files. If you use it for real notes, turn on the app lock, make a backup,
+> and leave out anything that would do serious harm in the wrong hands.
 
 - [What belongs where](#what-belongs-where)
 - [Install the app](#install-the-app)
