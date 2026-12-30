@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
-import { ActivatedRoute, Router } from '@angular/router';
+import { ActivatedRoute, provideRouter } from '@angular/router';
 import { of } from 'rxjs';
 
 import { CollectionDetailComponent } from './collection-detail.component';
@@ -33,6 +33,13 @@ describe('CollectionDetailComponent (template smoke)', () => {
     public: false,
     tags: ['tag'],
   };
+  const foreignNote = {
+    _id: 'n2',
+    title: 'Foreign note',
+    userId: 'u2',
+    public: true,
+    tags: [],
+  };
   const collection = {
     _id: 'c1',
     name: 'Smoke collection',
@@ -42,6 +49,7 @@ describe('CollectionDetailComponent (template smoke)', () => {
     populatedItems: [
       { resourceId: 'b1', resourceType: 'bookmark', resource: bookmark },
       { resourceId: 'n1', resourceType: 'note', resource: note },
+      { resourceId: 'n2', resourceType: 'note', resource: foreignNote },
     ],
   };
 
@@ -49,11 +57,11 @@ describe('CollectionDetailComponent (template smoke)', () => {
     await TestBed.configureTestingModule({
       imports: [CollectionDetailComponent],
       providers: [
+        provideRouter([]),
         {
           provide: ActivatedRoute,
           useValue: { snapshot: { params: { collectionId: 'c1' } } },
         },
-        { provide: Router, useValue: { navigate: () => undefined } },
         {
           provide: PersonalCollectionsService,
           useValue: { getCollectionById: () => of(collection) },
@@ -87,5 +95,28 @@ describe('CollectionDetailComponent (template smoke)', () => {
 
   it('renders the collection header (exercises the `userData$ | async` binding)', () => {
     expect(fixture.nativeElement.querySelector('h3')).not.toBeNull();
+  });
+
+  it('gives only note rows a control that opens the note in a new tab', () => {
+    const controls: HTMLAnchorElement[] = Array.from(
+      fixture.nativeElement.querySelectorAll('a.open-new-tab')
+    );
+
+    expect(controls.map((a) => a.getAttribute('href'))).toEqual([
+      '/my-notes/n1/details',
+      '/notes/n2/details',
+    ]);
+    expect(controls.map((a) => a.target)).toEqual(['_blank', '_blank']);
+    expect(controls[0].getAttribute('aria-label')).toBe(
+      'Open Smoke note in new tab'
+    );
+  });
+
+  it('keeps the note title a link for the current tab', () => {
+    const title: HTMLAnchorElement =
+      fixture.nativeElement.querySelector('.note-row a.fw-bold');
+
+    expect(title.getAttribute('href')).toBe('/my-notes/n1/details');
+    expect(title.target).toBe('');
   });
 });

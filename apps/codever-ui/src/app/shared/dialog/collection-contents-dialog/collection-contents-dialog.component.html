@@ -67,14 +67,23 @@
       </h5>
       <ul class="list-unstyled mb-0">
         @for (note of filteredNotes; track note) {
-          <li class="mb-1">
+          <li class="note-row mb-1">
             <a
               [routerLink]="noteDetailsLink(note)"
-              [mat-dialog-close]="true"
-              title="View note details"
+              title="Ctrl/Cmd+click to open in a new tab"
+              (click)="onNoteTitleClick($event)"
             >
               {{ note.title }}
             </a>
+            <a
+              class="open-new-tab"
+              [routerLink]="noteDetailsLink(note)"
+              target="_blank"
+              rel="noopener"
+              title="Open in new tab"
+              [attr.aria-label]="'Open ' + note.title + ' in new tab'"
+              ><i class="fas fa-external-link-alt" aria-hidden="true"></i
+            ></a>
           </li>
         }
       </ul>

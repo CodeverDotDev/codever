@@ -123,13 +123,21 @@
         </div>
         @for (note of filteredNotes; track note) {
           <div class="card mb-2 shadow-sm">
-            <div class="card-body py-2 px-3 d-flex justify-content-between align-items-center"
+            <div class="note-row card-body py-2 px-3 d-flex justify-content-between align-items-center"
               [ngClass]="note.public ? 'note-public-bg' : 'note-bg'">
               <div>
                 <a [routerLink]="[note.userId === userId ? '/my-notes' : '/notes', note._id, 'details']"
                   class="fw-bold"
                   [innerHTML]="highlightText(note.title, unifiedFilter)">
                 </a>
+                <a [routerLink]="[note.userId === userId ? '/my-notes' : '/notes', note._id, 'details']"
+                  class="open-new-tab"
+                  target="_blank"
+                  rel="noopener"
+                  title="Open in new tab"
+                  [attr.aria-label]="'Open ' + note.title + ' in new tab'"
+                  ><i class="fas fa-external-link-alt" aria-hidden="true"></i
+                ></a>
                 <div>
                   @for (tag of note.tags; track tag) {
                     <span class="badge bg-secondary me-1"

@@ -27,6 +27,7 @@ import {
   activationHintLabel,
   singleVisibleResource,
 } from '../../../core/shortcut/resource-activation.util';
+import { isPlainPrimaryClick } from '../../../core/shortcut/plain-click.util';
 import { FormsModule } from '@angular/forms';
 import { CdkScrollable } from '@angular/cdk/scrolling';
 import {
@@ -202,10 +203,3 @@ export class HotKeysDialogComponent implements OnInit, OnDestroy {
     return this.titleFilter.transform(this.resources, this.filterText);
   }
 }
-
-const isPlainPrimaryClick = (event: MouseEvent): boolean =>
-  event.button === 0 &&
-  !event.ctrlKey &&
-  !event.metaKey &&
-  !event.shiftKey &&
-  !event.altKey;
