@@ -33,7 +33,7 @@
 - [x] 3.2 In the running app, open a note from both places with a plain
   click, the control, Ctrl/Cmd+click and middle-click, and verify the tab and
   dialog behavior in the `quick-access-new-tab` delta spec.
-- [ ] 3.3 When archiving, extend the Purpose of
+- [x] 3.3 When archiving, extend the Purpose of
   `openspec/specs/quick-access-new-tab/spec.md` to name the collection page
   and the collection contents dialog, and verify with
   `openspec validate quick-access-new-tab --type spec --strict`.
