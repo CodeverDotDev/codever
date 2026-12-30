@@ -23,6 +23,7 @@ import {
   activationHintLabel,
   singleVisibleResource,
 } from '../../../core/shortcut/resource-activation.util';
+import { isPlainPrimaryClick } from '../../../core/shortcut/plain-click.util';
 import { filterCollectionContents } from './collection-contents.filter';
 
 export interface CollectionContentsDialogData {
@@ -123,6 +124,17 @@ export class CollectionContentsDialogComponent implements OnInit {
     );
     if (outcome === 'navigated') {
       this.dialogRef.close();
+    }
+  }
+
+  /**
+   * A plain click on a note title navigates in the current tab (RouterLink)
+   * and closes the dialog. Ctrl/Cmd, Shift or Alt clicks are left to the
+   * browser (new tab or window), so the dialog stays open.
+   */
+  onNoteTitleClick(event: MouseEvent): void {
+    if (isPlainPrimaryClick(event)) {
+      this.dialogRef.close(true);
     }
   }
 

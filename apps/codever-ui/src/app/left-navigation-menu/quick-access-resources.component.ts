@@ -25,6 +25,7 @@ import {
   activationHintLabel,
   singleVisibleResource,
 } from '../core/shortcut/resource-activation.util';
+import { isPlainPrimaryClick } from '../core/shortcut/plain-click.util';
 import { FormsModule } from '@angular/forms';
 import { MatTooltip } from '@angular/material/tooltip';
 import { Location, NgClass } from '@angular/common';
@@ -33,13 +34,6 @@ import { UserInfoStore } from '../core/user/user-info.store';
 import { CollectionContentsDialogComponent } from '../shared/dialog/collection-contents-dialog/collection-contents-dialog.component';
 
 const NEW_TAB_HINT = 'Ctrl/Cmd+click to open in a new tab';
-
-const isPlainPrimaryClick = (event: MouseEvent): boolean =>
-  event.button === 0 &&
-  !event.ctrlKey &&
-  !event.metaKey &&
-  !event.shiftKey &&
-  !event.altKey;
 
 @Component({
   selector: 'app-quick-access-resources',

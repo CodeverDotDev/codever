@@ -52,3 +52,22 @@ mat-dialog-content {
   font-size: 0.6rem;
   margin-left: 0.2rem;
 }
+
+// "Open in new tab" control of a note row, shown on hover or keyboard focus.
+// Same look as in the Pinned and History dialogs.
+.open-new-tab {
+  margin-left: 0.4rem;
+  font-size: 0.75rem;
+  opacity: 0;
+}
+
+.note-row:hover .open-new-tab,
+.note-row:focus-within .open-new-tab {
+  opacity: 1;
+}
+
+@media (hover: none) {
+  .open-new-tab {
+    opacity: 1;
+  }
+}
