@@ -24,7 +24,8 @@ async function closeOpen(filter, state) {
 
 async function closeTargets(type, ids, state) {
   if (!ids.length) return;
-  const filter = { type, targetId: { $in: ids }, state: 'open' };
+  // $eq keeps a caller's value from being read as a query operator.
+  const filter = { type: { $eq: type }, targetId: { $in: ids }, state: 'open' };
   for await (const item of Case.find(filter).select('_id').lean().cursor()) {
     await closeOpen({ _id: item._id }, state);
   }
@@ -36,7 +37,7 @@ async function endNotices(type, ids) {
   if (!ids.length) return;
   await Case.updateMany(
     {
-      type,
+      type: { $eq: type },
       targetId: { $in: ids },
       'decision.action': 'unpublish',
       noticeEnded: { $ne: true },

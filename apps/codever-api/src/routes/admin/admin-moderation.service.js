@@ -43,14 +43,17 @@ const toObjectId = (type, id) => {
   return new mongoose.Types.ObjectId(id);
 };
 
+// A plain MODELS[type] lookup also accepts ['note'] and 'constructor'.
+const isEntryType = (type) =>
+  typeof type === 'string' && Object.hasOwn(MODELS, type);
+
 const getModel = (type) => {
-  const model = MODELS[type];
-  if (!model) {
+  if (!isEntryType(type)) {
     throw new ValidationError('Invalid entry type', [
       'type must be one of: bookmark, note',
     ]);
   }
-  return model;
+  return MODELS[type];
 };
 
 /**
@@ -239,7 +242,7 @@ const validateBulkRequest = (action, entries) => {
   } else if (
     entries.some(
       (entry) =>
-        !entry || !MODELS[entry.type] || typeof entry.id !== 'string'
+        !entry || !isEntryType(entry.type) || typeof entry.id !== 'string'
     )
   ) {
     errors.push('each entry needs a type (bookmark or note) and an id');
