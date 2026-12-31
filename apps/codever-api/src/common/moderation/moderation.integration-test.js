@@ -20,6 +20,8 @@ const { target } = require('./target');
 const Snapshot = require('../../model/admin-deleted-snapshot');
 const sharing = require('../../routes/users/share-link.service');
 const ModerationConflictError = require('../../error/moderation-conflict.error');
+const EntryNotPublicError = require('../../error/entry-not-public.error');
+const NotFoundError = require('../../error/not-found.error');
 
 const id = () => new mongoose.Types.ObjectId();
 beforeAll(async () => {
@@ -322,6 +324,104 @@ describe('case lifecycle', () => {
     await Case.updateOne({ _id: caseId }, { expiresAt: new Date(0) });
     expect(await notices.notice(owner, 'note', note.id)).toBeNull();
     expect(await Audit.countDocuments()).toBe(1);
+  });
+
+  describe('interrupted decisions', () => {
+    const interrupt = async (entry, input) => {
+      const { caseId, revision } = await load(entry);
+      const write = Case.findOneAndUpdate.bind(Case);
+      let writes = 0;
+      // the claim is written, closing the case fails
+      jest.spyOn(Case, 'findOneAndUpdate').mockImplementation((...args) => {
+        if (++writes === 2) throw new Error('lost connection');
+        return write(...args);
+      });
+      await expect(
+        decisions.decide({ caseId }, { ...input, revision }, actor)
+      ).rejects.toThrow('lost connection');
+      jest.restoreAllMocks();
+      return caseId;
+    };
+    const keep = {
+      action: 'keep',
+      classification: 'legitimate',
+      rationale: 'Useful',
+    };
+    const state = async (caseId) => (await Case.findById(caseId)).state;
+    const age = (caseId) =>
+      Case.updateOne(
+        { _id: caseId },
+        { 'decision.decidedAt': new Date(Date.now() - 6 * 60 * 1000) }
+      );
+
+    test('an abandoned keep returns to the queue, a recent claim is left alone', async () => {
+      const caseId = await interrupt(note, keep);
+      await decisions.recover();
+      expect(await state(caseId)).toBe('resolving');
+
+      await age(caseId);
+      await decisions.recover();
+      expect(await state(caseId)).toBe('open');
+      await report(note);
+      expect(await load(note)).toMatchObject({ caseId, reportCount: 2 });
+    });
+
+    test('an abandoned keep closes when the owner has withdrawn the entry', async () => {
+      const caseId = await interrupt(note, keep);
+      await Note.updateOne({ _id: note._id }, { public: false });
+      await age(caseId);
+      await decisions.recover();
+      expect(await state(caseId)).toBe('unavailable');
+    });
+
+    test('an unproven unpublish waits until the entry is public again', async () => {
+      const { caseId, revision } = await load(note);
+      jest.spyOn(Audit, 'create').mockRejectedValueOnce(new Error('no audit'));
+      const log = jest.spyOn(console, 'error').mockImplementation(() => {});
+      await expect(
+        decisions.decide({ caseId }, decision(revision), actor)
+      ).rejects.toThrow('no audit');
+      await age(caseId);
+      await decisions.recover();
+      await decisions.recover();
+      expect(await state(caseId)).toBe('resolving');
+      expect(log).toHaveBeenCalledTimes(1);
+
+      await notes.updateNotePartially(owner, note.id, { public: true });
+      await decisions.recover();
+      expect(await state(caseId)).toBe('open');
+      await report(note);
+      expect((await load(note)).reportCount).toBe(2);
+      expect(await Audit.countDocuments()).toBe(0);
+    });
+  });
+
+  test.each([
+    ['note', notes.updateNote, { title: 'A', content: 'Edited' }],
+    [
+      'bookmark',
+      bookmarks.updateBookmark,
+      { name: 'Edited', location: 'https://example.org/' },
+    ],
+  ])('a stale %s editor cannot republish a moderated entry', async (type, update, content) => {
+    const entry = type === 'note' ? note : bookmark;
+    const data = () => ({ ...content, userId: owner, public: true, tags: ['a'] });
+    const { caseId, revision } = await load(entry);
+    await decisions.decide({ caseId }, decision(revision), actor);
+
+    await expect(
+      update(owner, entry.id, data(), { ifPublic: true })
+    ).rejects.toThrow(EntryNotPublicError);
+    const notice = () => notices.notice(owner, type, entry.id);
+    expect(await notice()).toMatchObject({ reason: 'spam' });
+    await expect(
+      update(owner, String(id()), data(), { ifPublic: true })
+    ).rejects.toThrow(NotFoundError);
+
+    // after seeing the notice, the owner may still publish on purpose
+    expect((await update(owner, entry.id, data())).public).toBe(true);
+    expect(await notice()).toBeNull();
+    await update(owner, entry.id, data(), { ifPublic: true });
   });
 
   test('direct review cannot silently adopt a new case or repeat an earlier keep', async () => {

@@ -24,6 +24,8 @@ import { Markdown2HtmlPipe } from '../../pipe/markdown2html.pipe';
 import { EntryCopyableInfoComponent } from '../../copyable-fields/entry-copyable-info.component';
 import { StripFrontMatterPipe } from '../../pipe/strip-front-matter.pipe';
 import { stripFrontMatter } from '../../markdown-import/markdown-import';
+import iziToast from 'izitoast';
+import { isEntryNotPublic } from '../../../core/entry-not-public';
 
 @Component({
   selector: 'app-note-content',
@@ -207,11 +209,18 @@ export class NoteContentComponent implements AfterViewInit, AfterViewChecked {
     this.note.content = updatedContent;
     this.changeDetectorRef.detectChanges();
 
-    this.personalNotesService.updateNote(this.note).subscribe({
-      error: () => {
+    this.personalNotesService.updateNote(this.note, !!this.note.public).subscribe({
+      error: (error) => {
         // Revert on failure
         this.note.content = previousContent;
         this.changeDetectorRef.detectChanges();
+        if (isEntryNotPublic(error)) {
+          iziToast.warning({
+            title: 'Not saved: this note is now private',
+            message: 'It was made private after you opened it. Reload the page.',
+            timeout: false,
+          });
+        }
       },
     });
   }

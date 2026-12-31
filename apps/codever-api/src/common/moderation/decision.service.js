@@ -7,7 +7,7 @@ const ModerationConflictError = require('../../error/moderation-conflict.error')
 const enforcement = require('../../routes/admin/admin-moderation.service');
 const reviews = require('./review.service');
 const lifecycle = require('./lifecycle.service');
-const { validId, validateKeys, text, readPublic } = require('./target');
+const { models, validId, validateKeys, text, readPublic } = require('./target');
 
 const actions = new Map([
   ['legitimate', ['keep']],
@@ -179,26 +179,58 @@ async function decide({ ref, caseId }, data, admin) {
   };
 }
 
+// Another worker may still be handling a younger claim.
+const ABANDONED_AFTER_MS = 5 * 60 * 1000;
+const RECOVERY_INTERVAL_MS = 5 * 60 * 1000;
+const reportedOperations = new Set();
+
 // The entry, audit and case are separate writes on standalone MongoDB.
-// Only a matching audit record proves the action finished: the owner could
-// also have made the entry private or deleted it. Never replay enforcement.
+// A matching audit record proves the action finished, so the case is closed.
+// Without one, an abandoned claim must not block reports and reviews forever:
+// - Keep public changes no entry, so it can always be given up.
+// - An entry that is public now needs a review, whatever happened before.
+// - Otherwise the owner could also have made the entry private or deleted it.
+//   That stays with an operator until the entry is public again.
+// Enforcement is never replayed.
+async function recoverClaim(item) {
+  const { action, adminId, decidedAt } = item.decision;
+  const audit = await Audit.findOne({
+    operationId: item.operationId,
+    targetType: item.type,
+    targetId: String(item.targetId),
+    action,
+    adminId,
+  }).lean();
+  if (audit) return finalize(item, audit.createdAt);
+  if (Date.now() - decidedAt.getTime() < ABANDONED_AFTER_MS) return;
+
+  const isPublic = await models[item.type].exists({
+    _id: item.targetId,
+    public: true,
+  });
+  if (isPublic || action === 'keep') return release(item, !isPublic);
+
+  const operation = String(item.operationId);
+  if (reportedOperations.has(operation)) return;
+  reportedOperations.add(operation);
+  console.error('Moderation operation requires reconciliation:', operation);
+}
+
 async function recover() {
   for await (const item of Case.find({ state: 'resolving' }).lean().cursor()) {
-    const audit = await Audit.findOne({
-      operationId: item.operationId,
-      targetType: item.type,
-      targetId: String(item.targetId),
-      action: item.decision.action,
-      adminId: item.decision.adminId,
-    }).lean();
-    if (audit) await finalize(item, audit.createdAt);
-    else
-      console.error(
-        'Moderation operation requires reconciliation:',
-        item.operationId
-      );
+    await recoverClaim(item);
   }
   await lifecycle.reconcileReports();
 }
 
-module.exports = { decide, recover, validate };
+// Repeats, because a claim can be interrupted long before the next restart.
+async function startRecovery() {
+  try {
+    await recover();
+  } catch (error) {
+    console.error('Moderation recovery failed:', error.name, error.code);
+  }
+  setTimeout(startRecovery, RECOVERY_INTERVAL_MS).unref();
+}
+
+module.exports = { decide, recover, startRecovery, validate };

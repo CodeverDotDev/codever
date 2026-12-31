@@ -209,6 +209,7 @@
               <app-undo-last-save
                 entryType="note"
                 [before]="undoLastSave"
+                [isPublic]="!!note.public"
                 (undone)="onLastSaveUndone($event)"
               />
             }

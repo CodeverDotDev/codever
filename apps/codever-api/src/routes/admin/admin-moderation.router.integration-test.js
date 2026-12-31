@@ -237,6 +237,15 @@ describe('Admin moderation API', () => {
           reason: 'off_topic',
           ownerMessage: 'Developer resources only',
         });
+        // an editor opened before the decision can't publish the note again
+        const stale = await request(app)
+          .put(`/api/personal/users/${reader}/notes/${note.id}`)
+          .query({ ifPublic: 'true' })
+          .set('Authorization', userToken)
+          .send(noteData({ userId: reader, public: true }))
+          .expect(409);
+        expect(stale.body.type).toBe('EntryNotPublicError');
+        expect((await Note.findById(note._id)).public).toBe(false);
         const ref = { type: 'note', id: note.id };
         const foreign = await Bookmark.create(bookmarkData({ public: false }));
         await request(app)

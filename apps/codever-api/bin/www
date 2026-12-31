@@ -36,9 +36,7 @@ server.on('listening', onListening);
  */
 
 new LinkCheckWorker().start();
-require('../src/common/moderation/decision.service').recover().catch((error) => {
-  console.error('Moderation recovery failed:', error.name, error.code);
-});
+require('../src/common/moderation/decision.service').startRecovery();
 
 /**
  * Normalize a port into a number, string, or false.

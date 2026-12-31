@@ -198,6 +198,7 @@
           <app-undo-last-save
             entryType="bookmark"
             [before]="undoLastSave"
+            [isPublic]="!!bookmark.public"
             (undone)="lastSaveUndone.emit($event)"
           />
         }

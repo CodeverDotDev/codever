@@ -27,6 +27,7 @@ const ShareLinkConflictError = require('./error/share-link-conflict.error');
 const PublicBookmarkExistingError = require('./error/public-bookmark-existent.error');
 const AdminRestoreConflictError = require('./error/admin-restore-conflict.error');
 const ModerationConflictError = require('./error/moderation-conflict.error');
+const EntryNotPublicError = require('./error/entry-not-public.error');
 const ReportRateLimitError = require('./error/report-rate-limit.error');
 const LinkCheckConflictError = require('./error/link-check-conflict.error');
 const CopyableFieldsConflictError = require('./error/copyable-fields-conflict.error');
@@ -196,6 +197,14 @@ app.use(function handleModerationErrors(error, req, res, next) {
   if (error instanceof ReportRateLimitError) {
     res.set('Retry-After', String(error.retryAfterSeconds));
     return res.status(429).json({ httpStatus: 429, message: error.message });
+  }
+  if (error instanceof EntryNotPublicError) {
+    // The type tells editors apart from the "URL already public" conflict.
+    return res.status(HttpStatus.CONFLICT).json({
+      httpStatus: HttpStatus.CONFLICT,
+      type: error.name,
+      message: error.message,
+    });
   }
   if (error instanceof AdminRestoreConflictError || error instanceof ModerationConflictError) {
     return res.status(HttpStatus.CONFLICT).json({

@@ -1221,6 +1221,7 @@ paths:
       parameters:
         - $ref: '#/components/parameters/userIdPathParam'
         - $ref: '#/components/parameters/bookmarkIdPathParam'
+        - $ref: '#/components/parameters/ifPublicQueryParam'
       requestBody:
         description: Complete bookmark to be updated
         content:
@@ -1244,6 +1245,16 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         404:
           $ref: '#/components/responses/NotFoundError'
+        409:
+          description: >-
+            EntryNotPublicError (`type` in the body) when `ifPublic=true` and
+            the bookmark is private, or PublicBookmarkExistingError when
+            another user already has a public bookmark with this URL. Nothing
+            is saved.
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
         500:
           description: internal server error, when unknown server error is catched
           content:
@@ -1328,6 +1339,54 @@ paths:
         409:
           description: The submitted fields are not exactly the stored fields in
             another order, e.g. because the bookmark was changed meanwhile
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
+        500:
+          $ref: '#/components/responses/InternalServerError'
+
+  /personal/users/{userId}/notes/{noteId}:
+    put:
+      description: (full) update existing note of user
+      operationId: update-note
+      tags:
+        - personal-notes
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+        - name: noteId
+          in: path
+          description: id of the note
+          required: true
+          schema:
+            type: string
+        - $ref: '#/components/parameters/ifPublicQueryParam'
+      requestBody:
+        description: Complete note to be updated
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+      responses:
+        200:
+          description: OK, the updated note
+          content:
+            application/json:
+              schema:
+                type: object
+        400:
+          $ref: '#/components/responses/ValidationError'
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: >-
+            EntryNotPublicError (`type` in the body). `ifPublic=true` was sent
+            and the note is private. Nothing is saved.
           content:
             application/json:
               schema:
@@ -3721,6 +3780,17 @@ components:
         type: string
         enum: [no-store]
   parameters:
+    ifPublicQueryParam:
+      name: ifPublic
+      in: query
+      required: false
+      description: >-
+        With `true`, saves only while the stored entry is still public.
+        Editors send it when the entry was public as loaded, so an old page
+        cannot republish an entry that was made private in the meantime.
+      schema:
+        type: boolean
+        default: false
     moderationTypePathParam:
       name: type
       in: path

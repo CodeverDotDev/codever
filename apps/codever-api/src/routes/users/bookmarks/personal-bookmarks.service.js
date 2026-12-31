@@ -3,6 +3,7 @@ const moderation = require('../../../common/moderation/lifecycle.service');
 const User = require('../../../model/user');
 
 const NotFoundError = require('../../../error/not-found.error');
+const EntryNotPublicError = require('../../../error/entry-not-public.error');
 const { saveCopyableFieldsOrder } = require('../../../common/copyable-fields-order.service');
 
 const BookmarkInputValidator = require('../../../common/validation/bookmark-input.validator');
@@ -177,8 +178,12 @@ let getMostUsedBookmarks = async (userId, page, limit) => {
 /**
  * full UPDATE via PUT - that is the whole document is required and will be updated
  * the descriptionHtml parameter is only set in backend, if only does not come front-end (might be an API call)
+ *
+ * With `ifPublic`, the update applies only while the stored bookmark is public.
+ * Editors use it so a page loaded earlier can't republish a bookmark that a
+ * moderator, or the owner elsewhere, has made private since.
  */
-let updateBookmark = async (userId, bookmarkId, bookmark) => {
+let updateBookmark = async (userId, bookmarkId, bookmark, { ifPublic = false } = {}) => {
   validateNoShareLinkFields(bookmark);
   BookmarkInputValidator.validateBookmarkInput(userId, bookmark);
 
@@ -191,6 +196,7 @@ let updateBookmark = async (userId, bookmarkId, bookmark) => {
     {
       _id: bookmarkId,
       userId: userId,
+      ...(ifPublic && { public: true }),
     },
     bookmark,
     { returnDocument: 'after', runValidators: true }
@@ -198,6 +204,9 @@ let updateBookmark = async (userId, bookmarkId, bookmark) => {
 
   const bookmarkNotFound = !updatedBookmark;
   if (bookmarkNotFound) {
+    if (ifPublic && (await Bookmark.exists({ _id: bookmarkId, userId }))) {
+      throw new EntryNotPublicError();
+    }
     throw new NotFoundError(
       'Bookmark NOT_FOUND with id: ' +
         bookmarkId +

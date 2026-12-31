@@ -142,15 +142,22 @@ pm2 stop pm2-process.json --env production
 
 An HTTP 503 during enforcement does not prove that the action failed. Do
 not retry the decision, run a separate unpublish or delete, or clear the
-claim. On startup the API checks `moderation_cases` in state `resolving`.
-It finishes decisions with matching audit records without repeating the
-action and flags uncertain outcomes for manual reconciliation.
+claim. On startup and every five minutes, the API checks `moderation_cases`
+in state `resolving` and never repeats an action:
+
+- A matching audit record finishes the decision.
+- Without one, a claim older than five minutes is given up if the entry is
+  public or the decision was Keep public. A reported case returns to the
+  queue for a fresh review.
+- Other outcomes are uncertain: the entry is private or gone, and nothing
+  proves why. The log names the operation once per API process. Publishing
+  the entry again releases the claim. Until then, reconcile it manually:
 
 1. Confirm that no API worker is still handling the operation. Match the
    flagged case's `operationId` to `admin_audit_entries.operationId`.
    Check that the action, entry type and ID match. An entry's absence or
    private status alone is not proof of enforcement.
-2. If the audit record matches, let startup recovery finish the case.
+2. If the audit record matches, let recovery finish the case.
    Verify the case is `decided` and there is only one matching audit record.
 3. If the audit record is missing or inconsistent, leave the claim in
    `resolving`. Have the database operator compare the proposed decision,

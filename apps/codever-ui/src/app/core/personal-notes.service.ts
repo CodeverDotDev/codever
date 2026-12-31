@@ -14,6 +14,7 @@ import {
 } from './cache/http-client-local-storage.service';
 import { localStorageKeys } from './model/localstorage.cache-keys';
 import { Note } from './model/note';
+import { ifPublicParams, isEntryNotPublic } from './entry-not-public';
 
 @Injectable()
 export class PersonalNotesService {
@@ -74,17 +75,25 @@ export class PersonalNotesService {
       );
   }
 
-  updateNote(note: Note): Observable<any> {
+  /** @param wasPublic whether the page showed the note as public before */
+  updateNote(note: Note, wasPublic = false): Observable<any> {
     return this.httpClient
       .put(
         `${this.personalNotesApiBaseUrl}/${note.userId}/notes/${note._id}`,
         JSON.stringify(note),
-        { headers: this.headers }
+        { headers: this.headers, params: ifPublicParams(note, wasPublic) }
       )
       .pipe(
-        tap(() =>
-          this.httpClientLocalStorageService.invalidateEntryCaches('note')
-        ),
+        tap({
+          next: () =>
+            this.httpClientLocalStorageService.invalidateEntryCaches('note'),
+          error: (error) => {
+            // the cached copy still says public
+            if (isEntryNotPublic(error)) {
+              this.httpClientLocalStorageService.invalidateEntryCaches('note');
+            }
+          },
+        }),
         shareReplay(1)
       );
   }
