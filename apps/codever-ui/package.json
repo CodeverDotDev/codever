@@ -44,7 +44,7 @@
     "dompurify": "^3.5.2",
     "immutable": "^4.0.0-rc.12",
     "izitoast": "^1.4.0",
-    "js-yaml": "^4.3.2",
+    "js-yaml": "^4.3.3",
     "katex": "^0.19.1",
     "keycloak-angular": "^22.0.0",
     "keycloak-js": "24.x.x",
