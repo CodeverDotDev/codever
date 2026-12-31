@@ -137,7 +137,13 @@ return an error and retain the claim for reconciliation. A matching audit
 record allows finalization without replay. Where an entry changed but
 completion cannot be established, surface an operational error for manual
 reconciliation; do not infer success from absence or blindly run the
-mutation again. Check unresolved claims on recovery. This is preferable
+mutation again. Check unresolved claims on startup and every five minutes.
+Leave claims younger than five minutes to the worker that may still hold
+them. Without an audit record, release an older claim if the entry is public,
+since it then needs a review whatever happened before, or if the decision was
+keep, which changes no entry. Otherwise leave it to an operator. Without
+this, one failed write would block reports and reviews of a public entry
+until someone edited the database. This is preferable
 to pretending the entry, audit and case writes commit as one transaction.
 
 ### 5. Close cases at existing lifecycle boundaries
@@ -156,6 +162,16 @@ and report expiry to 90 days from closure and enforce that cutoff on reads
 independently of TTL deletion. Reconcile missing report expiry after a
 partial write. Disclose this new retention rule in the privacy notice;
 it does not extend existing snapshot retention or change audit retention.
+
+Unpublishing leaves pages open that still show the entry as public, and a
+full `PUT` from such a page would publish it again and end the notice. Let the
+client state what it showed: `ifPublic=true` adds `public: true` to the
+update's filter, so the check and the write are one operation. Do not compare
+`updatedAt`: unpublish leaves it unchanged. Do not refuse every publication
+of a moderated entry: the owner may republish after seeing the notice. The
+parameter prevents accidents, not deliberate republication, and also covers
+legacy admin actions and the owner's other tabs. Older website tabs and other
+clients that omit it are not protected.
 
 ### 6. Keep reporting separate from the shared decision dialog
 

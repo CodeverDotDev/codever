@@ -218,6 +218,19 @@ An unknown case or non-public target SHALL return `NotFoundError`/HTTP
 - **THEN** the API returns HTTP 503 and the UI does not show success
 - **AND** recovery does not repeat an already applied action
 
+#### Scenario: Interrupted decision on a public entry
+- **WHEN** a decision is interrupted and nothing proves that it was applied
+- **THEN** within ten minutes the reported case is back in the queue for a
+  fresh review and the entry accepts new reports
+- **AND** the interrupted decision is not applied
+
+#### Scenario: Interrupted decision on an entry that is not public
+- **WHEN** an unpublish or delete is interrupted without proof that it was
+  applied, and the entry is private or gone
+- **THEN** no decision or owner notice is recorded and an operator is alerted
+- **AND** if the owner publishes the entry again, it can be reported and
+  reviewed within ten minutes
+
 ### Requirement: Preview a separate message to the owner
 
 For `unpublish` only, both decision routes SHALL accept optional plain-text
@@ -271,6 +284,33 @@ closure, whichever comes first.
 - **THEN** it returns `ValidationError`/HTTP 400
 - **WHEN** the entry is missing or not owned by the caller
 - **THEN** it returns `NotFoundError`/HTTP 404 without a notice
+
+### Requirement: Republish only on purpose
+
+A page that loaded an entry while it was public SHALL NOT make it public
+again after it was made private elsewhere. `PUT` on a personal bookmark or
+note SHALL accept the query parameter `ifPublic=true`. If the stored entry is
+then private, it SHALL return `EntryNotPublicError`/HTTP 409, with that name
+as `type` in the body, and save nothing. The website SHALL send it whenever
+the entry was shown as public and is saved as public. This applies to both
+editors, checklists on note details and Undo last save. Requests without the
+parameter SHALL keep their existing behavior.
+
+#### Scenario: Save from an editor opened before the decision
+- **WHEN** an owner edits their public note, an admin makes it private, and
+  the owner saves
+- **THEN** the note stays private and its notice remains available
+- **AND** the editor keeps the owner's changes, clears Make Public, shows the
+  notice and explains that nothing was saved yet
+
+#### Scenario: Publish after seeing the notice
+- **WHEN** the owner then selects Make Public and saves
+- **THEN** the note becomes public with the changes and its notice ends
+
+#### Scenario: Change a checklist or undo on an outdated page
+- **WHEN** the owner ticks a checklist item or chooses Undo last save on a
+  page that still shows the entry as public
+- **THEN** the entry stays private and unchanged, and a message says why
 
 ### Requirement: Show a private moderation badge in personal lists
 
@@ -351,3 +391,84 @@ reopen the case or block a new report.
 - **WHEN** the owner makes a reported entry private during review
 - **THEN** the case leaves the queue and a pending decision returns HTTP 404
 - **AND** a report after republication starts a separate case
+
+## MODIFIED Requirements
+
+### Requirement: Admin-only access
+
+The system SHALL show the admin dashboard at `/admin` only to logged-in
+users with the `ROLE_ADMIN` realm role, and SHALL show an "Admin" link only
+to those users, both in the user menu and in the sidebar directly under
+"Dashboard". Every admin API endpoint in this capability
+SHALL reject a request without a valid token or without the `ROLE_ADMIN`
+realm role with HTTP 403 and SHALL NOT change any data.
+
+#### Scenario: Administrator opens the dashboard
+
+- **WHEN** a logged-in user with `ROLE_ADMIN` opens `/admin`
+- **THEN** the admin dashboard is shown with the Overview, Public content,
+  Review queue, Links and Audit log areas
+
+#### Scenario: Anonymous visitor opens the dashboard
+
+- **WHEN** a visitor who is not logged in opens `/admin`
+- **THEN** the visitor is sent to the login page
+- **AND** returns to `/admin` after logging in
+
+#### Scenario: Regular user opens the dashboard
+
+- **WHEN** a logged-in user without `ROLE_ADMIN` opens `/admin`
+- **THEN** the user is sent to the home page and the dashboard is not shown
+
+#### Scenario: Admin link visibility
+
+- **WHEN** a logged-in user without `ROLE_ADMIN` views the user menu and the
+  sidebar
+- **THEN** no "Admin" link is shown
+- **AND** a user with `ROLE_ADMIN` sees an "Admin" link to `/admin` in the
+  user menu and in the sidebar directly under "Dashboard"
+
+#### Scenario: Admin API called without the role
+
+- **WHEN** a request without a token, or with the token of a user without
+  `ROLE_ADMIN`, calls any admin endpoint of this capability
+- **THEN** the API responds with HTTP 403 and no data is read or changed
+
+### Requirement: Audit log of admin actions
+
+The system SHALL record an audit entry for every unpublish, delete and restore
+done through the admin API, including those confirmed as a moderation decision
+from the queue or an ordinary public card, with the time, the administrator's
+id and display name, the action, the entry type and id, the owner id, and the
+entry's title and, for bookmarks, URL. It SHALL also record an entry for every
+link an administrator's link check updates, with the previous and the new URL
+and the administrator who started the check. Audit entries SHALL be kept
+permanently and SHALL NOT be changed by later actions except to mark a delete
+as restored. The dashboard SHALL list them through `GET /api/admin/audit-log`,
+newest first, paginated, with optional `action` and `type` filters; an unknown
+filter value SHALL be rejected with HTTP 400.
+
+#### Scenario: Unpublish is logged
+
+- **WHEN** an administrator unpublishes a note
+- **THEN** the audit log shows an unpublish entry with the administrator,
+  the note title, its owner and the time
+
+#### Scenario: Delete from an ordinary list is logged
+
+- **WHEN** an administrator chooses Moderate on another user's bookmark in
+  search results, selects Delete as the decision and confirms
+- **THEN** the audit log shows a delete entry for that bookmark
+
+#### Scenario: Filter the audit log
+
+- **WHEN** an administrator filters the audit log by action `delete` and
+  type `note`
+- **THEN** only note deletes are listed, newest first
+
+#### Scenario: Updated link is logged
+
+- **WHEN** a link check started by an administrator updates the link of a
+  public bookmark
+- **THEN** the audit log shows a link update with the bookmark's title, its
+  owner, both links, the administrator and the time

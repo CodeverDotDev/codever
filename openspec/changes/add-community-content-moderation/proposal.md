@@ -46,7 +46,10 @@ entry themselves while browsing.
 
 - `admin-moderation`: add flagging, queue and direct decisions on current
   public revisions, classification-specific owner notices and closure on
-  existing actions.
+  existing actions. Outdated pages cannot republish an entry.
+- `bookmark-quick-delete`: offer Delete on cards to owners only.
+- `undo-last-save`: drop admin edits of other users' bookmarks, which cards
+  no longer offer. Undo cannot republish an entry made private meanwhile.
 
 ## Impact
 
@@ -54,7 +57,8 @@ entry themselves while browsing.
   Public content and Review queue, notice preview, private list badges,
   owner notices on details and edit forms, and privacy disclosure.
 - `codever-api`: personal (authenticated) reporting and owner notice routes
-  and admin-only case and direct review routes. No new anonymous endpoints
+  and admin-only case and direct review routes. Personal bookmark and note
+  updates accept an optional `ifPublic` parameter. No new anonymous endpoints
   or changes to public responses. Document the new contracts in OpenAPI.
 - Mongoose: store cases, reports and decisions with a separate optional
   owner message, plus short-lived rate counters. Integrate with public

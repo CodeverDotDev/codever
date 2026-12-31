@@ -138,3 +138,19 @@
   preview, private list badge, details and edit form. Verify only intended
   text is shown, no account penalty occurs, publication clears the notice
   and no message leaks to shares, exports, drafts or browser storage.
+
+## 7. Review findings
+
+- [x] 7.1 Validate the entry type of bulk actions strictly. Unit-test arrays,
+  inherited property names and query operators.
+- [x] 7.2 Repeat recovery and release abandoned claims that no longer block
+  an uncertain outcome. Integration-test keep, a withdrawn entry, a recent
+  claim and an unproven unpublish before and after republication.
+- [x] 7.3 Add `ifPublic` to personal updates, documented in OpenAPI, and send
+  it from both editors, checklists and Undo last save. Integration-test the
+  409 and the unchanged notice; check with Vitest that edits are kept and
+  deliberate publication still works.
+- [x] 7.4 Align the dashboard, audit log, quick delete and undo specs with
+  the changed admin controls. Verify with `openspec validate --strict`.
+- [ ] 7.5 When archiving, remove "and administrators" from the Purpose of
+  `bookmark-quick-delete`; a delta cannot change it. Verify by reading it.
