@@ -1,4 +1,4 @@
-Select text on page (optional), right click or click the extension icon to save the active tab URL either as a bookmark, snippet or note to www.codever.dev, the Bookmarks, Snippets and Notes Manager for Developers & Co
+Select text on page (optional), right click or click the extension icon to save the active tab URL either as a bookmark, snippet or note to www.codever.dev, the notes and bookmarks manager for developers
 
 ***
 Only when you select text on page you will be asked to save the entry as bookmark, snippet or note, otherwise will be saved as bookmark

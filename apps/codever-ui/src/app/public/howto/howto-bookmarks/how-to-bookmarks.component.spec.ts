@@ -16,7 +16,7 @@ describe('About Component', () => {
     const fixture = TestBed.createComponent(HowToBookmarksComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.children[0].textContent).toContain(
-      'Bookmarks & Notes Manager for Developers'
+      'Notes and bookmarks for developers'
     );
   });
 });

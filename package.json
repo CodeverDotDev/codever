@@ -1,7 +1,7 @@
 {
   "name": "Codever",
   "version": "10.1.0",
-  "description": "Codever - bookmarks, snippets and notes manager for developers & co",
+  "description": "Codever - notes and bookmarks for developers",
   "scripts": {
     "test": "echo \"Error: no test specified\" && exit 1",
     "frontend": "cd apps/codever-ui && npm start",

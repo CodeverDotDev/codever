@@ -16,7 +16,7 @@ describe('About Component', () => {
     const fixture = TestBed.createComponent(AboutComponent);
     fixture.detectChanges();
     expect(fixture.nativeElement.children[0].textContent).toContain(
-      'Bookmarking for Developers & Co'
+      'Notes and bookmarks for developers'
     );
   });
 });

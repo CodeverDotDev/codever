@@ -1,7 +1,7 @@
 Codever Browser Extension
 ---
 Browser extension to easily save bookmarks and notes from the web to [www.codever.dev](https://www.codever.dev),
-the Bookmarks & Notes Manager for Developers — with Markdown and Code Snippets support
+the notes and bookmarks manager for developers, with Markdown and code snippets support.
 
 The extension source is maintained in the [Codever monorepo](https://github.com/CodeverDotDev/codever/tree/master/apps/codever-browser-extension), under `apps/codever-browser-extension`. It has its own browser-extension build and publishing workflow and does not need to be built together with the Angular application.
  

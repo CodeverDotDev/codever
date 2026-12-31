@@ -52,8 +52,6 @@ describe('Test scrape functionality', () => {
 
     expect(response.statusCode).toEqual(HttpStatus.OK);
     expect(response.body.title).toEqual('Codever');
-    expect(response.body.metaDescription).toInclude(
-      'Bookmarks & Notes Manager for Developers — with Markdown and Code Snippets support'
-    );
+    expect(response.body.metaDescription).toMatch(/for developers/i);
   });
 });

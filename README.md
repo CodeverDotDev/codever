@@ -3,7 +3,7 @@
 </div>
 
 <div align="center" style="font-size: large">
-    <h2> ⚡🔖️ Bookmarks and snippets manager for developers & co 🔖⚡️ </h2>
+    <h2> ⚡🔖️ Notes and bookmarks for developers 🔖⚡️ </h2>
 </div>
 
 <br />
