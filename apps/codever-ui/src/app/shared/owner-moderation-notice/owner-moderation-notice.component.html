@@ -1,0 +1,7 @@
+@if (notice$ | async; as notice) {
+  @if (notice === 'unavailable') {
+    <p class="text-body-secondary" role="status">Could not load moderation information.</p>
+  } @else {
+    <app-moderation-notice [notice]="notice" />
+  }
+}

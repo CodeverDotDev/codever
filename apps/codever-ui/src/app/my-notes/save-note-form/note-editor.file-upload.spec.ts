@@ -28,6 +28,7 @@ import { Logger } from '../../core/logger.service';
 import { ErrorService } from '../../core/error/error.service';
 import { DeleteNotificationService } from '../../core/notifications/delete-notification.service';
 import { FeatureToggleService } from '../../core/feature-toggle.service';
+import { PersonalModerationService } from '../../core/personal-moderation.service';
 
 const USER = 'owner';
 const README = '---\ntitle: My Doc\ntags: [A, b]\n---\n# Readme\n\nBody';
@@ -55,6 +56,7 @@ describe('NoteEditorComponent file uploads', () => {
         provideNoopAnimations(),
         DatePipe,
         { provide: MatDialog, useValue: { open: vi.fn() } },
+        { provide: PersonalModerationService, useValue: { notice: () => of(null) } },
         {
           provide: UserInfoStore,
           useValue: { getUserId$: () => of(USER) },

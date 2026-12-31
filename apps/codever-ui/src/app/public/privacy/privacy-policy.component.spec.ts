@@ -49,4 +49,12 @@ describe('PrivacyPolicyComponent', () => {
     expect(headings).toContain('6. How long we keep it');
     expect(headings).toContain('7. Your rights');
   });
+
+  it('explains who sees reports and owner messages and when they expire', () => {
+    const text = render().textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('we record your account ID');
+    expect(text).toContain('Only administrators can read report details');
+    expect(text).toContain('an optional message from the moderator, not the reports');
+    expect(text).toContain('90 days after the case closes, separate from the permanent action log');
+  });
 });

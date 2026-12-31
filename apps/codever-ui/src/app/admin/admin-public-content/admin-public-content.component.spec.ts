@@ -11,6 +11,7 @@ vi.mock('izitoast', () => ({
 import { AdminPublicContentComponent } from './admin-public-content.component';
 import { AdminService } from '../../core/admin/admin.service';
 import { AdminPublicEntry } from '../../core/admin/admin.model';
+import { ReportDialogComponent } from '../../shared/report-dialog/report-dialog.component';
 
 const entry = (type: 'bookmark' | 'note', id: string): AdminPublicEntry => ({
   type,
@@ -86,6 +87,22 @@ describe('AdminPublicContentComponent', () => {
     );
     expect(rows()).toHaveLength(2);
     expect(adminService.getPublicEntries).toHaveBeenCalledTimes(1);
+  });
+
+  it('flags entries via the report dialog without passing the owner or enforcing', () => {
+    const { adminService, dialog, click, rows } = setup(true);
+    click('button.flag-entry', 0);
+    click('button.flag-entry', 1);
+
+    expect(dialog.open).toHaveBeenCalledWith(ReportDialogComponent, {
+      data: { type: 'bookmark', id: 'b1' },
+    });
+    expect(dialog.open).toHaveBeenCalledWith(ReportDialogComponent, {
+      data: { type: 'note', id: 'n1' },
+    });
+    expect(adminService.unpublishEntry).not.toHaveBeenCalled();
+    expect(adminService.deleteEntry).not.toHaveBeenCalled();
+    expect(rows()).toHaveLength(3);
   });
 
   it('changes nothing when the confirmation is cancelled', () => {

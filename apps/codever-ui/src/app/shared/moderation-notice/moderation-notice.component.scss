@@ -1,0 +1,25 @@
+.notice {
+  border-inline-start: 0.3rem solid currentColor;
+  background: #fff2df;
+  color: #893800;
+  overflow-wrap: anywhere;
+
+  &[data-severity='Information'] {
+    background: #e9f3ff;
+    color: #124a88;
+  }
+
+  &[data-severity='Serious warning'] {
+    background: #ffeaeb;
+    color: #961a24;
+  }
+
+  a {
+    color: inherit;
+    text-decoration: underline;
+  }
+
+  .message {
+    white-space: pre-wrap;
+  }
+}

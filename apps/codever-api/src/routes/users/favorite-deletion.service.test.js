@@ -1,3 +1,4 @@
+jest.mock('../../common/moderation/lifecycle.service', () => ({ removed: jest.fn() }));
 jest.mock('../../common/link-check/link-check-cleanup.service', () => ({
   deleteLinkCheckResults: jest.fn(),
   deleteUserLinkCheckData: jest.fn(),

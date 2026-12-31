@@ -167,6 +167,14 @@
             ></a>
             <button
               type="button"
+              class="btn btn-outline-secondary btn-sm ms-1 flag-entry"
+              [disabled]="busy"
+              (click)="flag(entry)"
+            >
+              <i class="fas fa-flag"></i> Flag for review
+            </button>
+            <button
+              type="button"
               class="btn btn-outline-warning btn-sm ms-1 unpublish-entry"
               title="Unpublish (make private)"
               [disabled]="busy"

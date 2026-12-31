@@ -1,3 +1,6 @@
+jest.mock('../../common/moderation/lifecycle.service', () => ({
+  closeTargets: jest.fn(), removed: jest.fn(),
+}));
 const leanExec = (result) => ({
   lean: () => ({ exec: () => Promise.resolve(result) }),
 });

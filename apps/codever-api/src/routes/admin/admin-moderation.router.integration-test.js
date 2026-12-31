@@ -12,6 +12,9 @@ const Note = require('../../model/note');
 const User = require('../../model/user');
 const AdminAuditEntry = require('../../model/admin-audit-entry');
 const AdminDeletedSnapshot = require('../../model/admin-deleted-snapshot');
+const Case = require('../../model/moderation-case');
+const Report = require('../../model/moderation-report');
+const RateWindow = require('../../model/rate-window');
 
 const ADMIN_API = '/api/admin';
 const OWNER_ID = 'admin-moderation-it-owner';
@@ -65,15 +68,242 @@ const noteData = (overrides) => ({
 describe('Admin moderation API', () => {
   let adminToken;
   let userToken;
+  let reader;
 
   beforeAll(async () => {
     adminToken = await getAdminBearerToken();
-    userToken = testUtils.getBearerToken(await testUtils.getAccessToken());
+    const token = await testUtils.getAccessToken();
+    reader = testUtils.getTestUserId(token);
+    userToken = testUtils.getBearerToken(token);
     await removeTestData();
   });
 
   afterAll(async () => {
     await removeTestData();
+  });
+
+  describe('community reports', () => {
+    const path = () => `/api/personal/users/${reader}/content-reports`;
+    const post = (body) =>
+      request(app).post(path()).set('Authorization', userToken).send(body);
+    let note;
+    let body;
+    beforeEach(async () => {
+      await RateWindow.deleteMany({ scope: 'content-reports', userId: reader });
+      note = await Note.create(noteData());
+      body = { type: 'note', id: note.id, reason: 'spam', details: ' An ad ' };
+    });
+    afterEach(async () => {
+      const ids = await Case.distinct('_id', { targetId: note._id });
+      await Report.deleteMany({ caseId: { $in: ids } });
+      await Case.deleteMany({ targetId: note._id });
+      await RateWindow.deleteMany({ scope: 'content-reports', userId: reader });
+      await removeTestData();
+    });
+    test('authenticates before accepting reports and never reveals private entries', async () => {
+      await request(app)
+        .post(path())
+        .send(body)
+        .expect('Cache-Control', 'no-store')
+        .expect(403);
+      await request(app)
+        .post('/api/personal/users/another/content-reports')
+        .set('Authorization', userToken)
+        .send(body)
+        .expect(401);
+      await post({ ...body, subject: 'forged' }).expect(400);
+      await post({ ...body, details: 'x'.repeat(501) }).expect(400);
+      await post({ ...body, type: 'bookmark' }).expect(404);
+      await Note.updateOne({ _id: note._id }, { public: false });
+      await post(body).expect(404);
+      expect(await Case.exists({ targetId: note._id })).toBeNull();
+    });
+    test('acknowledges duplicates and supplies retry delay beyond the quota', async () => {
+      const now = Date.now();
+      const clock = jest.spyOn(Date, 'now').mockReturnValue(now);
+      try {
+        for (let i = 0; i < 10; i++) {
+          await post(body).expect('Cache-Control', 'no-store').expect(204);
+        }
+        await post(body)
+          .expect(
+            'Retry-After',
+            String(Math.ceil((60000 - (now % 60000)) / 1000))
+          )
+          .expect(429);
+      } finally {
+        clock.mockRestore();
+      }
+      const item = await Case.findOne({ targetId: note._id });
+      expect(await Report.countDocuments({ caseId: item._id })).toBe(1);
+      expect((await Note.findById(note._id)).public).toBe(true);
+    });
+    const adminGet = (path) =>
+      request(app)
+        .get(`${ADMIN_API}/moderation/${path}`)
+        .set('Authorization', adminToken)
+        .expect('Cache-Control', 'no-store');
+    const adminPost = (path, data) =>
+      request(app)
+        .post(`${ADMIN_API}/moderation/${path}/decision`)
+        .set('Authorization', adminToken)
+        .send(data)
+        .expect('Cache-Control', 'no-store');
+    const personal = () => `/api/personal/users/${reader}/moderation-notices`;
+    const badge = (entries) =>
+      request(app)
+        .post(`${personal()}/badges`)
+        .set('Authorization', userToken)
+        .send({ entries })
+        .expect('Cache-Control', 'no-store');
+
+    test('queue decisions validate revision and classification and fail visibly on storage errors', async () => {
+      await post(body).expect(204);
+      const item = await Case.findOne({ targetId: note._id });
+      const path = `cases/${item.id}`;
+      const { revision } = (await adminGet(path)).body;
+      const data = {
+        revision,
+        action: 'keep',
+        classification: 'legitimate',
+        rationale: 'Tutorial',
+      };
+      await adminPost(path, { ...data, classification: 'off_topic' }).expect(
+        400
+      );
+      await Note.updateOne({ _id: note._id }, { title: 'Edited' });
+      await adminPost(path, data).expect(409);
+      data.revision = (await adminGet(path)).body.revision;
+      const spy = jest
+        .spyOn(Case, 'findOneAndUpdate')
+        .mockImplementationOnce(() => {
+          throw new (require('mongodb').MongoServerError)({
+            message: 'internal storage information',
+          });
+        });
+      try {
+        const error = await adminPost(path, data).expect(503);
+        expect(error.text).not.toContain('internal storage information');
+      } finally {
+        spy.mockRestore();
+      }
+      const result = await adminPost(path, data).expect(200);
+      expect(result.body).toMatchObject({
+        caseId: item.id,
+        classification: 'legitimate',
+        action: 'keep',
+        adminId: expect.any(String),
+        decidedAt: expect.any(String),
+      });
+      await adminPost(path, data).expect(409);
+      await adminGet(path).expect(404);
+      expect(await AdminAuditEntry.countDocuments({ targetId: note.id })).toBe(
+        0
+      );
+    });
+
+    test('direct unpublish without reports exposes only the owner explanation and ID badge', async () => {
+      await Note.updateOne({ _id: note._id }, { userId: reader });
+      const entry = `entries/note/${note.id}`;
+      const path = `${personal()}/note/${note.id}`;
+      const ownerGet = () =>
+        request(app)
+          .get(path)
+          .set('Authorization', userToken)
+          .expect('Cache-Control', 'no-store');
+      await ownerGet().expect(204);
+      await request(app).get(path).expect(403);
+      await request(app).get(path).set('Authorization', adminToken).expect(401);
+      const { revision } = (await adminGet(entry)).body;
+      const decision = {
+        caseId: null,
+        revision,
+        action: 'unpublish',
+        classification: 'off_topic',
+        rationale: 'Staff only',
+        ownerMessage: ' Developer resources only ',
+      };
+      try {
+        await adminPost(entry, { ...decision, caseId: note.id }).expect(409);
+        const saved = await adminPost(entry, decision).expect(200);
+        expect((await Case.findById(saved.body.caseId)).source).toBe(
+          'admin_initiated'
+        );
+        expect(await Report.countDocuments({ caseId: saved.body.caseId })).toBe(
+          0
+        );
+        await adminPost(entry, decision).expect(404);
+        await ownerGet().expect(200, {
+          reason: 'off_topic',
+          ownerMessage: 'Developer resources only',
+        });
+        const ref = { type: 'note', id: note.id };
+        const foreign = await Bookmark.create(bookmarkData({ public: false }));
+        await request(app)
+          .get(`${personal()}/bookmark/${foreign.id}`)
+          .set('Authorization', userToken)
+          .expect(404);
+        await badge([ref]).expect(200, { entries: [ref] });
+        await badge([{ type: 'bookmark', id: foreign.id }, ref]).expect(200, {
+          entries: [ref],
+        });
+        await badge(Array(100).fill(ref)).expect(200, { entries: [ref] });
+        await badge([]).expect(400);
+        await badge([{ ...ref, id: 'invalid' }]).expect(400);
+        await badge(Array(101).fill(ref)).expect(400);
+        await request(app)
+          .post(`${personal()}/badges`)
+          .send({ entries: [ref] })
+          .expect(403);
+        await request(app)
+          .post(`${personal()}/badges`)
+          .set('Authorization', adminToken)
+          .send({ entries: [ref] })
+          .expect(401);
+      } finally {
+        await Note.deleteOne({ _id: note._id });
+        await AdminAuditEntry.deleteMany({ targetId: note.id });
+      }
+    });
+
+    test('direct review is read-only, queue shows current content and anonymous reports', async () => {
+      const entry = `entries/note/${note.id}`;
+      const direct = await adminGet(entry).expect(200);
+      expect(direct.body).toMatchObject({
+        caseId: null,
+        reports: [],
+        entry: { title: note.title },
+      });
+      expect(await Case.exists({ targetId: note._id })).toBeNull();
+      await post(body).expect(204);
+      await Note.updateOne({ _id: note._id }, { title: 'Edited' });
+      await post({ ...body, reason: 'off_topic' }).expect(204);
+      const current = await adminGet(entry).expect(200);
+      expect(current.body.revision).not.toBe(direct.body.revision);
+      const detail = await adminGet(`cases/${current.body.caseId}`).expect(200);
+      expect(detail.body).toMatchObject({
+        changed: true,
+        title: 'Edited',
+        countsByReason: { spam: 1, off_topic: 1 },
+        reports: [{ current: false, details: 'An ad' }, { current: true }],
+      });
+      expect(detail.text).not.toContain(reader);
+      expect(detail.body.entry).not.toHaveProperty('userId');
+      await Note.updateOne({ _id: note._id }, { public: false });
+      await adminGet(`cases/${current.body.caseId}`).expect(404);
+      await adminGet(entry).expect(404);
+      await adminGet('entries/note/bad').expect(400);
+    });
+
+    test('review a bookmark with no case without creating an empty case', async () => {
+      const bookmark = await Bookmark.create(bookmarkData());
+      const result = await adminGet(`entries/bookmark/${bookmark.id}`).expect(
+        200
+      );
+      expect(result.body.entry.location).toBe(LOCATION);
+      expect(result.body.caseId).toBeNull();
+      expect(await Case.exists({ targetId: bookmark._id })).toBeNull();
+    });
   });
 
   describe('admin bookmark API covers public bookmarks only', () => {
@@ -171,6 +401,11 @@ describe('Admin moderation API', () => {
       ['delete', `/notes/${id}`],
       ['delete', `/bookmarks/${id}`],
       ['post', '/moderation/bulk'],
+      ['get', '/moderation/cases'],
+      ['get', `/moderation/cases/${id}`],
+      ['get', `/moderation/entries/note/${id}`],
+      ['post', `/moderation/cases/${id}/decision`],
+      ['post', `/moderation/entries/note/${id}/decision`],
       ['get', '/audit-log'],
       ['post', `/audit-log/${id}/restore`],
     ])('%s %s answers 403 to a non-admin', async (method, path) => {
@@ -191,7 +426,10 @@ describe('Admin moderation API', () => {
 
     beforeEach(async () => {
       await removeTestData();
-      await User.create({ userId: OWNER_ID, profile: { displayName: 'Owner' } });
+      await User.create({
+        userId: OWNER_ID,
+        profile: { displayName: 'Owner' },
+      });
       publicBookmark = await Bookmark.create(
         bookmarkData({ createdAt: new Date('2026-01-01') })
       );
@@ -211,7 +449,10 @@ describe('Admin moderation API', () => {
         .set('Authorization', adminToken);
 
       expect(response.statusCode).toEqual(HttpStatus.OK);
-      expect(response.body).toEqual({ type: 'note', id: String(publicNote._id) });
+      expect(response.body).toEqual({
+        type: 'note',
+        id: String(publicNote._id),
+      });
       const stored = await Note.findById(publicNote._id);
       expect(stored.public).toBe(false);
       expect(stored.content).toEqual(publicNote.content);
@@ -240,9 +481,9 @@ describe('Admin moderation API', () => {
       expect(unpublish.body.title).toBeUndefined();
       expect(remove.statusCode).toEqual(HttpStatus.NOT_FOUND);
       expect(await Note.findById(privateNote._id)).not.toBeNull();
-      expect(
-        await AdminAuditEntry.countDocuments({ ownerId: OWNER_ID })
-      ).toBe(0);
+      expect(await AdminAuditEntry.countDocuments({ ownerId: OWNER_ID })).toBe(
+        0
+      );
     });
 
     it('deletes a bookmark, cleans other users and restores it with id and dates', async () => {
@@ -370,7 +611,10 @@ describe('Admin moderation API', () => {
   describe('public entries and overview', () => {
     beforeEach(async () => {
       await removeTestData();
-      await User.create({ userId: OWNER_ID, profile: { displayName: 'Owner' } });
+      await User.create({
+        userId: OWNER_ID,
+        profile: { displayName: 'Owner' },
+      });
     });
 
     it('lists only public entries of a user, with the owner name', async () => {
@@ -388,8 +632,9 @@ describe('Admin moderation API', () => {
         'bookmark',
         'note',
       ]);
-      expect(response.body.every((entry) => entry.ownerDisplayName === 'Owner'))
-        .toBe(true);
+      expect(
+        response.body.every((entry) => entry.ownerDisplayName === 'Owner')
+      ).toBe(true);
       expect(JSON.stringify(response.body)).not.toContain('secret');
     });
 

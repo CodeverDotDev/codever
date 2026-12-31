@@ -1,4 +1,5 @@
 const Bookmark = require('../../model/bookmark');
+const moderation = require('../../common/moderation/lifecycle.service');
 const User = require('../../model/user');
 const NotFoundError = require('../../error/not-found.error');
 const ValidationError = require('../../error/validation.error');
@@ -145,6 +146,7 @@ let updateBookmark = async (bookmark) => {
       'Bookmark with the id ' + bookmark._id + ' not found'
     );
   } else {
+    await moderation.visibilityChanged('bookmark', updatedBookmark, 'handled_elsewhere');
     return forgetChangedLink(updatedBookmark);
   }
 };
@@ -157,6 +159,7 @@ let deleteBookmarksByLocation = async (location) => {
   const bookmarks = await Bookmark.find(filter).select('_id');
   await Bookmark.deleteMany(filter);
 
+  await moderation.removed('bookmark', bookmarks.map(b => b._id), 'handled_elsewhere');
   await cleanupDeletedBookmarks(bookmarks.map((bookmark) => bookmark._id));
   return true;
 };
@@ -168,6 +171,7 @@ let deleteBookmarksByUserId = async (userId) => {
   const bookmarks = await Bookmark.find({ userId: userId }).select('_id');
   await Bookmark.deleteMany({ userId: userId });
 
+  await moderation.removed('bookmark', bookmarks.map(b => b._id), 'handled_elsewhere');
   await cleanupDeletedBookmarks(bookmarks.map((bookmark) => bookmark._id));
   return true;
 };

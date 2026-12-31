@@ -68,6 +68,7 @@ import {
   MatOption,
 } from '@angular/material/autocomplete';
 import { Note } from '../../core/model/note';
+import { OwnerModerationNoticeComponent } from '../../shared/owner-moderation-notice/owner-moderation-notice.component';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { DeleteResourceDialogComponent } from '../../shared/dialog/delete-bookmark-dialog/delete-resource-dialog.component';
@@ -108,6 +109,7 @@ import {
   templateUrl: './note-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OwnerModerationNoticeComponent,
     CopyableFieldsEditorComponent,
     DraftRecoveryBannerComponent,
     NgTemplateOutlet,

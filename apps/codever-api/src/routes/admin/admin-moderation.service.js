@@ -20,6 +20,7 @@ const {
   forgetChangedLink,
 } = require('../../common/link-check/link-check-cleanup.service');
 const AdminAuditService = require('./admin-audit.service');
+const lifecycle = require('../../common/moderation/lifecycle.service');
 
 const MODELS = { bookmark: Bookmark, note: Note };
 const CLEANUP = { bookmark: cleanupDeletedBookmarks, note: cleanupDeletedNotes };
@@ -56,12 +57,13 @@ const getModel = (type) => {
  * Makes a public entry private. Private and unknown entries are reported as
  * not found. The owner's `updatedAt` is left unchanged.
  */
-const unpublishEntry = async (type, id, admin) => {
+const unpublishEntry = async (type, id, admin, review) => {
   const Model = getModel(type);
   const _id = toObjectId(type, id);
 
+  review?.beforeMutation();
   const document = await Model.findOneAndUpdate(
-    { _id, public: true },
+    { _id, public: true, ...review?.match },
     { $set: { public: false } },
     { returnDocument: 'after', timestamps: false }
   )
@@ -77,11 +79,13 @@ const unpublishEntry = async (type, id, admin) => {
 
   await AdminAuditService.recordAction({
     action: 'unpublish',
+    operationId: review?.operationId,
     targetType: type,
     document,
     admin,
   });
 
+  if (!review) await lifecycle.closeTargets(type, [_id], 'handled_elsewhere');
   return { type, id: String(document._id) };
 };
 
@@ -89,12 +93,13 @@ const unpublishEntry = async (type, id, admin) => {
  * Deletes a public entry, keeps a full copy for restore (90 days), removes
  * every reference to it and records the delete in the audit log.
  */
-const deleteEntry = async (type, id, admin) => {
+const deleteEntry = async (type, id, admin, review) => {
   const Model = getModel(type);
   const _id = toObjectId(type, id);
 
   // raw read, so fields hidden from API responses are kept in the copy
-  const document = await Model.collection.findOne({ _id, public: true });
+  const filter = { _id, public: true, ...review?.match };
+  const document = await Model.collection.findOne(filter);
   if (!document) {
     throw notFound(type, id);
   }
@@ -104,7 +109,8 @@ const deleteEntry = async (type, id, admin) => {
     document,
   });
 
-  const deleted = await Model.collection.deleteOne({ _id, public: true });
+  review?.beforeMutation();
+  const deleted = await Model.collection.deleteOne(filter);
   if (deleted.deletedCount !== 1) {
     // deleted or unpublished meanwhile
     await AdminDeletedSnapshot.deleteOne({ _id: snapshot._id });
@@ -115,11 +121,13 @@ const deleteEntry = async (type, id, admin) => {
 
   await AdminAuditService.recordAction({
     action: 'delete',
+    operationId: review?.operationId,
     targetType: type,
     document,
     admin,
     snapshotId: snapshot._id,
   });
+  if (!review) await lifecycle.removed(type, [_id], 'handled_elsewhere');
 };
 
 /**

@@ -1,0 +1,34 @@
+<h2 mat-dialog-title>Report {{ target.type }}</h2>
+<form (ngSubmit)="submit()" autocomplete="off">
+  <mat-dialog-content>
+    <p>An administrator will review your report. Reporting does not hide the entry.</p>
+    <label class="form-label" for="report-reason">Reason (required)</label>
+    <select id="report-reason" name="reason" class="form-select mb-3"
+      [(ngModel)]="reason" required [disabled]="saving()">
+      <option value="" disabled>Choose a reason</option>
+      @for (reason of reasons; track reason[0]) {
+        <option [value]="reason[0]">{{ reason[1] }}</option>
+      }
+    </select>
+    <label class="form-label" for="report-details">Details (optional)</label>
+    <textarea id="report-details" name="details" class="form-control" rows="4"
+      [(ngModel)]="details" [disabled]="saving()" aria-describedby="report-hint"></textarea>
+    <p id="report-hint" [class.text-danger]="details.trim().length > 500">
+      Do not include personal information. {{ details.trim().length }}/500 characters.
+    </p>
+    @if (retryIn()) {
+      <p role="status">Too many reports. Try again in {{ retryIn() }} seconds.</p>
+    }
+    @if (error()) {
+      <p class="alert alert-danger" role="alert">{{ error() }}</p>
+    }
+  </mat-dialog-content>
+  <mat-dialog-actions align="end">
+    <button type="button" class="btn btn-light me-2" [disabled]="saving()"
+      (click)="dialog.close()">Cancel</button>
+    <button type="submit" class="btn btn-primary"
+      [disabled]="!reason || details.trim().length > 500 || saving() || retryIn() > 0">
+      {{ saving() ? 'Sending…' : 'Submit report' }}
+    </button>
+  </mat-dialog-actions>
+</form>

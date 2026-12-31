@@ -19,6 +19,7 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { Bookmark } from '../../core/model/bookmark';
+import { OwnerModerationNoticeComponent } from '../../shared/owner-moderation-notice/owner-moderation-notice.component';
 import {
   UntypedFormArray,
   UntypedFormBuilder,
@@ -130,6 +131,7 @@ import { DraftRecoveryBannerComponent } from '../../shared/draft-recovery/draft-
   styleUrls: ['./save-bookmark-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    OwnerModerationNoticeComponent,
     CopyableFieldsEditorComponent,
     DraftRecoveryBannerComponent,
     NgTemplateOutlet,

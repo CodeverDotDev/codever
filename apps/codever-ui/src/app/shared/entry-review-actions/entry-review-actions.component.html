@@ -1,0 +1,12 @@
+@if (entry.public === true && entry._id && userId && auth.isLoggedIn()) {
+  <button type="button" class="btn btn-light btn-sm me-1" (click)="report()"
+    [title]="'Report ' + type">
+    <i class="far fa-flag" aria-hidden="true"></i> Report
+  </button>
+  @if (entry.userId && entry.userId !== userId && auth.isUserInRole('ROLE_ADMIN')) {
+    <button type="button" class="btn btn-outline-warning btn-sm fw-bold me-1"
+      (click)="moderate()" [title]="'Moderate ' + type">
+      <i class="fas fa-shield-alt" aria-hidden="true"></i> Moderate
+    </button>
+  }
+}

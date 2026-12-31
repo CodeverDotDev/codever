@@ -350,6 +350,10 @@
               </div>
             }
 
+            @if (isEditMode && !cloneNote && !copyToMine && note?._id &&
+                 note.public === false && userId && note.userId === userId) {
+              <app-owner-moderation-notice type="note" [entryId]="note._id" [userId]="userId" />
+            }
             <div class="form-check mb-4 mt-1">
               <label class="form-check-label">
                 <input

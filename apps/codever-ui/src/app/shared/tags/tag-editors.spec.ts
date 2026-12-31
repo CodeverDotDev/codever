@@ -13,6 +13,9 @@ import { SaveBookmarkFormComponent } from '../../my-bookmarks/save-bookmark-form
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { MarkdownService } from '../../core/markdown/markdown.service';
 import { PersonalNotesService } from '../../core/personal-notes.service';
+import { provideHttpClient } from '@angular/common/http';
+import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
+import { environment } from '../../../environments/environment';
 import { PersonalBookmarksService } from '../../core/personal-bookmarks.service';
 import { PersonalCollectionsService } from '../../core/personal-collections.service';
 import { PublicBookmarksService } from '../../public/bookmarks/public-bookmarks.service';
@@ -89,19 +92,23 @@ for (const kind of ['note', 'bookmark'] as const) {
         imports: [NoteEditorComponent, SaveBookmarkFormComponent],
         providers: [
           provideZoneChangeDetection(), provideRouter([]), provideNoopAnimations(), DatePipe,
+          provideHttpClient(), provideHttpClientTesting(),
           { provide: MatDialog, useValue: { open } },
           { provide: UserInfoStore, useValue: { getUserId$: () => of('owner'), getUserInfoOidc$: () => of({ sub: 'owner' }) } },
           { provide: UserDataStore, useValue: { getUserData$: () => of({ profile: { displayName: 'Owner' } }) } },
           { provide: SuggestedTagsStore, useValue: { getSuggestedBookmarkTags$: () => of([]) } },
           { provide: PersonalNotesService, useValue: { getSuggestedNoteTags: () => of([]), createNote: create, updateNote: update } },
-          { provide: PersonalBookmarksService, useValue: { createBookmark: create, updateBookmark: update } },
+          { provide: PersonalBookmarksService, useValue: {
+            createBookmark: create, updateBookmark: update, getPersonalBookmarkByLocation: () => of([]),
+          } },
+          { provide: PublicBookmarksService, useValue: { getPublicBookmarkByLocation: () => of([]) } },
           { provide: MarkdownService, useValue: { toHtml: (value: string) => value } },
           { provide: AuthenticationService, useValue: { isUserInRole: () => false } },
           { provide: FeatureToggleService, useValue: { isAiNoteRefineEnabled: () => of(true) } },
           ...[UserDataService, MyBookmarksStore, WebpageInfoService, AdminService,
             UserDataHistoryStore, UserDataReadLaterStore, UserDataPinnedStore,
             StackoverflowHelper, Logger, ErrorService, DeleteNotificationService,
-            PersonalCollectionsService, PublicBookmarksService, PublicBookmarksStore,
+            PersonalCollectionsService, PublicBookmarksStore,
           ].map((provide) => ({ provide, useValue: {} })),
         ],
       }).compileComponents();
@@ -145,6 +152,45 @@ for (const kind of ['note', 'bookmark'] as const) {
     function saveDisabled(): boolean {
       return fixture.nativeElement.querySelector('button[type="submit"]').disabled;
     }
+
+    it('shows a private owner notice beside Public through unsaved changes, never on create or copy', () => {
+      const http = TestBed.inject(HttpTestingController);
+      const url = `${environment.API_URL}/personal/users/owner/moderation-notices/${kind}/entry`;
+      const entry = {
+        ...form().value, type: kind, _id: 'entry', userId: 'owner', public: false, tags: ['angular'],
+      };
+      function openExisting(copy: boolean) {
+        fixture.destroy();
+        fixture = kind === 'note' ? TestBed.createComponent(NoteEditorComponent) : TestBed.createComponent(SaveBookmarkFormComponent);
+        editor = fixture.componentInstance;
+        fixture.componentRef.setInput(kind === 'note' ? 'note' : 'bookmark$', kind === 'note' ? entry : of(entry));
+        fixture.componentRef.setInput(kind === 'note' ? 'isEditMode' : 'isUpdate', !copy);
+        fixture.componentRef.setInput('copyToMine', copy);
+        render();
+      }
+      http.expectNone(url);
+      openExisting(true);
+      http.expectNone(url);
+      openExisting(false);
+      const request = http.expectOne({ method: 'GET', url });
+      expect(request.request.cache).toBe('no-store');
+      request.flush({ reason: 'off_topic', ownerMessage: 'Please check the topic' });
+      render();
+      const checkbox = fixture.nativeElement.querySelector('input[formControlName=public]');
+      expect(checkbox.disabled).toBe(false);
+      expect(checkbox.closest('.form-check').previousElementSibling.textContent)
+        .toContain('Please check the topic');
+      checkbox.click();
+      render();
+      expect(form().value.public).toBe(true);
+      expect(saveDisabled()).toBe(false);
+      expect(fixture.nativeElement.textContent).toContain('Please check the topic');
+      submit();
+      expect(update).toHaveBeenCalledOnce();
+      expect(JSON.stringify(update.mock.calls)).not.toContain('Please check the topic');
+      expect(fixture.nativeElement.textContent).toContain('Please check the topic');
+      http.verify();
+    });
 
     it('normalizes manual tags, deduplicates, and saves all thirteen', () => {
       tags(13).forEach(add);

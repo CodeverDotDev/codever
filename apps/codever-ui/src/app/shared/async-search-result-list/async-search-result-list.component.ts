@@ -34,6 +34,7 @@ import { PageNavigationBarComponent } from '../page-navigation-bar/page-navigati
 import { AsyncPipe } from '@angular/common';
 // Used imperatively in code (not in the template), so it stays out of `imports`.
 import { ResourceFilterPipe } from '../pipe/resource-filter.pipe';
+import { ModerationBadgesPipe } from '../pipe/moderation-badges.pipe';
 
 @Component({
   selector: 'app-async-search-result-list',
@@ -46,6 +47,7 @@ import { ResourceFilterPipe } from '../pipe/resource-filter.pipe';
     NoteDetailsComponent,
     PageNavigationBarComponent,
     AsyncPipe,
+    ModerationBadgesPipe,
   ],
 })
 export class AsyncSearchResultListComponent
@@ -56,6 +58,9 @@ export class AsyncSearchResultListComponent
 
   @Input()
   searchResults$: Observable<UserDataResource[]>;
+
+  @Input()
+  personalList = false;
 
   @Input()
   queryText: string; // used for highlighting search terms in the bookmarks list
@@ -80,8 +85,7 @@ export class AsyncSearchResultListComponent
   @Input()
   showFilterBox = true;
   filterText = '';
-  readonly deletedNoteIds = signal(new Set<string>());
-  readonly deletedBookmarkIds = signal(new Set<string>());
+  private readonly hiddenEntries = signal(new Set<string>());
 
   /**
    * Search results activate bookmarks only. A matching note already renders its
@@ -144,31 +148,24 @@ export class AsyncSearchResultListComponent
   }
 
   onNoteDeleted(note: Note): void {
-    if (note._id) {
-      this.deletedNoteIds.update((ids) => new Set(ids).add(note._id));
-    }
+    this.hideEntry('note', note._id);
   }
 
   onBookmarkDeleted(bookmark: Bookmark): void {
-    if (bookmark._id) {
-      this.deletedBookmarkIds.update(
-        (ids) => new Set(ids).add(bookmark._id)
-      );
+    this.hideEntry('bookmark', bookmark._id);
+  }
+
+  hideEntry(type: 'bookmark' | 'note', id: string): void {
+    if (id) {
+      this.hiddenEntries.update((ids) => new Set(ids).add(`${type}:${id}`));
     }
   }
 
   visibleSearchResults(results: UserDataResource[]): UserDataResource[] {
-    const deletedNoteIds = this.deletedNoteIds();
-    const deletedBookmarkIds = this.deletedBookmarkIds();
+    const hidden = this.hiddenEntries();
     return this.resourceFilter
       .transform(results, this.filterText)
-      .filter(
-        (result) =>
-          !result._id ||
-          (result.type !== 'note' || !deletedNoteIds.has(result._id)) &&
-          (result.type !== 'bookmark' ||
-            !deletedBookmarkIds.has(result._id))
-      );
+      .filter((entry) => !hidden.has(`${entry.type}:${entry._id}`));
   }
 
   /**
@@ -189,10 +186,7 @@ export class AsyncSearchResultListComponent
   /** The single visible bookmark after filtering, or null when ambiguous. */
   private singleVisibleBookmark(): Bookmark | null {
     return singleVisibleResource(
-      this.resourceFilter.transform(
-        this.searchResultsSnapshot,
-        this.filterText
-      ),
+      this.visibleSearchResults(this.searchResultsSnapshot),
       this.activatableTypes
     ) as Bookmark | null;
   }

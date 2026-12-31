@@ -3,6 +3,13 @@
     class="card-body show-hide"
     [ngClass]="{ 'private-bookmark': bookmark.public === false }"
     >
+    @if (!isPublicView && bookmark.public === false && bookmark._id && canEditBookmark()) {
+      @if (isDetailsPage) {
+        <app-owner-moderation-notice type="bookmark" [entryId]="bookmark._id" [userId]="userId" />
+      } @else if (moderated) {
+        <span class="badge text-bg-secondary mb-2">Made private by moderator</span>
+      }
+    }
     <div class="header-wrapper">
       <div class="titles">
         <h5 class="card-title">
@@ -43,7 +50,7 @@
           ></sup>
         </h5>
         <h6 class="card-subtitle mb-2 text-body-secondary url-under-title">
-          @if (bookmark.public) {
+          @if (bookmark.public && bookmark.userId && bookmark.userDisplayName) {
             <span>
               Posted by
               <a
@@ -313,10 +320,11 @@
           }
 
           <div class="float-end mt-1">
-            @if (
-              bookmark.userId === (userData$ | async)?.userId ||
-              keycloakService.isUserInRole('ROLE_ADMIN')
-              ) {
+            @if (bookmark.public && userId) {
+              <app-entry-review-actions type="bookmark" [entry]="bookmark"
+                [userId]="userId" (removed)="onPublicEntryRemoved($event)" />
+            }
+            @if (canEditBookmark()) {
               <button
                 type="button"
                 class="btn btn-light btn-sm"
@@ -325,11 +333,6 @@
                 >
                 <i class="far fa-edit"></i> Edit
               </button>
-            }
-            @if (
-              bookmark.userId === (userData$ | async)?.userId ||
-              keycloakService.isUserInRole('ROLE_ADMIN')
-              ) {
               <button
                 type="button"
                 class="btn btn-light btn-sm"
@@ -339,7 +342,7 @@
                 <i class="far fa-trash-alt"></i> Delete
               </button>
             }
-            @if (bookmark.userId !== (userData$ | async)?.userId) {
+            @if (!canEditBookmark()) {
               <button
                 type="button"
                 class="btn btn-light btn-sm"
@@ -349,7 +352,7 @@
                 <i class="far fa-copy"></i> Copy to mine
               </button>
             }
-            @if (bookmark.userId === (userData$ | async)?.userId) {
+            @if (canEditBookmark()) {
               <button
                 type="button"
                 class="btn btn-light btn-sm"

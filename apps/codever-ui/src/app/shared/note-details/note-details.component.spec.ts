@@ -12,6 +12,9 @@ import { TestBed } from '@angular/core/testing';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { PersonalNotesService } from '../../core/personal-notes.service';
+import { PersonalModerationService } from '../../core/personal-moderation.service';
+import { ModerationDecisionComponent } from '../moderation-decision/moderation-decision.component';
+import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 import { DeleteNotificationService } from '../../core/notifications/delete-notification.service';
 import { Note } from '../../core/model/note';
 import { SharedNote } from '../../core/model/share-link';
@@ -30,7 +33,8 @@ import { EntryCopyableInfoComponent } from '../copyable-fields/entry-copyable-in
 import { ReadingLayoutService } from '../../core/layout/reading-layout.service';
 
 describe('NoteDetailsComponent favorites', () => {
-  let authService: Mocked<Pick<AuthenticationService, 'isLoggedIn'>>;
+  let authService: Mocked<Pick<AuthenticationService, 'isLoggedIn' | 'isUserInRole'>>;
+  let notice: ReturnType<typeof vi.fn>;
   let userInfoStore: Mocked<Pick<UserInfoStore, 'getUserId$'>>;
   let dialog: { open: ReturnType<typeof vi.fn>; openDialogs: unknown[] };
   let userDataStore: Mocked<
@@ -57,7 +61,9 @@ describe('NoteDetailsComponent favorites', () => {
   beforeEach(() => {
     authService = {
       isLoggedIn: vi.fn<AuthenticationService['isLoggedIn']>(),
+      isUserInRole: vi.fn<AuthenticationService['isUserInRole']>().mockReturnValue(false),
     };
+    notice = vi.fn().mockReturnValue(of(null));
     authService.isLoggedIn.mockReturnValue(true);
     userInfoStore = {
       getUserId$: vi.fn<UserInfoStore['getUserId$']>().mockReturnValue(of('owner')),
@@ -100,6 +106,7 @@ describe('NoteDetailsComponent favorites', () => {
         { provide: AuthenticationService, useValue: authService },
         { provide: UserDataStore, useValue: userDataStore },
         { provide: PersonalNotesService, useValue: personalNotesService },
+        { provide: PersonalModerationService, useValue: { notice } },
         { provide: UserInfoStore, useValue: userInfoStore },
         { provide: UserDataPinnedStore, useValue: {} },
         {
@@ -385,6 +392,88 @@ describe('NoteDetailsComponent favorites', () => {
     expect(
       anonymousFixture.nativeElement.querySelector('[title="Delete note"]')
     ).toBeNull();
+    expect(anonymousFixture.nativeElement.querySelector('app-entry-review-actions')).toBeNull();
+  });
+
+  it('updates Report, Moderate and owner actions with identity, role and visibility', () => {
+    const id = new BehaviorSubject<string>(null);
+    userInfoStore.getUserId$.mockReturnValue(id);
+    const fixture = TestBed.createComponent(NoteDetailsComponent);
+    const el = fixture.nativeElement;
+    const entries = new BehaviorSubject(note);
+    fixture.componentInstance.note$ = entries;
+    fixture.detectChanges();
+    expect(el.querySelector('app-entry-review-actions, [title="Delete note"]')).toBeNull();
+    id.next('reader');
+    fixture.detectChanges();
+    el.querySelector('[title="Report note"]').click();
+    expect(dialog.open).toHaveBeenCalledWith(ReportDialogComponent,
+      expect.objectContaining({ data: { type: 'note', id: note._id } }));
+    expect(el.querySelector('[title="Moderate note"]')).toBeNull();
+    authService.isUserInRole.mockReturnValue(true);
+    fixture.detectChanges();
+    expect(el.querySelector('[title="Moderate note"]')).not.toBeNull();
+    expect(el.querySelector('[title^="Edit note"], [title="Delete note"]')).toBeNull();
+    entries.next({ ...note, userId: undefined });
+    fixture.detectChanges();
+    expect(el.querySelector('[title="Moderate note"]')).toBeNull();
+    entries.next({ ...note, public: false });
+    fixture.detectChanges();
+    expect(el.querySelector('app-entry-review-actions, [title="Delete note"]')).toBeNull();
+    expect(notice).not.toHaveBeenCalled();
+    id.next('owner');
+    fixture.detectChanges();
+    expect(el.querySelector('[title="Delete note"]')).not.toBeNull();
+    expect(el.querySelector('[title^="Edit note"]')).not.toBeNull();
+    expect(el.querySelector('app-entry-review-actions')).toBeNull();
+    entries.next(note);
+    fixture.detectChanges();
+    expect(el.querySelector('[title="Moderate note"]')).toBeNull();
+    expect(el.querySelector('[title="Delete note"]')).not.toBeNull();
+    fixture.componentRef.setInput('isSharedView', true);
+    fixture.detectChanges();
+    expect(el.querySelector('app-entry-review-actions, [title="Delete note"]')).toBeNull();
+  });
+
+  it.each(['unpublish', 'delete', 'unavailable'])('clears a public detail after %s, but not keep or cancel', (action) => {
+    authService.isUserInRole.mockReturnValue(true);
+    const fixture = TestBed.createComponent(NoteDetailsComponent);
+    fixture.componentInstance.note$ = of({ ...note, userId: 'other' });
+    fixture.detectChanges();
+    const button = fixture.nativeElement.querySelector('[title="Moderate note"]');
+    for (const result of [undefined, 'keep', action]) {
+      dialog.open.mockReturnValue({ afterClosed: () => of(result) });
+      button.click();
+      fixture.detectChanges();
+      expect(dialog.open).toHaveBeenCalledWith(ModerationDecisionComponent,
+        expect.objectContaining({ data: { type: 'note', id: note._id } }));
+      expect(!!fixture.nativeElement.querySelector('app-note-content')).toBe(result !== action);
+    }
+    expect(fixture.nativeElement.textContent).toContain('no longer public');
+    expect(userDataStore.removeNoteLocally).not.toHaveBeenCalled();
+  });
+
+  it('limits the full notice to the private owner detail and distinguishes errors from no notice', () => {
+    const fixture = TestBed.createComponent(NoteDetailsComponent);
+    const entries = new BehaviorSubject({ ...note, public: false });
+    fixture.componentInstance.note$ = entries;
+    fixture.componentRef.setInput('isPublicView', true);
+    fixture.detectChanges();
+    expect(notice).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('isPublicView', false);
+    notice.mockReturnValueOnce(of({ reason: 'off_topic', ownerMessage: 'Try a separate share link' }));
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Try a separate share link');
+    expect(notice).toHaveBeenCalledWith('owner', { type: 'note', id: note._id });
+    notice.mockReturnValueOnce(throwError(() => new Error()));
+    entries.next({ ...note, _id: 'second', public: false });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).toContain('Could not load moderation');
+    expect(fixture.nativeElement.textContent).not.toContain('Try a separate share link');
+    entries.next({ ...note, _id: 'third', public: false });
+    fixture.detectChanges();
+    expect(fixture.nativeElement.textContent).not.toContain('Could not load moderation');
+    expect(fixture.nativeElement.querySelector('app-moderation-notice')).toBeNull();
   });
 
   describe('copy link to note', () => {
@@ -849,6 +938,7 @@ describe('NoteDetailsComponent favorites', () => {
     });
 
     it('does nothing on another user\'s note or when signed out', () => {
+      authService.isUserInRole.mockReturnValue(true);
       userInfoStore.getUserId$.mockReturnValue(of('someone-else'));
       const first = render();
       expect(pressE()).toBe(false);

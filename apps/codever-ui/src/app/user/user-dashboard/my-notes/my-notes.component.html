@@ -21,6 +21,7 @@
 @if (
   (myNotes$ | async) && (myNotes$ | async).length > 0) {
   <app-async-note-list [notes$]="myNotes$"
+    [personalList]="true"
     [callerPagination]="callerPaginationMyNotes"
     [currentPage]="currentPage"
     [showPagination]="false"

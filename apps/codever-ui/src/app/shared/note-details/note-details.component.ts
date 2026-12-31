@@ -54,6 +54,8 @@ import { HttpErrorResponse } from '@angular/common/http';
 import { NoteContentComponent } from './note-card-body/note-content.component';
 import { HighLightPipe } from '../../common/pipes/highlight.pipe';
 import { UndoLastSaveComponent } from '../undo-last-save/undo-last-save.component';
+import { EntryReviewActionsComponent, PublicEntryRemoved } from '../entry-review-actions/entry-review-actions.component';
+import { OwnerModerationNoticeComponent } from '../owner-moderation-notice/owner-moderation-notice.component';
 import {
   EntryLoadError,
   EntryLoadErrorComponent,
@@ -91,6 +93,8 @@ type NoteDetailsResource =
     HighLightPipe,
     UndoLastSaveComponent,
     EntryLoadErrorComponent,
+    EntryReviewActionsComponent,
+    OwnerModerationNoticeComponent,
   ],
 })
 export class NoteDetailsComponent implements OnInit, OnDestroy {
@@ -112,8 +116,29 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
   @Input()
   isSharedView = false;
 
+  @Input()
+  isPublicView = false;
+
+  @Input()
+  moderated = false;
+
   @Output()
   noteDeleted = new EventEmitter<Note>();
+
+  @Output()
+  publicEntryRemoved = new EventEmitter<PublicEntryRemoved>();
+
+  unavailableId: string | null = null;
+
+  onPublicEntryRemoved(event: PublicEntryRemoved): void {
+    if (this.isDetailsPage() && event.id === this.currentNote?._id) {
+      this.exitWide();
+      this.unavailableId = event.id;
+      this.currentNote = null;
+      this.changeDetectorRef.markForCheck();
+    }
+    this.publicEntryRemoved.emit(event);
+  }
 
   /** "Copy to mine" on a shared page; the shared page handles it. */
   @Output()
@@ -424,14 +449,13 @@ export class NoteDetailsComponent implements OnInit, OnDestroy {
     this.zoomBeforeWide = null;
   }
 
-  /** Same condition as the Edit button: the signed-in owner. */
+  isOwner(note: NoteDetailsResource, userId: string | null): boolean {
+    return !this.isSharedView && !!userId && note?.userId === userId &&
+      this.keycloakService.isLoggedIn();
+  }
+
   private canEditNote(): boolean {
-    return (
-      !this.isSharedView &&
-      !!this.currentUserId &&
-      !!this.currentNote &&
-      this.currentNote.userId === this.currentUserId
-    );
+    return this.isOwner(this.currentNote, this.currentUserId);
   }
 
   /**

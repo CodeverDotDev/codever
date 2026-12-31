@@ -59,6 +59,9 @@ tags:
       still work. Private bookmarks are never checked.
   - name: resource-sharing
     description: Owner-managed, revocable bookmark and note links
+  - name: community-moderation
+    description: Confidential reports and owner-only moderation notices.
+      Use the signed-in user's ID, never another user's ID.
   - name: admin
     description: Moderation of public bookmarks and notes (requires the
       ROLE_ADMIN realm role)
@@ -318,6 +321,156 @@ paths:
         403:
           $ref: '#/components/responses/ForbiddenError'
 
+  /personal/users/{userId}/content-reports:
+    post:
+      operationId: report-public-entry
+      summary: Report a public bookmark or note for admin review
+      description: >-
+        The token subject identifies the reporter and must match userId.
+        Admins flag entries through this same operation. Reports join one
+        open case per entry. Only the first report per account and content
+        revision in that case counts. Reports never change publication,
+        ranking, likes or sharing. Only admins can read report details.
+        Reports and decisions expire 90 days after closure, independently
+        of the enforcement audit. Ten attempts per account per UTC minute
+        across all entries and API processes, including invalid submissions
+        and repeats after identity checks.
+      tags:
+        - community-moderation
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ContentReportInput'
+      responses:
+        204:
+          description: Accepted, including repeats that leave the original intact
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        401:
+          $ref: '#/components/responses/ModerationUserMismatch'
+        403:
+          $ref: '#/components/responses/ModerationPersonalForbidden'
+        404:
+          $ref: '#/components/responses/ModerationNotFound'
+        429:
+          description: ReportRateLimitError. No report recorded; retry next minute.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+            Retry-After:
+              description: Seconds until the next UTC minute
+              required: true
+              schema:
+                type: integer
+                minimum: 1
+                maximum: 60
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
+  /personal/users/{userId}/moderation-notices/{type}/{id}:
+    get:
+      operationId: get-moderation-notice
+      summary: Read the owner's current private unpublish notice
+      description: >-
+        Only a confirmed structured unpublish creates a notice. Private edits
+        preserve it. Publication, deletion or 90 days from case closure end
+        it, whichever comes first. Making the entry private again or restoring
+        it never revives the notice. Reports, internal rationale, reviewer
+        identity and history are not returned.
+      tags:
+        - community-moderation
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+        - $ref: '#/components/parameters/moderationTypePathParam'
+        - $ref: '#/components/parameters/moderationIdPathParam'
+      responses:
+        200:
+          description: Current notice for the signed-in owner
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ModerationNotice'
+        204:
+          description: Owned entry without a current notice
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        401:
+          $ref: '#/components/responses/ModerationUserMismatch'
+        403:
+          $ref: '#/components/responses/ModerationPersonalForbidden'
+        404:
+          description: NotFoundError. Entry missing or not owned by the caller.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
+  /personal/users/{userId}/moderation-notices/badges:
+    post:
+      operationId: get-moderation-notice-badges
+      summary: Find owned entries with current moderation notices
+      description: >-
+        Check 1 to 100 bookmarks and notes. Missing, foreign and inactive
+        entries are omitted. No notice text or classification is returned.
+      tags:
+        - community-moderation
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              additionalProperties: false
+              required: [entries]
+              properties:
+                entries:
+                  type: array
+                  minItems: 1
+                  maxItems: 100
+                  items:
+                    $ref: '#/components/schemas/ModerationTarget'
+      responses:
+        200:
+          description: Matching private entries only; the list may be empty
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                additionalProperties: false
+                required: [entries]
+                properties:
+                  entries:
+                    type: array
+                    maxItems: 100
+                    items:
+                      $ref: '#/components/schemas/ModerationTarget'
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        401:
+          $ref: '#/components/responses/ModerationUserMismatch'
+        403:
+          $ref: '#/components/responses/ModerationPersonalForbidden'
   /personal/users/{userId}/link-checks/runs:
     parameters:
       - $ref: '#/components/parameters/userIdPathParam'
@@ -2034,6 +2187,175 @@ paths:
           $ref: '#/components/responses/ForbiddenError'
         404:
           description: Unknown or already private note
+  /admin/moderation/cases:
+    get:
+      operationId: get-admin-moderation-cases
+      summary: List open review cases for public entries (admin only)
+      description: >-
+        Oldest opening time first, then case ID. Only reported, open cases
+        with currently public targets count towards total and pagination.
+        Public edits leave the case open.
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/pageQueryParam'
+        - $ref: '#/components/parameters/limitQueryParam'
+      responses:
+        200:
+          description: Review queue page
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [items, page, limit, total]
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ModerationCase'
+                  page:
+                    type: integer
+                    minimum: 1
+                  limit:
+                    type: integer
+                    minimum: 1
+                    maximum: 100
+                  total:
+                    type: integer
+                    minimum: 0
+        403:
+          $ref: '#/components/responses/ModerationAdminForbidden'
+  /admin/moderation/cases/{caseId}:
+    get:
+      operationId: get-admin-moderation-case
+      summary: Review a case against current public content (admin only)
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/moderationCaseIdPathParam'
+      responses:
+        200:
+          description: Open case with reports, without reporter identities
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ModerationCase'
+                  - $ref: '#/components/schemas/ModerationReview'
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        403:
+          $ref: '#/components/responses/ModerationAdminForbidden'
+        404:
+          $ref: '#/components/responses/ModerationNotFound'
+  /admin/moderation/cases/{caseId}/decision:
+    post:
+      operationId: decide-admin-moderation-case
+      summary: Decide an open case once on the reviewed revision (admin only)
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/moderationCaseIdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/CaseDecisionInput'
+      responses:
+        200:
+          $ref: '#/components/responses/ModerationDecisionRecorded'
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        403:
+          $ref: '#/components/responses/ModerationAdminForbidden'
+        404:
+          $ref: '#/components/responses/ModerationNotFound'
+        409:
+          $ref: '#/components/responses/ModerationConflictError'
+        503:
+          $ref: '#/components/responses/ModerationUnavailable'
+  /admin/moderation/entries/{type}/{id}:
+    get:
+      operationId: get-admin-moderation-entry
+      summary: Review a public entry with or without a case (admin only)
+      description: >-
+        Reads current content without creating a case or report. An open
+        case includes the same reports and markers as queue detail. Otherwise
+        caseId and openedAt are null, reportCount is zero and reports is
+        empty. The revision binds the content and the reviewed case state,
+        including the absence of an open case.
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/moderationTypePathParam'
+        - $ref: '#/components/parameters/moderationIdPathParam'
+      responses:
+        200:
+          description: Direct review without reporter identities
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                allOf:
+                  - $ref: '#/components/schemas/ModerationSummary'
+                  - $ref: '#/components/schemas/ModerationReview'
+                  - type: object
+                    required: [caseId, openedAt]
+                    properties:
+                      caseId:
+                        $ref: '#/components/schemas/ReviewedCaseId'
+                      openedAt:
+                        type: string
+                        format: date-time
+                        nullable: true
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        403:
+          $ref: '#/components/responses/ModerationAdminForbidden'
+        404:
+          $ref: '#/components/responses/ModerationNotFound'
+  /admin/moderation/entries/{type}/{id}/decision:
+    post:
+      operationId: decide-admin-moderation-entry
+      summary: Decide a direct review on the reviewed revision (admin only)
+      description: >-
+        Send the caseId (including null) and revision from the direct review.
+        Resolves the matching case, or records one resolved admin_initiated
+        case without a report when there was no open case. A newly opened
+        case or a mismatched case requires fresh review.
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/moderationTypePathParam'
+        - $ref: '#/components/parameters/moderationIdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/DirectDecisionInput'
+      responses:
+        200:
+          $ref: '#/components/responses/ModerationDecisionRecorded'
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        403:
+          $ref: '#/components/responses/ModerationAdminForbidden'
+        404:
+          $ref: '#/components/responses/ModerationNotFound'
+        409:
+          $ref: '#/components/responses/ModerationConflictError'
+        503:
+          $ref: '#/components/responses/ModerationUnavailable'
   /admin/moderation/bulk:
     post:
       operationId: bulk-admin-moderation
@@ -2424,6 +2746,275 @@ components:
                 type: string
               location:
                 type: string
+    ModerationType:
+      type: string
+      enum: [bookmark, note]
+    ModerationId:
+      type: string
+      pattern: '^[a-fA-F0-9]{24}$'
+    ModerationTarget:
+      type: object
+      additionalProperties: false
+      required: [type, id]
+      properties:
+        type:
+          $ref: '#/components/schemas/ModerationType'
+        id:
+          $ref: '#/components/schemas/ModerationId'
+    ReportReason:
+      type: string
+      enum: [spam, misleading, inappropriate, off_topic, other]
+    ReportDetails:
+      type: string
+      description: Plain text, at most 500 characters after trimming
+      maxLength: 500
+    ContentReportInput:
+      type: object
+      additionalProperties: false
+      required: [type, id, reason]
+      properties:
+        type:
+          $ref: '#/components/schemas/ModerationType'
+        id:
+          $ref: '#/components/schemas/ModerationId'
+        reason:
+          $ref: '#/components/schemas/ReportReason'
+        details:
+          $ref: '#/components/schemas/ReportDetails'
+    ModerationSummary:
+      type: object
+      required: [type, id, title, reportCount, countsByReason, changed]
+      properties:
+        type:
+          $ref: '#/components/schemas/ModerationType'
+        id:
+          $ref: '#/components/schemas/ModerationId'
+        title:
+          type: string
+          description: Current public bookmark name or note title
+        reportCount:
+          type: integer
+          minimum: 0
+        countsByReason:
+          type: object
+          description: Counts keyed by report reason, not admin classification
+          additionalProperties: false
+          properties:
+            spam:
+              type: integer
+              minimum: 0
+            misleading:
+              type: integer
+              minimum: 0
+            inappropriate:
+              type: integer
+              minimum: 0
+            off_topic:
+              type: integer
+              minimum: 0
+            other:
+              type: integer
+              minimum: 0
+        changed:
+          type: boolean
+          description: Content differs from the first reported revision
+    ModerationCase:
+      allOf:
+        - $ref: '#/components/schemas/ModerationSummary'
+        - type: object
+          required: [caseId, openedAt]
+          properties:
+            caseId:
+              $ref: '#/components/schemas/ModerationId'
+            openedAt:
+              type: string
+              format: date-time
+    ModerationReview:
+      type: object
+      required: [entry, revision, reports]
+      properties:
+        entry:
+          type: object
+          description: >-
+            Current public fields only, according to entry type. No older
+            content, owner-only metadata or sharing tokens.
+          properties:
+            name:
+              type: string
+            location:
+              type: string
+            description:
+              type: string
+            title:
+              type: string
+            content:
+              type: string
+            contentType:
+              type: string
+              enum: [markdown, notebook]
+            notebookContent:
+              type: string
+            reference:
+              type: string
+            tags:
+              type: array
+              items:
+                type: string
+            copyableFields:
+              type: array
+              items:
+                type: object
+                properties:
+                  label:
+                    type: string
+                  value:
+                    type: string
+        revision:
+          $ref: '#/components/schemas/ModerationRevision'
+        reports:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [reason, createdAt, current]
+            properties:
+              reason:
+                $ref: '#/components/schemas/ReportReason'
+              details:
+                $ref: '#/components/schemas/ReportDetails'
+              createdAt:
+                type: string
+                format: date-time
+              current:
+                type: boolean
+                description: Report refers to the current public content
+    ModerationRevision:
+      type: string
+      description: Opaque SHA-256 review token. Return unchanged when deciding.
+      pattern: '^[a-f0-9]{64}$'
+    ReviewedCaseId:
+      type: string
+      nullable: true
+      pattern: '^[a-fA-F0-9]{24}$'
+      description: Case ID from direct review, null if no open case was shown
+    ModerationClassification:
+      type: string
+      enum: [legitimate, off_topic, spam, misleading, inappropriate, other_violation]
+    ModerationAction:
+      type: string
+      enum: [keep, unpublish, delete]
+      description: >-
+        Keep only for legitimate content. Off-topic content can only be
+        unpublished; this is curation, not a violation. For all other
+        classifications, unpublish or delete. Confirm enforcement explicitly.
+    ModerationRationale:
+      type: string
+      description: Required internal plain text, 1 to 500 characters after trimming
+      minLength: 1
+      maxLength: 500
+      pattern: '\S'
+    ModerationOwnerMessage:
+      type: string
+      description: >-
+        Optional plain text for the owner on unpublish only. At most 500
+        characters after trimming; blank is treated as absent. Never filled
+        from the rationale or reports.
+      maxLength: 500
+    UnpublishReason:
+      type: string
+      enum: [off_topic, spam, misleading, inappropriate, other_violation]
+    ModerationNotice:
+      type: object
+      additionalProperties: false
+      required: [reason]
+      properties:
+        reason:
+          $ref: '#/components/schemas/UnpublishReason'
+        ownerMessage:
+          $ref: '#/components/schemas/ModerationOwnerMessage'
+    ModerationActionRules:
+      type: object
+      oneOf:
+        - properties:
+            action:
+              type: string
+              enum: [keep]
+            classification:
+              type: string
+              enum: [legitimate]
+          not:
+            required: [ownerMessage]
+        - properties:
+            action:
+              type: string
+              enum: [unpublish]
+            classification:
+              $ref: '#/components/schemas/UnpublishReason'
+        - properties:
+            action:
+              type: string
+              enum: [delete]
+            classification:
+              type: string
+              enum: [spam, misleading, inappropriate, other_violation]
+          not:
+            required: [ownerMessage]
+    CaseDecisionInput:
+      type: object
+      additionalProperties: false
+      required: [revision, classification, action, rationale]
+      allOf:
+        - $ref: '#/components/schemas/ModerationActionRules'
+      properties:
+        revision:
+          $ref: '#/components/schemas/ModerationRevision'
+        classification:
+          $ref: '#/components/schemas/ModerationClassification'
+        action:
+          $ref: '#/components/schemas/ModerationAction'
+        rationale:
+          $ref: '#/components/schemas/ModerationRationale'
+        ownerMessage:
+          $ref: '#/components/schemas/ModerationOwnerMessage'
+    DirectDecisionInput:
+      type: object
+      additionalProperties: false
+      required: [caseId, revision, classification, action, rationale]
+      allOf:
+        - $ref: '#/components/schemas/ModerationActionRules'
+      properties:
+        caseId:
+          $ref: '#/components/schemas/ReviewedCaseId'
+        revision:
+          $ref: '#/components/schemas/ModerationRevision'
+        classification:
+          $ref: '#/components/schemas/ModerationClassification'
+        action:
+          $ref: '#/components/schemas/ModerationAction'
+        rationale:
+          $ref: '#/components/schemas/ModerationRationale'
+        ownerMessage:
+          $ref: '#/components/schemas/ModerationOwnerMessage'
+    ModerationDecision:
+      type: object
+      additionalProperties: false
+      required: [caseId, classification, action, rationale, adminId, decidedAt]
+      properties:
+        caseId:
+          $ref: '#/components/schemas/ModerationId'
+        classification:
+          $ref: '#/components/schemas/ModerationClassification'
+        action:
+          $ref: '#/components/schemas/ModerationAction'
+        rationale:
+          $ref: '#/components/schemas/ModerationRationale'
+        adminId:
+          type: string
+          description: Administrator identified by the token
+        decidedAt:
+          type: string
+          format: date-time
+          description: Server time of the decision
     AdminEntryRef:
       type: object
       required: [type, id]
@@ -3122,7 +3713,32 @@ components:
           type: string
         gitSha1:
           type: string
+  headers:
+    NoStore:
+      description: Do not store moderation data in any cache
+      required: true
+      schema:
+        type: string
+        enum: [no-store]
   parameters:
+    moderationTypePathParam:
+      name: type
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ModerationType'
+    moderationIdPathParam:
+      name: id
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ModerationId'
+    moderationCaseIdPathParam:
+      name: caseId
+      in: path
+      required: true
+      schema:
+        $ref: '#/components/schemas/ModerationId'
     shareTokenPathParam:
       name: token
       in: path
@@ -3234,6 +3850,82 @@ components:
       scheme: bearer
       bearerFormat: JWT
   responses:
+    ModerationDecisionRecorded:
+      description: >-
+        Case closed. Keep leaves the entry public without an enforcement
+        audit action. Unpublish preserves the owner's copy, share links and
+        ability to republish. Delete revokes links, cleans up references and
+        allows admin restore for 90 days. Each enforcement is audited once.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ModerationDecision'
+    ModerationValidationError:
+      description: ValidationError. Invalid path or body, including extra fields.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ValidationErrorModel'
+    ModerationUserMismatch:
+      description: UseridValidationError. Token subject does not match userId.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BasicErrorModel'
+    ModerationPersonalForbidden:
+      description: Missing or invalid token, or current Terms not accepted
+        for a personal write
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+    ModerationAdminForbidden:
+      description: Missing or invalid token or missing ROLE_ADMIN realm role
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+    ModerationNotFound:
+      description: >-
+        NotFoundError. Target missing, private or of the wrong type, or
+        case unknown or unavailable for review. No entry or case details.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BasicErrorModel'
+    ModerationConflictError:
+      description: >-
+        ModerationConflictError. Stale revision, changed or mismatched
+        case, or competing or completed decision. No further action taken.
+        Review the current entry and case again before deciding.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BasicErrorModel'
+    ModerationUnavailable:
+      description: >-
+        Storage failure. Enforcement may already have occurred. Do not
+        assume success or replay the request; reconcile the operation.
+      headers:
+        Cache-Control:
+          $ref: '#/components/headers/NoStore'
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/BasicErrorModel'
     BookmarkListResponse:
       description: List of bookmarks
       content:

@@ -21,6 +21,10 @@
       </div>
     }
     <div class="clear"></div>
+    @let badges = personalList ? (searchResults | moderationBadges: filterText | async) : null;
+    @if (badges?.unavailable) {
+      <p role="status">Could not load moderation badges.</p>
+    }
     @if (
       isSearchResultsPage &&
       searchResults.length > 0 &&
@@ -36,6 +40,8 @@
         >
         @if (isBookmark(searchResult)) {
           <app-bookmark-list-element [bookmark]="searchResult"
+            [moderated]="badges?.ids?.has('bookmark:' + searchResult._id)"
+            (publicEntryRemoved)="hideEntry($event.type, $event.id)"
             [showMoreText]="filteredCount === 1"
             [userData$]="userData$"
             [queryText]="queryText"
@@ -46,6 +52,8 @@
         }
         @if (isNote(searchResult)) {
           <app-note-details [note$]="of(searchResult)"
+            [moderated]="badges?.ids?.has('note:' + searchResult._id)"
+            (publicEntryRemoved)="hideEntry($event.type, $event.id)"
             (noteDeleted)="onNoteDeleted($event)"
             [showMoreText]="filteredCount === 1"
             [queryText]="queryText"

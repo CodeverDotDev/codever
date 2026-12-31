@@ -12,6 +12,9 @@ const {
   validKeycloakUserId,
 } = require('../../common/validation/outbound-path-ids');
 const AdminModerationService = require('./admin-moderation.service');
+const reviews = require('../../common/moderation/review.service');
+const decisions = require('../../common/moderation/decision.service');
+const { target } = require('../../common/moderation/target');
 const AdminAuditService = require('./admin-audit.service');
 const AdminLinkChecksService = require('./admin-link-checks.service');
 const AdminOverviewService = require('./admin-overview.service');
@@ -75,6 +78,32 @@ adminRouter.get(
       limit,
     });
     return response.status(HttpStatus.OK).send(entries);
+  }
+);
+
+adminRouter.get('/moderation/cases', keycloak.protect('realm:ROLE_ADMIN'),
+  async (req, res) => res.json(await reviews.list(getPageAndLimit(req)))
+);
+
+adminRouter.get('/moderation/cases/:caseId', keycloak.protect('realm:ROLE_ADMIN'),
+  async (req, res) => res.json((await reviews.byCase(req.params.caseId)).review)
+);
+
+adminRouter.get('/moderation/entries/:type/:id', keycloak.protect('realm:ROLE_ADMIN'),
+  async (req, res) => {
+    const { type, id } = req.params;
+    res.json((await reviews.byEntry(target(type, id))).review);
+  }
+);
+
+adminRouter.post('/moderation/cases/:caseId/decision', keycloak.protect('realm:ROLE_ADMIN'),
+  async (req, res) => res.json(await decisions.decide({ caseId: req.params.caseId }, req.body, getAdmin(req)))
+);
+
+adminRouter.post('/moderation/entries/:type/:id/decision', keycloak.protect('realm:ROLE_ADMIN'),
+  async (req, res) => {
+    const ref = target(req.params.type, req.params.id);
+    res.json(await decisions.decide({ ref }, req.body, getAdmin(req)));
   }
 );
 

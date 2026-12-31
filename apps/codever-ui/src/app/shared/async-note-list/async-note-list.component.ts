@@ -10,19 +10,23 @@ import { Note } from '../../core/model/note';
 import { NoteDetailsComponent } from '../note-details/note-details.component';
 import { PageNavigationBarComponent } from '../page-navigation-bar/page-navigation-bar.component';
 import { AsyncPipe } from '@angular/common';
+import { ModerationBadgesPipe } from '../pipe/moderation-badges.pipe';
 
 @Component({
   selector: 'app-async-note-list',
   templateUrl: './async-note-list.component.html',
   styleUrls: ['./async-note-list.component.scss'],
   changeDetection: ChangeDetectionStrategy.OnPush,
-  imports: [NoteDetailsComponent, PageNavigationBarComponent, AsyncPipe],
+  imports: [NoteDetailsComponent, PageNavigationBarComponent, AsyncPipe, ModerationBadgesPipe],
 })
 export class AsyncNoteListComponent {
-  readonly deletedNoteIds = signal(new Set<string>());
+  private readonly hiddenNoteIds = signal(new Set<string>());
 
   @Input()
   notes$: Observable<Note[]>;
+
+  @Input()
+  personalList = false;
 
   @Input()
   queryText: string; // used for highlighting search terms in the bookmarks list
@@ -43,13 +47,17 @@ export class AsyncNoteListComponent {
   }
 
   onNoteDeleted(note: Note): void {
-    if (note._id) {
-      this.deletedNoteIds.update((ids) => new Set(ids).add(note._id));
+    this.hideNote(note._id);
+  }
+
+  hideNote(id: string): void {
+    if (id) {
+      this.hiddenNoteIds.update((ids) => new Set(ids).add(id));
     }
   }
 
   visibleNotes(notes: Note[]): Note[] {
-    const deletedIds = this.deletedNoteIds();
-    return notes.filter((note) => !note._id || !deletedIds.has(note._id));
+    const hidden = this.hiddenNoteIds();
+    return notes.filter((note) => !note._id || !hidden.has(note._id));
   }
 }

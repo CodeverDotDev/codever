@@ -25,6 +25,7 @@ const recordAction = async ({
   snapshotId,
   restoredAsPrivate,
   previousLocation,
+  operationId,
 }) => {
   return AdminAuditEntry.create({
     action,
@@ -38,6 +39,7 @@ const recordAction = async ({
       ...(previousLocation && { previousLocation }),
     },
     snapshotId,
+    ...(operationId && { operationId }),
     restoredAsPrivate,
   });
 };

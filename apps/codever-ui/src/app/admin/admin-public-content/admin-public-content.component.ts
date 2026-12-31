@@ -14,6 +14,7 @@ import { Observable } from 'rxjs';
 import iziToast from 'izitoast';
 
 import { AdminService } from '../../core/admin/admin.service';
+import { ReportDialogComponent } from '../../shared/report-dialog/report-dialog.component';
 import {
   AdminBulkAction,
   AdminBulkResult,
@@ -179,6 +180,10 @@ export class AdminPublicContentComponent implements OnInit {
     return entry.type === 'bookmark'
       ? ['/bookmarks', entry.id]
       : ['/notes', entry.id, 'details'];
+  }
+
+  flag({ type, id }: AdminEntryRef): void {
+    this.dialog.open(ReportDialogComponent, { data: { type, id } });
   }
 
   unpublish(entry: AdminPublicEntry): void {

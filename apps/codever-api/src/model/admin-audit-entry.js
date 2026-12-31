@@ -24,6 +24,7 @@ const adminAuditEntrySchema = new Schema(
     },
     // delete entries only
     snapshotId: { type: Schema.Types.ObjectId },
+    operationId: { type: Schema.Types.ObjectId, select: false },
     restoredAt: Date,
     restoreEntryId: { type: Schema.Types.ObjectId },
     // restore entries only
@@ -34,6 +35,7 @@ const adminAuditEntrySchema = new Schema(
 );
 
 adminAuditEntrySchema.index({ createdAt: -1 });
+adminAuditEntrySchema.index({ operationId: 1 }, { unique: true, sparse: true });
 adminAuditEntrySchema.index({ action: 1, targetType: 1, createdAt: -1 });
 
 module.exports = mongoose.model('AdminAuditEntry', adminAuditEntrySchema);

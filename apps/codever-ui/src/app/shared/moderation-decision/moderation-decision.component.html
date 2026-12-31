@@ -1,0 +1,221 @@
+<h2 mat-dialog-title>Moderate public {{ review()?.type || 'entry' }}</h2>
+<mat-dialog-content>
+  @if (review(); as item) {
+    @let entry = item.entry;
+    <section aria-label="Current public content">
+      <h3 class="h5">{{ entry.name || entry.title || item.title }}</h3>
+      @if (item.changed) {
+        <p class="badge text-bg-warning">Changed since first report</p>
+      }
+      @if (entry.location) {
+        <div class="plain">{{ entry.location }}</div>
+      }
+      @if (entry.description) {
+        <div class="plain">{{ entry.description }}</div>
+      }
+      @if (entry.descriptionHtml) {
+        <details>
+          <summary>Description HTML</summary>
+          <pre class="plain">{{ entry.descriptionHtml }}</pre>
+        </details>
+      }
+      @if (entry.publishedOn) {
+        <div>Published: {{ entry.publishedOn | date }}</div>
+      }
+      @if (entry.sourceCodeURL) {
+        <div>Source: {{ entry.sourceCodeURL }}</div>
+      }
+      @if (entry.language) {
+        <div>Language: {{ entry.language }}</div>
+      }
+      @if (entry.youtubeVideoId) {
+        <div>YouTube video ID: {{ entry.youtubeVideoId }}</div>
+      }
+      @if (entry.stackoverflowQuestionId) {
+        <div>Stack Overflow question ID: {{ entry.stackoverflowQuestionId }}</div>
+      }
+      @if (entry.reference) {
+        <div>Reference: {{ entry.reference }}</div>
+      }
+      @if (entry.sourceFileName) {
+        <div>Source file: {{ entry.sourceFileName }}</div>
+      }
+      @if (entry.contentType) {
+        <div>Format: {{ entry.contentType }}</div>
+      }
+      @if (entry.content) {
+        <div class="plain">{{ entry.content }}</div>
+      }
+      @if (entry.notebookContent) {
+        <details>
+          <summary>Notebook source</summary>
+          <pre class="plain">{{ entry.notebookContent }}</pre>
+        </details>
+      }
+      @for (field of entry.copyableFields; track $index) {
+        <div class="plain"><strong>{{ field.label }}:</strong> {{ field.value }}</div>
+      }
+      @for (tag of entry.tags; track $index) {
+        <span class="me-2">#{{ tag }}</span>
+      }
+    </section>
+
+    <h3 class="h6 mt-3">Reports ({{ item.reports.length }})</h3>
+    @for (report of item.reports; track $index) {
+      <article class="border-start ps-2 mb-2">
+        <strong>{{ reasons[report.reason] }}</strong>
+        · {{ report.createdAt | date: 'short' }}
+        @if (!report.current) {
+          <span class="badge text-bg-secondary">Earlier version</span>
+        }
+        @if (report.details) {
+          <div class="plain">{{ report.details }}</div>
+        }
+      </article>
+    } @empty {
+      <p>No reports.</p>
+    }
+
+    <fieldset class="mt-3" [disabled]="saving()">
+      <legend class="h6">Your decision</legend>
+      <label class="form-label" for="classification">Classification (required)</label>
+      <select
+        class="form-select mb-2"
+        id="classification"
+        required
+        [ngModel]="classification"
+        (ngModelChange)="classify($event)"
+      >
+        <option value="" disabled>Choose a classification</option>
+        <option value="legitimate">Legitimate</option>
+        <option value="off_topic">Off-topic</option>
+        <option value="spam">Spam or advertising</option>
+        <option value="misleading">Misleading content</option>
+        <option value="inappropriate">Inappropriate content</option>
+        <option value="other_violation">Other violation</option>
+      </select>
+
+      @if (classification) {
+        <label class="form-label" for="action">Action</label>
+        <select
+          class="form-select mb-2"
+          id="action"
+          [ngModel]="action"
+          (ngModelChange)="chooseAction($event)"
+        >
+          @if (classification === 'legitimate') {
+            <option value="keep">Keep public</option>
+          } @else {
+            <option value="unpublish">Make private</option>
+            @if (classification !== 'off_topic') {
+              <option value="delete">Delete</option>
+            }
+          }
+        </select>
+      }
+
+      <label class="form-label" for="rationale">
+        Internal rationale (required, administrators only)
+      </label>
+      <textarea
+        class="form-control"
+        id="rationale"
+        rows="2"
+        required
+        [(ngModel)]="rationale"
+        (ngModelChange)="confirmed = false"
+      ></textarea>
+      <div class="small mb-2" [class.text-danger]="rationale.trim().length > 500">
+        {{ rationale.trim().length }}/500 characters
+      </div>
+
+      @if (action === 'unpublish' && classification && classification !== 'legitimate') {
+        <label class="form-label" for="ownerMessage">Message to the owner (optional)</label>
+        <textarea
+          class="form-control"
+          id="ownerMessage"
+          rows="2"
+          [(ngModel)]="ownerMessage"
+          (ngModelChange)="confirmed = false"
+        ></textarea>
+        <div class="small" [class.text-danger]="ownerMessage.trim().length > 500">
+          {{ ownerMessage.trim().length }}/500 characters
+        </div>
+        <button
+          type="button"
+          class="btn btn-link ps-0"
+          [attr.aria-expanded]="preview"
+          (click)="preview = !preview"
+        >
+          {{ preview ? 'Hide preview' : 'Preview owner notice' }}
+        </button>
+        @if (preview) {
+          <app-moderation-notice
+            [notice]="{ reason: classification, ownerMessage: ownerMessage.trim() }"
+          />
+        }
+      }
+      @if (action === 'unpublish' || action === 'delete') {
+        <label class="form-check mt-2">
+          <input
+            #confirmation
+            class="form-check-input"
+            type="checkbox"
+            [checked]="confirmed"
+            (change)="confirmed = confirmation.checked"
+          />
+          @if (action === 'unpublish') {
+            Confirm making this entry private. The owner keeps it, can republish
+            it and retains active share links.
+          } @else {
+            Confirm deleting this entry, its references and share links. The
+            entry can be restored from the audit log for 90 days.
+          }
+        </label>
+      }
+    </fieldset>
+  } @else if (!error()) {
+    <p role="status">Loading review…</p>
+  }
+  @if (error()) {
+    <div class="alert alert-danger mt-2" role="alert">
+      {{ error() }}
+      @if (!review()) {
+        <button type="button" class="btn btn-outline-danger btn-sm" (click)="load()">
+          Reload review
+        </button>
+      }
+    </div>
+  }
+</mat-dialog-content>
+<mat-dialog-actions align="end">
+  <button
+    type="button"
+    class="btn btn-secondary me-2"
+    [disabled]="saving()"
+    (click)="dialog.close()"
+  >
+    Cancel
+  </button>
+  @if (review()) {
+    <button
+      type="button"
+      class="btn"
+      [class.btn-danger]="action === 'delete'"
+      [class.btn-primary]="action !== 'delete'"
+      [disabled]="!canSubmit"
+      (click)="submit()"
+    >
+      @if (saving()) {
+        Saving…
+      } @else {
+        @switch (action) {
+          @case ('keep') { Keep public }
+          @case ('unpublish') { Make private }
+          @case ('delete') { Delete }
+          @default { Save decision }
+        }
+      }
+    </button>
+  }
+</mat-dialog-actions>

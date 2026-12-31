@@ -1,0 +1,79 @@
+@if (unavailable) {
+  <p class="alert alert-warning" role="status">This case is no longer available.</p>
+}
+@if (loading) {
+  <p role="status">Loading review queue…</p>
+} @else if (!queue) {
+  <div class="alert alert-danger" role="alert">
+    The review queue could not be loaded.
+    <button type="button" class="btn btn-outline-danger btn-sm ms-2" (click)="load()">
+      Retry
+    </button>
+  </div>
+} @else if (!queue.total) {
+  <p role="status">No cases waiting for review.</p>
+} @else {
+  <div class="table-responsive">
+    <table class="table table-sm table-hover align-middle">
+      <thead>
+        <tr>
+          <th scope="col">Opened</th>
+          <th scope="col">Public entry</th>
+          <th scope="col">Reports</th>
+          <th scope="col">Reasons</th>
+          <th scope="col" class="text-end">Action</th>
+        </tr>
+      </thead>
+      <tbody>
+        @for (item of queue.items; track item.caseId) {
+          <tr>
+            <td>{{ item.openedAt | date: 'short' }}</td>
+            <td class="text-break">
+              <span class="small text-body-secondary">{{ item.type }}</span>
+              <div class="fw-semibold">{{ item.title }}</div>
+              @if (item.changed) {
+                <span class="badge text-bg-warning">Changed since first report</span>
+              }
+            </td>
+            <td>{{ item.reportCount }}</td>
+            <td>
+              @for (count of item.countsByReason | keyvalue; track count.key) {
+                @if (count.value) {
+                  <div>{{ reasons[count.key] }}: {{ count.value }}</div>
+                }
+              }
+            </td>
+            <td class="text-end">
+              <button
+                type="button"
+                class="btn btn-outline-primary btn-sm"
+                (click)="review(item)"
+              >
+                Review
+              </button>
+            </td>
+          </tr>
+        }
+      </tbody>
+    </table>
+  </div>
+  <nav class="d-flex align-items-center gap-2" aria-label="Review queue pages">
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      [disabled]="page <= 1"
+      (click)="load(page - 1)"
+    >
+      Previous
+    </button>
+    <span class="small">Page {{ page }} · {{ queue.total }} cases</span>
+    <button
+      type="button"
+      class="btn btn-outline-secondary btn-sm"
+      [disabled]="page * queue.limit >= queue.total"
+      (click)="load(page + 1)"
+    >
+      Next
+    </button>
+  </nav>
+}

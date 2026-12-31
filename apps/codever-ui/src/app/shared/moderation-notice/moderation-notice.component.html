@@ -1,0 +1,17 @@
+@if (notice && notices[notice.reason]; as copy) {
+  <aside
+    class="notice rounded p-3 my-2"
+    [attr.data-severity]="copy.severity"
+    aria-label="Made private by moderator"
+  >
+    <strong>{{ copy.severity }}: {{ copy.title }}</strong>
+    <p class="mb-0">
+      A moderator made this entry private. {{ copy.text }}
+      <a href="/terms-and-conditions" target="_blank" rel="noopener">Terms of Service</a>
+    </p>
+    @if (notice.ownerMessage) {
+      <div class="mt-2 fw-semibold">Message from the moderator</div>
+      <div class="message">{{ notice.ownerMessage }}</div>
+    }
+  </aside>
+}

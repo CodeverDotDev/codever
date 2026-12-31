@@ -26,6 +26,8 @@ const NotFoundError = require('./error/not-found.error');
 const ShareLinkConflictError = require('./error/share-link-conflict.error');
 const PublicBookmarkExistingError = require('./error/public-bookmark-existent.error');
 const AdminRestoreConflictError = require('./error/admin-restore-conflict.error');
+const ModerationConflictError = require('./error/moderation-conflict.error');
+const ReportRateLimitError = require('./error/report-rate-limit.error');
 const LinkCheckConflictError = require('./error/link-check-conflict.error');
 const CopyableFieldsConflictError = require('./error/copyable-fields-conflict.error');
 const handleTermsNotAcceptedError = require('./error/terms-not-accepted.handler');
@@ -100,6 +102,17 @@ setUpLogging();
 
 app.use('/api/docs', swaggerUi.serve, swaggerUi.setup(swaggerDocument)); //swagger docs are not protected
 
+app.use([
+  '/api/personal/users/:userId/content-reports',
+  '/api/personal/users/:userId/moderation-notices',
+  '/api/admin/moderation/cases',
+  '/api/admin/moderation/entries',
+], (req, res, next) => {
+  res.locals.moderation = true;
+  res.set('Cache-Control', 'no-store');
+  next();
+});
+
 // Raised from the default 100kb to support Jupyter notebook uploads (up to 5 MB).
 // IMPORTANT: if a reverse proxy (e.g. nginx) sits in front of this server, its own
 // body-size limit must also be raised.  For nginx add to server/location block:
@@ -122,7 +135,7 @@ app.use(function (req, res, next) {
   );
   res.setHeader(
     'Access-Control-Expose-Headers',
-    'Content-Type, Authorization, Location'
+    'Content-Type, Authorization, Location, Retry-After'
   );
   next();
 });
@@ -179,8 +192,12 @@ app.use(function handlePublicBookmarkExistingError(error, req, res, next) {
   next(error);
 });
 
-app.use(function handleAdminRestoreConflictError(error, req, res, next) {
-  if (error instanceof AdminRestoreConflictError) {
+app.use(function handleModerationErrors(error, req, res, next) {
+  if (error instanceof ReportRateLimitError) {
+    res.set('Retry-After', String(error.retryAfterSeconds));
+    return res.status(429).json({ httpStatus: 429, message: error.message });
+  }
+  if (error instanceof AdminRestoreConflictError || error instanceof ModerationConflictError) {
     return res.status(HttpStatus.CONFLICT).json({
       httpStatus: HttpStatus.CONFLICT,
       message: error.message,
@@ -246,6 +263,12 @@ app.use(function handleValidationError(error, request, response, next) {
 });
 
 app.use(function handleDatabaseError(error, request, response, next) {
+  if (response.locals.moderation && !error.status) {
+    const status = error instanceof MongoError || error instanceof mongoose.mongo.MongoError ||
+      error instanceof mongoose.Error ? 503 : 500;
+    console.error('Moderation operation failed:', error.name, error.code);
+    return response.status(status).json({ httpStatus: status, message: 'Moderation service unavailable' });
+  }
   if (error instanceof MongoError) {
     if (error.code === 11000) {
       return response.status(HttpStatus.CONFLICT).json({

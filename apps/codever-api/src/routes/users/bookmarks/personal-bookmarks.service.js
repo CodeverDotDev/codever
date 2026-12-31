@@ -1,4 +1,5 @@
 const Bookmark = require('../../../model/bookmark');
+const moderation = require('../../../common/moderation/lifecycle.service');
 const User = require('../../../model/user');
 
 const NotFoundError = require('../../../error/not-found.error');
@@ -204,6 +205,7 @@ let updateBookmark = async (userId, bookmarkId, bookmark) => {
         bookmark.location
     );
   } else {
+    await moderation.visibilityChanged('bookmark', updatedBookmark);
     return forgetChangedLink(updatedBookmark);
   }
 };
@@ -232,6 +234,7 @@ let deleteBookmarkById = async (userId, bookmarkId) => {
   if (response.deletedCount !== 1) {
     throw new NotFoundError('Bookmark NOT_FOUND with id: ' + bookmarkId);
   } else {
+    await moderation.removed('bookmark', [bookmarkId]);
     await cleanupDeletedBookmarks([bookmarkId], userId);
 
     return true;
@@ -253,6 +256,7 @@ let deleteBookmarkByLocation = async (userId, location) => {
     );
   }
 
+  await moderation.removed('bookmark', [bookmark._id]);
   await ShareLinkService.revokeResourceLinks(userId, 'bookmark', [
     bookmark._id,
   ]);
@@ -281,6 +285,7 @@ let deletePrivateBookmarksByTag = async (userId, tag) => {
     tags: tag,
   });
 
+  await moderation.removed('bookmark', bookmarksToBeDeleteIds);
   await ShareLinkService.revokeResourceLinks(
     userId,
     'bookmark',

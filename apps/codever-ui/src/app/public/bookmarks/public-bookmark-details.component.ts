@@ -60,7 +60,7 @@ export class PublicBookmarkDetailsComponent implements OnInit, OnDestroy {
 
   load(): void {
     this.loadError = null;
-    const source$ = !window.history.state.bookmark
+    const source$ = !window.history.state?.bookmark
       ? this.publicBookmarksService.getPublicBookmarkById(
           this.route.snapshot.paramMap.get('id')
         )
@@ -73,6 +73,16 @@ export class PublicBookmarkDetailsComponent implements OnInit, OnDestroy {
       }),
       tap((bookmark) => (this.currentBookmark = bookmark))
     );
+  }
+
+  onUnavailable(): void {
+    const state = window.history.state;
+    if (state?.bookmark && state.bookmark._id === this.currentBookmark?._id) {
+      window.history.replaceState({ ...state, bookmark: null }, '');
+    }
+    this.currentBookmark = null;
+    this.bookmark$ = of(null);
+    this.loadError = 'not-found';
   }
 
   ngOnDestroy() {

@@ -1,4 +1,5 @@
 const Note = require('../../../model/note');
+const moderation = require('../../../common/moderation/lifecycle.service');
 
 const NotFoundError = require('../../../error/not-found.error');
 const { saveCopyableFieldsOrder } = require('../../../common/copyable-fields-order.service');
@@ -103,6 +104,7 @@ let updateNote = async (userId, noteId, noteData) => {
       'Note NOT_FOUND with id: ' + noteId + ' AND title: ' + noteData.title
     );
   } else {
+    await moderation.visibilityChanged('note', updatedNote);
     return updatedNote;
   }
 };
@@ -136,6 +138,7 @@ let updateNotePartially = async (userId, noteId, patch) => {
   if (!updatedNote) {
     throw new NotFoundError(`Note NOT_FOUND the userId: ${userId} AND id: ${noteId}`);
   }
+  if ('public' in update) await moderation.visibilityChanged('note', updatedNote);
   return updatedNote;
 };
 
@@ -153,6 +156,7 @@ let deleteNoteById = async (userId, noteId) => {
   }
 
   // share links, favorites, and users' pinned and history entries
+  await moderation.removed('note', [note._id]);
   await cleanupDeletedNotes([note._id], userId);
 };
 

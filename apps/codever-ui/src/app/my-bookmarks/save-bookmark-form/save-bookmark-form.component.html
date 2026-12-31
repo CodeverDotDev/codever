@@ -102,6 +102,10 @@
           Name is required
         </div>
       </div>
+      @if (isUpdate && !cloneBookmark && !copyToMine && bookmark?._id &&
+           bookmark.public === false && userId && bookmark.userId === userId) {
+        <app-owner-moderation-notice type="bookmark" [entryId]="bookmark._id" [userId]="userId" />
+      }
       @if (!hidePublicCheckbox) {
         <div
           class="form-check"
