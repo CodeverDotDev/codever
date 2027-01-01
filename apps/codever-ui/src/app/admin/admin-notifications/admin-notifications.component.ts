@@ -19,7 +19,16 @@ import { NotificationFormComponent } from './notification-form.component';
 
 export const NOTIFICATIONS_PAGE_SIZE = 25;
 
-/** Notifications to users: write, publish, correct and withdraw them. */
+/** What publishing a notification means, by audience. */
+const PUBLISH_MESSAGES: Record<NotificationAudience, string> = {
+  existing:
+    "Show this notification to all existing users? Users who register later won't see it.",
+  all: 'Show this notification to all users, including new ones who register later?',
+  visitors:
+    'Show this notification to all visitors who are not signed in, at the bottom of public pages?',
+};
+
+/** Notifications to users and visitors: write, publish, correct and withdraw them. */
 @Component({
   selector: 'app-admin-notifications',
   templateUrl: './admin-notifications.component.html',
@@ -34,6 +43,7 @@ export class AdminNotificationsComponent implements OnInit {
   readonly audiences: Record<NotificationAudience, string> = {
     existing: 'Existing users',
     all: 'All users, including new ones',
+    visitors: 'Visitors (not signed in)',
   };
   readonly badges: Record<NotificationStatus, string> = {
     draft: 'text-bg-secondary',
@@ -118,11 +128,8 @@ export class AdminNotificationsComponent implements OnInit {
       {
         title: 'Publish notification',
         message:
-          notification.audience === 'existing'
-            ? 'Show this notification to all existing users? Users who register later' +
-              " won't see it. Its audience can't be changed afterwards."
-            : 'Show this notification to all users, including new ones who register later?' +
-              " Its audience can't be changed afterwards.",
+          PUBLISH_MESSAGES[notification.audience] +
+          " Its audience can't be changed afterwards.",
         confirmLabel: 'Publish',
         items: [notification.title],
       },

@@ -46,12 +46,19 @@ export class LocalStorageService {
     localStorage.removeItem(key);
   }
 
-  /** Clears cached data; new-entry drafts are kept (see `DraftService`). */
+  /**
+   * Clears cached data. New-entry drafts (see `DraftService`) and the
+   * notifications a visitor dismissed are kept.
+   */
   cleanLocalStorage() {
     const keys: string[] = [];
     for (let i = 0; i < localStorage.length; i++) {
       const key = localStorage.key(i);
-      if (key !== null && !key.startsWith(DRAFT_KEY_PREFIX)) {
+      if (
+        key !== null &&
+        !key.startsWith(DRAFT_KEY_PREFIX) &&
+        key !== localStorageKeys.dismissedNotifications
+      ) {
         keys.push(key);
       }
     }

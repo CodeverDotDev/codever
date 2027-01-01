@@ -39,6 +39,7 @@ import { ExtensionsComponent } from './shared/extensions/extensions.component';
 import { LoaderComponent } from './shared/loader/loader.component';
 import { ErrorComponent } from './core/error/error.component';
 import { UserNotificationsComponent } from './shared/user-notifications/user-notifications.component';
+import { VisitorNotificationsComponent } from './shared/visitor-notifications/visitor-notifications.component';
 import { AsyncPipe } from '@angular/common';
 import { updateSharedReferrerPolicy } from './core/privacy/shared-referrer-policy';
 import { EditorProtectionRegistry } from './core/editor-protection/editor-protection.registry';
@@ -51,6 +52,7 @@ import { TermsAcceptanceService } from './core/legal/terms-acceptance.service';
   templateUrl: './app.component.html',
   styleUrls: ['./app.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
+  host: { '[class.for-visitors]': '!userIsLoggedIn' },
   imports: [
     NavigationComponent,
     RouterLink,
@@ -60,6 +62,7 @@ import { TermsAcceptanceService } from './core/legal/terms-acceptance.service';
     RouterOutlet,
     ErrorComponent,
     UserNotificationsComponent,
+    VisitorNotificationsComponent,
     RouterLinkActive,
     AsyncPipe,
   ],

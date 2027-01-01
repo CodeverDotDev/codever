@@ -17,7 +17,10 @@ const getNotifications = async (userId) => {
     return [];
   }
 
-  const published = await Notification.find(Notification.publishedFilter())
+  const published = await Notification.find({
+    ...Notification.publishedFilter(),
+    audience: { $in: ['existing', 'all'] },
+  })
     .sort({ publishedAt: 1, _id: 1 })
     .lean()
     .exec();

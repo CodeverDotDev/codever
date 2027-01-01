@@ -131,3 +131,6 @@
         | <a href="http://www.codepedia.org/tags/#codever" target="_blank">Blog</a> |
         <a href="mailto:bookmarks@codingpedia.org">Contact</a>
       </footer>
+    @if (!userIsLoggedIn) {
+      <app-visitor-notifications />
+    }

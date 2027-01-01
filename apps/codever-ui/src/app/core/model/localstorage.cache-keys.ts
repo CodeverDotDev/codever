@@ -5,5 +5,6 @@ export const localStorageKeys = {
   userLocalStorageConsent: 'user-localstorage-consent',
   userHistoryBookmarks: 'user-history-bookmarks',
   userInfoOidc: 'userinfo-oidc',
+  dismissedNotifications: 'dismissed-notifications',
   cacheVersion: 'cache-version',
 };

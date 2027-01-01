@@ -67,6 +67,8 @@ tags:
       ROLE_ADMIN realm role)
   - name: terms
     description: Terms of Service version and the user's acceptance
+  - name: notifications
+    description: Messages from the administrators to visitors
   - name: link-previews
     description: App page with link-preview tags for public notes and
       bookmarks (nginx routes the public page URLs here)
@@ -266,6 +268,23 @@ paths:
               schema:
                 $ref: '#/components/schemas/TermsVersion'
 
+  /public/notifications:
+    get:
+      summary: Published notifications for visitors, oldest first
+      description: >-
+        For people who are not signed in. Needs no token and ignores one. Can be
+        cached for a minute, so a withdrawal may take that long.
+      operationId: get-visitor-notifications
+      tags:
+        - notifications
+      security: []
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ShownNotifications'
   /public/users/{userId}/profile:
     get:
       summary: returns public profile data (user profile & top public tags ) for user
@@ -1676,20 +1695,7 @@ paths:
           content:
             application/json:
               schema:
-                type: object
-                properties:
-                  items:
-                    type: array
-                    items:
-                      type: object
-                      properties:
-                        id:
-                          type: string
-                        title:
-                          type: string
-                        text:
-                          type: string
-                          description: Markdown
+                $ref: '#/components/schemas/ShownNotifications'
         401:
           $ref: '#/components/responses/UnauthorizedError'
         403:
@@ -3428,6 +3434,21 @@ components:
                 type: string
               publicEntries:
                 type: integer
+    ShownNotifications:
+      type: object
+      properties:
+        items:
+          type: array
+          items:
+            type: object
+            properties:
+              id:
+                type: string
+              title:
+                type: string
+              text:
+                type: string
+                description: Markdown
     NotificationInput:
       type: object
       additionalProperties: false
@@ -3444,10 +3465,11 @@ components:
           description: Markdown
         audience:
           type: string
-          enum: [existing, all]
+          enum: [existing, all, visitors]
           default: existing
           description: existing - only users whose account is older than the
-            publication. When changing a notification without an audience, the
+            publication; all - every user with an account; visitors - only
+            people who are not signed in. When changing a notification without an audience, the
             stored one is kept.
         endsAt:
           type: string
@@ -3465,7 +3487,7 @@ components:
           description: Markdown
         audience:
           type: string
-          enum: [existing, all]
+          enum: [existing, all, visitors]
         status:
           type: string
           enum: [draft, published, ended, withdrawn]

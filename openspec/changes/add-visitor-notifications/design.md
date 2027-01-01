@@ -46,6 +46,9 @@ that. It takes at most 40% of the height and scrolls inside, so it can't cover
 a phone screen, and the page gets the same space at its end, so nothing stays
 hidden behind it. It doesn't take the focus.
 
+The box is sticky, not fixed: it then takes its own space at the end of the
+page, and no script has to measure it.
+
 *Alternative:* the top of the page, as for signed-in users. More consistent
 and more visible, but the content jumps on every first visit.
 
@@ -63,6 +66,9 @@ Got it stores the ID in localStorage and hides the box at once. IDs that the
 API no longer returns are removed, so the list stays short. If storage isn't
 available, the box stays hidden until the next page load. Somebody who clears
 the browser data or uses another device sees the notification again.
+
+The app clears localStorage when its cache version changes. It keeps this key,
+as it keeps drafts, so that dismissed notifications don't come back.
 
 Section 8 of the Privacy Policy says that localStorage keeps preferences and
 similar data, but doesn't name dismissed messages. Add "dismissed messages" to

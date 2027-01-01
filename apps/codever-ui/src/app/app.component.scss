@@ -3,6 +3,14 @@
   display: block;
 }
 
+// On short pages too, the notification for visitors is at the bottom of the window.
+:host(.for-visitors) {
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
+  min-height: 100dvh;
+}
+
 footer {
   margin-top: 1rem;
   text-align: center;

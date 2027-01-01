@@ -7,7 +7,7 @@ import { environment } from '../../../environments/environment';
 import { NotificationsService } from './notifications.service';
 
 describe('NotificationsService', () => {
-  it('uses the personal and the admin endpoints', () => {
+  it('uses the personal, the public and the admin endpoints', () => {
     TestBed.configureTestingModule({
       providers: [provideHttpClient(), provideHttpClientTesting()],
     });
@@ -22,6 +22,12 @@ describe('NotificationsService', () => {
       .expectOne(`${environment.API_URL}/personal/users/u1/notifications`)
       .flush({ items: [{ id: 'n1' }] });
     expect(items).toEqual([{ id: 'n1' }]);
+
+    service.getForVisitors().subscribe((result) => (items = result));
+    http
+      .expectOne(`${environment.API_URL}/public/notifications`)
+      .flush({ items: [{ id: 'n2' }] });
+    expect(items).toEqual([{ id: 'n2' }]);
 
     service.list(2, 25).subscribe();
     http.expectOne({ method: 'GET', url: `${admin}?page=2&limit=25` });

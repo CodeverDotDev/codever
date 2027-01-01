@@ -1,10 +1,10 @@
 const mongoose = require('mongoose');
 const Schema = mongoose.Schema;
 
-const AUDIENCES = ['existing', 'all'];
+const AUDIENCES = ['existing', 'all', 'visitors'];
 
 /**
- * A message from the administrators to signed-in users. Its status follows
+ * A message from the administrators to users or visitors. Its status follows
  * from the dates: it is never stored, so an end needs no scheduled job.
  */
 const notificationSchema = new Schema(
@@ -12,6 +12,8 @@ const notificationSchema = new Schema(
     title: { type: String, required: true },
     text: { type: String, required: true }, // Markdown
     // 'existing': only users whose account is older than the publication
+    // 'all': every user with an account
+    // 'visitors': only people who are not signed in
     audience: { type: String, enum: AUDIENCES, required: true },
     endsAt: Date,
     publishedAt: Date,

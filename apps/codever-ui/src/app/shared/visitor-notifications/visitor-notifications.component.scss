@@ -1,0 +1,16 @@
+// Sticky instead of fixed: the box also takes its space at the end of the page,
+// so nothing stays hidden behind it. See :host(.for-visitors) of the app for
+// pages shorter than the window.
+:host {
+  display: block;
+  position: sticky;
+  bottom: 0;
+  margin-top: auto;
+  z-index: 950; // above the page, below dialogs
+}
+
+@media print {
+  :host {
+    display: none;
+  }
+}
