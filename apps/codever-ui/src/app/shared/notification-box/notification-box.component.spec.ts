@@ -49,6 +49,12 @@ describe('NotificationBoxComponent', () => {
     expect(element.querySelector('script, [onerror], a[href^="javascript"]')).toBeNull();
   });
 
+  it('is named by its title without an ID, as a preview can be on the same page', () => {
+    const { element } = render('Text');
+    expect(element.querySelector('section').getAttribute('aria-label')).toBe('<i>News</i>');
+    expect(element.querySelector('[id]')).toBeNull();
+  });
+
   it('opens other sites in a new tab and Codever pages inside the app', () => {
     const { element, navigateByUrl } = render(
       '[policy](/privacy-policy?a=1#top) [blog](https://example.org/post)'
