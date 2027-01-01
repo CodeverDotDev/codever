@@ -41,10 +41,14 @@ describe('AdminAuditEntry schema', () => {
       'delete',
       'restore',
       'update-link',
+      'publish-notification',
+      'update-notification',
+      'withdraw-notification',
     ]);
     expect(AdminAuditEntry.schema.path('targetType').enumValues).toEqual([
       'bookmark',
       'note',
+      'notification',
     ]);
   });
 });

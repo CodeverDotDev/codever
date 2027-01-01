@@ -13,6 +13,9 @@
       <option value="delete">Delete</option>
       <option value="restore">Restore</option>
       <option value="update-link">Link update</option>
+      <option value="publish-notification">Publish notification</option>
+      <option value="update-notification">Correct notification</option>
+      <option value="withdraw-notification">Withdraw notification</option>
     </select>
   </div>
   <div class="col-md-3">
@@ -27,6 +30,7 @@
       <option value="">All types</option>
       <option value="bookmark">Bookmarks</option>
       <option value="note">Notes</option>
+      <option value="notification">Notifications</option>
     </select>
   </div>
 </form>
@@ -71,7 +75,7 @@
           </td>
           <td>
             <i
-              [class]="entry.targetType === 'bookmark' ? 'fas fa-bookmark' : 'fas fa-sticky-note'"
+              [class]="icons[entry.targetType]"
               [title]="entry.targetType"
             ></i>
             {{ entry.summary?.title }}
@@ -86,7 +90,11 @@
               </div>
             }
           </td>
-          <td class="small"><code>{{ entry.ownerId }}</code></td>
+          <td class="small">
+            @if (entry.ownerId) {
+              <code>{{ entry.ownerId }}</code>
+            }
+          </td>
           <td class="text-end">
             @if (entry.restorable) {
               <button

@@ -14,7 +14,7 @@ import { UserDataPinnedStore } from './core/user/userdata.pinned.store';
 import { UserInfoStore } from './core/user/user-info.store';
 import Keycloak from 'keycloak-js';
 import { LoginRequiredDialogComponent } from './shared/dialog/login-required-dialog/login-required-dialog.component';
-import iziToast, { IziToastSettings } from 'izitoast';
+import iziToast from 'izitoast';
 import { UserDataStore } from './core/user/userdata.store';
 import { UserData } from './core/model/user-data';
 import { Observable, Subject, interval } from 'rxjs';
@@ -38,6 +38,7 @@ import { QuickAccessResourcesComponent } from './left-navigation-menu/quick-acce
 import { ExtensionsComponent } from './shared/extensions/extensions.component';
 import { LoaderComponent } from './shared/loader/loader.component';
 import { ErrorComponent } from './core/error/error.component';
+import { UserNotificationsComponent } from './shared/user-notifications/user-notifications.component';
 import { AsyncPipe } from '@angular/common';
 import { updateSharedReferrerPolicy } from './core/privacy/shared-referrer-policy';
 import { EditorProtectionRegistry } from './core/editor-protection/editor-protection.registry';
@@ -58,6 +59,7 @@ import { TermsAcceptanceService } from './core/legal/terms-acceptance.service';
     LoaderComponent,
     RouterOutlet,
     ErrorComponent,
+    UserNotificationsComponent,
     RouterLinkActive,
     AsyncPipe,
   ],
@@ -71,9 +73,6 @@ export class AppComponent implements OnInit, OnDestroy {
   userId: string;
 
   userData$: Observable<UserData>;
-  showWhatsNewNotification = false;
-  readonly whatsNewNotificationKey =
-    'whats-new-2026-06-snipptes_2_notes-my_collections-simplified_search';
   latestVisitedResources$: Observable<UserDataResource[]>;
   latestPinnedResources$: Observable<UserDataResource[]>;
 
@@ -103,7 +102,7 @@ export class AppComponent implements OnInit, OnDestroy {
   /** Wide note reading hides the sidebar; bound on the shell wrapper. */
   protected readonly readingLayout = inject(ReadingLayoutService);
   private readonly termsAcceptance = inject(TermsAcceptanceService);
-  /** The welcome message waits until the Terms of Service are accepted. */
+  /** The welcome message and notifications wait until the Terms of Service are accepted. */
   readonly termsAccepted = this.termsAcceptance.accepted;
 
   constructor(
@@ -176,14 +175,6 @@ export class AppComponent implements OnInit, OnDestroy {
             );
         });
         this.userData$ = this.userDataStore.getUserData$();
-
-        // Show "What's New" notification if not yet acknowledged by this user
-        this.userData$.subscribe((userData) => {
-          const acknowledged = userData.acknowledgedNotifications || [];
-          if (!acknowledged.includes(this.whatsNewNotificationKey)) {
-            this.showWhatsNewNotification = true;
-          }
-        });
       }
     }
     this.scrollStrategy = this.scrollStrategyOptions.noop();
@@ -505,18 +496,6 @@ export class AppComponent implements OnInit, OnDestroy {
     dialogRef.afterClosed().subscribe((data) => {
       console.log('Dialog output:', data);
     });
-  }
-
-  public acknowledgeWhatsNew() {
-    this.userDataStore.acknowledgeNotification$(this.whatsNewNotificationKey);
-    this.showWhatsNewNotification = false;
-
-    const iziToastSettings: IziToastSettings = {
-      title: 'Got it! Stay tuned for more updates.',
-      timeout: 3000,
-      position: 'topRight',
-    };
-    iziToast.success(iziToastSettings);
   }
 
   acknowledgeWelcomeMessage() {

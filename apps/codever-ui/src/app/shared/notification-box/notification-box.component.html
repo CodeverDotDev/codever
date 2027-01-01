@@ -1,0 +1,6 @@
+<section class="alert alert-info shadow-sm" [attr.aria-label]="title()">
+  <h2 class="h5 mb-2">{{ title() }}</h2>
+  <!-- Links inside the text are handled here, so they work like other links in the app -->
+  <div class="notification-text" [innerHTML]="html()" (click)="openLink($event)"></div>
+  <ng-content />
+</section>

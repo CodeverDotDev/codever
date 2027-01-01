@@ -22,8 +22,8 @@ import { UserDataHistoryStore } from './core/user/userdata.history.store';
 import { UserDataPinnedStore } from './core/user/userdata.pinned.store';
 import { LoginDialogHelperService } from './core/login-dialog-helper.service';
 
-/** Renders the app for a signed-in user whose welcome message is not acknowledged. */
-const render = (accepted: WritableSignal<boolean>) => {
+/** Renders the app for a signed-in user, by default before the welcome message is acknowledged. */
+const render = (accepted: WritableSignal<boolean>, welcomeAck = false) => {
   if (!document.querySelector('#favicon')) {
     const link = document.createElement('link');
     link.id = 'favicon';
@@ -52,8 +52,7 @@ const render = (accepted: WritableSignal<boolean>) => {
         provide: UserDataStore,
         useValue: {
           loadInitialUserDataFromDb,
-          getUserData$: () =>
-            of({ welcomeAck: false, acknowledgedNotifications: ['x'] }),
+          getUserData$: () => of({ welcomeAck }),
         },
       },
       { provide: UserDataHistoryStore, useValue: { getHistory$: () => NEVER } },
@@ -107,5 +106,19 @@ describe('AppComponent and the Terms of Service', () => {
     fixture.detectChanges();
 
     expect(welcomeShown(element)).toBe(true);
+  });
+
+  it('shows notifications only after the Terms and the welcome message', () => {
+    const shown = (element: HTMLElement) =>
+      element.querySelector('app-user-notifications') !== null;
+    const accepted = signal(false);
+    const { fixture } = render(accepted, true);
+    expect(shown(fixture.nativeElement)).toBe(false);
+    accepted.set(true);
+    fixture.detectChanges();
+    expect(shown(fixture.nativeElement)).toBe(true);
+
+    TestBed.resetTestingModule();
+    expect(shown(render(signal(true)).fixture.nativeElement)).toBe(false);
   });
 });

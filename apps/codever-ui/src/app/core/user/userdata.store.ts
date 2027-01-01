@@ -623,19 +623,18 @@ export class UserDataStore {
     return obs;
   }
 
+  /** Saves the dismissal when subscribed to. */
   acknowledgeNotification$(notificationKey: string): Observable<any> {
-    const obs: Observable<any> = this.userService.acknowledgeNotification(
-      this.userId,
-      notificationKey
-    );
-    obs.subscribe(() => {
-      if (!this.userData.acknowledgedNotifications) {
-        this.userData.acknowledgedNotifications = [];
-      }
-      this.userData.acknowledgedNotifications.push(notificationKey);
-      this._userData.next(this.userData);
-    });
-
-    return obs;
+    return this.userService
+      .acknowledgeNotification(this.userId, notificationKey)
+      .pipe(
+        tap(() => {
+          this.userData.acknowledgedNotifications = [
+            ...(this.userData.acknowledgedNotifications || []),
+            notificationKey,
+          ];
+          this._userData.next(this.userData);
+        })
+      );
   }
 }

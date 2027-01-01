@@ -176,4 +176,32 @@ describe('AdminAuditLogComponent', () => {
     expect(entry).toContain('https://example.com/');
     expect(entry).toContain('before: http://example.com/');
   });
+
+  it('shows notification entries without an owner and filters by them', async () => {
+    const { fixture, element, adminService } = setup(() => of({}));
+    await fixture.whenStable();
+    adminService.getAuditLog.mockReturnValue(
+      of([
+        auditEntry('n1', {
+          action: 'publish-notification',
+          targetType: 'notification',
+          ownerId: undefined,
+          summary: { title: 'New policy' },
+          restorable: false,
+        }),
+      ])
+    );
+    const type = element.querySelector<HTMLSelectElement>('#auditType');
+    type.value = 'notification';
+    type.dispatchEvent(new Event('change'));
+    fixture.detectChanges();
+
+    expect(adminService.getAuditLog).toHaveBeenLastCalledWith(
+      expect.objectContaining({ type: 'notification' })
+    );
+    const row = element.querySelector('tr.audit-entry');
+    expect(row.textContent).toContain('New policy');
+    expect(row.querySelector('.fa-bullhorn')).not.toBeNull();
+    expect(row.querySelector('code')).toBeNull();
+  });
 });

@@ -19,7 +19,8 @@ const AdminAuditService = require('./admin-audit.service');
 const AdminLinkChecksService = require('./admin-link-checks.service');
 const AdminOverviewService = require('./admin-overview.service');
 const AdminPublicEntriesService = require('./admin-public-entries.service');
-const PaginationQueryParamsHelper = require('../../common/pagination-query-params-helper');
+const adminNotificationsRouter = require('./admin-notifications.router');
+const { getAdmin, getPageAndLimit } = require('./admin-request');
 
 const HttpStatus = require('http-status-codes/index');
 
@@ -29,29 +30,7 @@ adminRouter.use(keycloak.middleware());
 
 const superagent = require('superagent');
 
-const MAX_ADMIN_PAGE_SIZE = 100;
-
-/**
- * The administrator doing the request, as recorded in the audit log.
- */
-const getAdmin = (request) => {
-  const token = request.kauth.grant.access_token.content;
-  return {
-    id: token.sub,
-    name: token.name || token.preferred_username || token.sub,
-  };
-};
-
-const getPageAndLimit = (request) => {
-  const { page, limit } = PaginationQueryParamsHelper.getPageAndLimit(request);
-  return {
-    page: Number.isInteger(page) && page > 0 ? page : 1,
-    limit:
-      Number.isInteger(limit) && limit > 0
-        ? Math.min(limit, MAX_ADMIN_PAGE_SIZE)
-        : MAX_ADMIN_PAGE_SIZE,
-  };
-};
+adminRouter.use('/notifications', adminNotificationsRouter);
 
 /* GET overview of recent platform activity */
 adminRouter.get(
