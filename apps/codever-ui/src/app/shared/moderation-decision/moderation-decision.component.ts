@@ -1,6 +1,15 @@
 import { DatePipe } from '@angular/common';
 import { HttpErrorResponse } from '@angular/common/http';
-import { Component, DestroyRef, inject, OnInit, signal } from '@angular/core';
+import {
+  afterNextRender,
+  Component,
+  DestroyRef,
+  ElementRef,
+  inject,
+  Injector,
+  OnInit,
+  signal,
+} from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import {
@@ -29,6 +38,8 @@ import { ModerationNoticeComponent } from '../moderation-notice/moderation-notic
 export class ModerationDecisionComponent implements OnInit {
   private readonly adminService = inject(AdminService);
   private readonly destroyRef = inject(DestroyRef);
+  private readonly host = inject<ElementRef<HTMLElement>>(ElementRef);
+  private readonly injector = inject(Injector);
   private readonly target = inject<ModerationTarget>(MAT_DIALOG_DATA);
   readonly dialog = inject(MatDialogRef<ModerationDecisionComponent, ModerationResult>);
   readonly reasons = REPORT_LABELS;
@@ -36,11 +47,11 @@ export class ModerationDecisionComponent implements OnInit {
   readonly error = signal('');
   readonly saving = signal(false);
   classification: ModerationClassification | '' = '';
-  action: ModerationAction | '' = '';
+  /** Chosen with its button, but not confirmed yet. */
+  pending: Exclude<ModerationAction, 'keep'> | '' = '';
   rationale = '';
   ownerMessage = '';
   preview = false;
-  confirmed = false;
 
   ngOnInit(): void {
     this.load();
@@ -58,45 +69,67 @@ export class ModerationDecisionComponent implements OnInit {
 
   classify(value: ModerationClassification | ''): void {
     this.classification = value;
-    this.chooseAction(!value ? '' : value === 'legitimate' ? 'keep' : 'unpublish');
-  }
-
-  chooseAction(action: ModerationAction | ''): void {
-    // Confirmation applies only to the current action. Only Make private
-    // delivers a message, so don't carry its draft into a different decision.
-    this.action = action;
-    this.confirmed = false;
     this.preview = false;
-    if (action !== 'unpublish') {
+    // Nothing is sent to the owner when the entry stays public.
+    if (!value || value === 'legitimate') {
       this.ownerMessage = '';
     }
   }
 
-  get canSubmit(): boolean {
+  can(action: ModerationAction): boolean {
     const length = this.rationale.trim().length;
     if (!this.review() || this.saving() || !this.classification || !length || length > 500) {
       return false;
     }
-    if (this.classification === 'legitimate') {
-      return this.action === 'keep';
+    switch (action) {
+      case 'keep':
+        return this.classification === 'legitimate';
+      case 'unpublish':
+        return this.classification !== 'legitimate' && this.ownerMessage.trim().length <= 500;
+      case 'delete':
+        return this.classification !== 'legitimate' && this.classification !== 'off_topic';
     }
-    return this.confirmed && (this.action === 'unpublish'
-      ? this.ownerMessage.trim().length <= 500
-      : this.action === 'delete' && this.classification !== 'off_topic');
   }
 
-  submit(): void {
-    if (!this.canSubmit || !this.classification || !this.action) {
+  ask(action: Exclude<ModerationAction, 'keep'>): void {
+    if (this.can(action)) {
+      this.error.set('');
+      this.pending = action;
+      // The clicked button is replaced. Start on Back, so Enter never confirms.
+      this.focus('back');
+      // The consequences are the last part of the content, which may scroll.
+      afterNextRender(() => {
+        const content = this.host.nativeElement.querySelector('mat-dialog-content');
+        content.scrollTop = content.scrollHeight;
+      }, { injector: this.injector });
+    }
+  }
+
+  back(): void {
+    const action = this.pending;
+    this.pending = '';
+    this.focus(action);
+  }
+
+  private focus(id: string): void {
+    afterNextRender(
+      () => this.host.nativeElement.querySelector<HTMLElement>(`#${id}`)?.focus(),
+      { injector: this.injector }
+    );
+  }
+
+  submit(action: ModerationAction): void {
+    if (!this.can(action) || !this.classification || (action !== 'keep' && this.pending !== action)) {
       return;
     }
     const { revision, caseId } = this.review();
     const decision: ModerationDecision = {
       revision,
       classification: this.classification,
-      action: this.action,
+      action,
       rationale: this.rationale.trim(),
     };
-    if (this.action === 'unpublish' && this.ownerMessage.trim()) {
+    if (action === 'unpublish' && this.ownerMessage.trim()) {
       decision.ownerMessage = this.ownerMessage.trim();
     }
     this.error.set('');
@@ -117,7 +150,7 @@ export class ModerationDecisionComponent implements OnInit {
     }
     this.saving.set(false);
     this.dialog.disableClose = false;
-    this.confirmed = false;
+    this.pending = '';
     if (error.status === 409) {
       // A different revision or new reports may change the decision. Require
       // a fresh review rather than resubmitting the old rationale on reload.

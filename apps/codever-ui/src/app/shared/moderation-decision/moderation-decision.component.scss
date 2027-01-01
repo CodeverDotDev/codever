@@ -5,3 +5,8 @@ mat-dialog-content {
 .plain {
   white-space: pre-wrap;
 }
+
+// Beside the buttons, or on its own line above them in small windows.
+.delete-hint {
+  flex: 1 1 20rem;
+}

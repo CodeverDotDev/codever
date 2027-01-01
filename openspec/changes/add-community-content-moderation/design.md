@@ -205,8 +205,11 @@ without importing the lazy admin dashboard into public lists. Load via
 
 Show current content, older-report markers and plain-text details. Require
 an explicit classification and rationale. Legitimate means Keep public;
-off-topic means Make private only. For violations default to Make private,
-never Delete. Confirm enforcement explicitly. On 409 discard the stale
+off-topic means Make private only. For violations Make private is the main
+button, never Delete. Use buttons rather than an action list: Delete stays
+visible, disabled with a hint when not allowed, so admins can find it.
+Confirm enforcement in a second step that starts on Back and ignores the
+second click of a double-click. On 409 discard the stale
 selection and require fresh review; on 404 refresh the originating view.
 Show failures separately from empty results.
 

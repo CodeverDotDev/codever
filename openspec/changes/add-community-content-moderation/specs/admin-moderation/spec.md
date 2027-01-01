@@ -169,7 +169,27 @@ Both review paths SHALL allow only `keep` for `legitimate`, only
 `misleading`, `inappropriate` or `other_violation`. Make private SHALL be
 the default when offered. Enforcement SHALL require explicit confirmation
 and preserve existing audit, cleanup and restore behavior. Reports alone
-SHALL NOT determine the classification or action.
+SHALL NOT determine the classification or action. The dialog SHALL offer
+Delete as a button beside the main button, which is Keep public for
+`legitimate` and Make private otherwise. Each SHALL be enabled only when
+allowed and the required fields are valid. Delete SHALL stay visible while
+disabled, with a hint naming the classifications that allow it.
+
+#### Scenario: Find Delete before classifying
+- **WHEN** an admin opens the dialog and has not chosen a classification
+- **THEN** Delete and Make private are visible but disabled, and a hint says
+  that Delete is available for spam, misleading, inappropriate and other
+  violations
+- **AND** both are enabled after choosing one of these and entering a rationale
+
+#### Scenario: Confirm or go back
+- **WHEN** an admin chooses Delete or Make private
+- **THEN** the dialog states the consequences and offers Back and a button
+  that confirms this action, and nothing has changed yet
+- **AND** for Delete it says that a restore brings back the entry but not its
+  share links or its place in users' lists, and if an entered owner message
+  will not be sent
+- **AND** Back returns to the decision with all input kept
 
 #### Scenario: A genuine travel diary
 - **WHEN** an admin classifies a note as `off_topic`

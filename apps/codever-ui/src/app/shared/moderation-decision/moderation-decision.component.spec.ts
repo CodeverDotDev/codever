@@ -62,16 +62,16 @@ function setup(
     control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input'));
     fixture.detectChanges();
   };
-  const actions = () => Array.from(element.querySelectorAll<HTMLOptionElement>('#action option'))
-    .map((option) => option.value);
-  const submit = () => click('mat-dialog-actions button:last-child');
-  const confirm = () => click('input[type=checkbox]');
-  return { fixture, element, dialog, get, post, saved, click, set, actions, submit, confirm };
+  // The enabled buttons besides Cancel and Back
+  const actions = () => ['delete', 'keep', 'unpublish', 'confirm'].filter(
+    (id) => element.querySelector<HTMLButtonElement>(`#${id}`)?.disabled === false
+  );
+  return { fixture, element, dialog, get, post, saved, click, set, actions };
 }
 
 describe('ModerationDecisionComponent', () => {
   it('shows live content and anonymous reports as text without deciding on open or cancel', () => {
-    const { get, post, element, click, dialog } = setup();
+    const { get, post, element, click, dialog, actions } = setup();
     expect(get).toHaveBeenCalledWith(target);
     expect(element.textContent).toContain('https://example.org/new');
     expect(element.textContent).toContain('<i>New description</i>');
@@ -83,8 +83,11 @@ describe('ModerationDecisionComponent', () => {
     expect(reports[0].textContent).toContain('<i>First report</i>');
     expect(reports[1].textContent).not.toContain('Earlier version');
     expect(element.querySelector('i')).toBeNull();
-    expect(element.querySelector('#action')).toBeNull();
-    click('mat-dialog-actions button:first-child');
+    expect(actions()).toEqual([]);
+    expect(element.querySelector('#delete').textContent).toContain('Delete');
+    expect(element.querySelector('#unpublish').textContent).toContain('Make private');
+    expect(element.querySelector('mat-dialog-actions').textContent).toContain('Delete is available for spam');
+    click('mat-dialog-actions button:first-of-type');
     expect(dialog.close).toHaveBeenCalledWith();
     expect(post).not.toHaveBeenCalled();
   });
@@ -92,7 +95,7 @@ describe('ModerationDecisionComponent', () => {
   it('loads the current public note and notebook from the queue, then keeps it public', () => {
     const note = { type: 'note', id: 'n1', caseId: 'c1' } as const;
     const response = new Subject<ModerationReview>();
-    const { fixture, get, post, saved, element, set, submit, actions, dialog } = setup(note, response);
+    const { fixture, get, post, saved, element, set, click, actions, dialog } = setup(note, response);
     expect(get).toHaveBeenCalledWith(note);
     expect(element.textContent).toContain('Loading review');
     response.next({
@@ -106,14 +109,15 @@ describe('ModerationDecisionComponent', () => {
     expect(element.textContent).toContain('Reference: Docs');
     set('rationale', '  ');
     set('classification', 'legitimate');
-    expect(actions()).toEqual(['keep']);
-    submit();
+    expect(actions()).toEqual([]);
     set('rationale', 'x'.repeat(501));
-    submit();
+    expect(actions()).toEqual([]);
+    click('#keep');
     expect(post).not.toHaveBeenCalled();
     set('rationale', '  Tutorial  ');
-    submit();
-    submit();
+    expect(actions()).toEqual(['keep']);
+    click('#keep');
+    click('#keep');
     expect(post).toHaveBeenCalledTimes(1);
     expect(post).toHaveBeenCalledWith(note, 'c1', {
       revision: 'r1', classification: 'legitimate', action: 'keep', rationale: 'Tutorial',
@@ -126,11 +130,11 @@ describe('ModerationDecisionComponent', () => {
   it.each([target, { ...target, caseId: 'c1' }])(
     'previews only the owner notice and enforces trimmed limits for %o',
     (data) => {
-      const { element, set, click, confirm, submit, post, saved, dialog } = setup(data);
+      const { element, set, click, actions, post, saved, dialog } = setup(data);
       set('classification', 'spam');
       set('rationale', 'Internal evidence');
       expect(element.textContent).toContain('administrators only');
-      expect(element.textContent).toContain('Message to the owner (optional)');
+      expect(element.textContent).toContain('Message to the owner (optional, sent only with Make private)');
       expect(element.querySelector<HTMLTextAreaElement>('#ownerMessage').value).toBe('');
       set('ownerMessage', '  Remove the ad  ');
       click('button[aria-expanded]');
@@ -139,15 +143,13 @@ describe('ModerationDecisionComponent', () => {
       expect(preview).toContain('Remove the ad');
       expect(preview).not.toContain('Internal evidence');
       expect(preview).not.toContain('First report');
-      submit();
-      expect(post).not.toHaveBeenCalled();
       set('ownerMessage', 'x'.repeat(501));
-      confirm();
-      submit();
-      expect(post).not.toHaveBeenCalled();
+      expect(actions()).toEqual(['delete']);
       set('ownerMessage', ` ${'x'.repeat(500)} `);
-      confirm();
-      submit();
+      click('#unpublish');
+      expect(element.querySelector('#consequence').textContent).toContain('can republish it');
+      expect(post).not.toHaveBeenCalled();
+      click('#confirm');
       expect(post).toHaveBeenCalledWith(data, 'c1', {
         revision: 'r1', classification: 'spam', action: 'unpublish',
         rationale: 'Internal evidence', ownerMessage: 'x'.repeat(500),
@@ -158,41 +160,48 @@ describe('ModerationDecisionComponent', () => {
   );
 
   it('only offers Make private for off-topic and never substitutes internal text for a message', () => {
-    const { set, actions, post, submit, confirm, element } = setup(target, of({
+    const { set, actions, post, click, element } = setup(target, of({
       ...review, caseId: null, reports: [], reportCount: 0,
     }));
     expect(element.textContent).toContain('No reports.');
     set('classification', 'off_topic');
-    expect(actions()).toEqual(['unpublish']);
     set('rationale', 'Travel diary');
+    expect(actions()).toEqual(['unpublish']);
+    click('#delete');
+    expect(element.querySelector('#consequence')).toBeNull();
     set('ownerMessage', '  ');
-    confirm();
-    submit();
+    click('#unpublish');
+    click('#confirm');
     expect(post).toHaveBeenCalledWith(target, null, {
       revision: 'r1', classification: 'off_topic', action: 'unpublish', rationale: 'Travel diary',
     });
   });
 
-  it('defaults violations to Make private and clears the message and confirmation on action changes', async () => {
-    const { fixture, set, actions, post, element, confirm, submit, saved, dialog } = setup();
+  it('offers Delete for violations and deletes only after a separate confirmation', async () => {
+    const { fixture, set, actions, post, element, click, saved, dialog } = setup();
+    document.body.appendChild(fixture.nativeElement); // focus needs an attached element
     set('rationale', 'Violation');
     for (const classification of ['spam', 'misleading', 'other_violation', 'inappropriate']) {
       set('classification', classification);
-      expect(actions()).toEqual(['unpublish', 'delete']);
-      expect(fixture.componentInstance.action).toBe('unpublish');
+      expect(actions()).toEqual(['delete', 'unpublish']);
     }
-    set('ownerMessage', 'Private message');
-    confirm();
-    set('action', 'delete');
-    expect(element.querySelector('#ownerMessage')).toBeNull();
-    submit();
-    expect(post).not.toHaveBeenCalled();
-    set('action', 'unpublish');
+    click('#delete');
     await fixture.whenStable();
-    expect(element.querySelector<HTMLTextAreaElement>('#ownerMessage').value).toBe('');
-    set('action', 'delete');
-    confirm();
-    submit();
+    expect(element.querySelector('#consequence').textContent).toContain('but not its share links');
+    expect(element.querySelector('#consequence').textContent).not.toContain('message');
+    expect(document.activeElement.id).toBe('back');
+    expect(element.querySelector('fieldset').disabled).toBe(true);
+    click('#back');
+    await fixture.whenStable();
+    expect(document.activeElement.id).toBe('delete');
+    expect(element.querySelector('fieldset').disabled).toBe(false);
+    set('ownerMessage', 'Private message');
+    click('#delete');
+    expect(element.querySelector('#consequence').textContent).toContain("message to the owner won't be sent");
+    // The second click of a double-click on Delete
+    element.querySelector('#confirm').dispatchEvent(new MouseEvent('click', { detail: 2 }));
+    expect(post).not.toHaveBeenCalled();
+    click('#confirm');
     expect(post).toHaveBeenCalledWith(target, 'c1', {
       revision: 'r1', classification: 'inappropriate', action: 'delete', rationale: 'Violation',
     });
@@ -200,13 +209,24 @@ describe('ModerationDecisionComponent', () => {
     expect(dialog.close).toHaveBeenCalledWith('delete');
   });
 
+  it('clears the owner message when the entry is classified as legitimate', async () => {
+    const { fixture, set, element } = setup();
+    set('classification', 'spam');
+    set('ownerMessage', 'Remove the ad');
+    set('classification', 'legitimate');
+    expect(element.querySelector('#ownerMessage')).toBeNull();
+    set('classification', 'spam');
+    await fixture.whenStable();
+    expect(element.querySelector<HTMLTextAreaElement>('#ownerMessage').value).toBe('');
+  });
+
   it('requires a new review and a new choice on conflict', () => {
-    const { fixture, set, element, confirm, submit, post, saved, get, click } = setup();
+    const { fixture, set, element, post, saved, get, click, actions } = setup();
     set('classification', 'spam');
     set('ownerMessage', 'Stale message');
     set('rationale', 'Stale reason');
-    confirm();
-    submit();
+    click('#unpublish');
+    click('#confirm');
     saved.error({ status: 409 });
     fixture.detectChanges();
     expect(element.querySelector('[role=alert]').textContent).toContain('changed');
@@ -214,13 +234,13 @@ describe('ModerationDecisionComponent', () => {
     get.mockReturnValue(of({ ...review, revision: 'r2', entry: { name: 'New version' } }));
     click('[role=alert] button');
     expect(element.textContent).toContain('New version');
-    expect(element.querySelector('#action')).toBeNull();
+    expect(actions()).toEqual([]);
+    expect(element.querySelector('#consequence')).toBeNull();
     expect(element.querySelector<HTMLTextAreaElement>('#rationale').value).toBe('');
-    submit();
     expect(post).toHaveBeenCalledTimes(1);
     set('classification', 'legitimate');
     set('rationale', 'Corrected');
-    submit();
+    click('#keep');
     expect(post).toHaveBeenLastCalledWith(target, 'c1', {
       revision: 'r2', classification: 'legitimate', rationale: 'Corrected', action: 'keep',
     });
@@ -236,10 +256,12 @@ describe('ModerationDecisionComponent', () => {
   });
 
   it.each([404, 503])('never reports success on a failed decision (%s)', (status) => {
-    const { fixture, element, set, dialog, submit, saved } = setup();
-    set('classification', 'legitimate');
-    set('rationale', 'Tutorial');
-    submit();
+    const { fixture, element, set, dialog, click, actions, saved } = setup();
+    set('classification', 'spam');
+    set('rationale', 'Advertising');
+    click('#delete');
+    click('#confirm');
+    expect(dialog.disableClose).toBe(true);
     saved.error({ status });
     fixture.detectChanges();
     if (status === 404) {
@@ -248,6 +270,8 @@ describe('ModerationDecisionComponent', () => {
       expect(dialog.close).not.toHaveBeenCalled();
       expect(dialog.disableClose).toBe(false);
       expect(element.querySelector('[role=alert]').textContent).toContain('could not be confirmed');
+      expect(actions()).toEqual(['delete', 'unpublish']);
+      expect(element.querySelector<HTMLTextAreaElement>('#rationale').value).toBe('Advertising');
     }
   });
 });

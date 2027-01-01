@@ -158,5 +158,8 @@
   hide it. Document the route in OpenAPI and the record in the privacy text.
 - [x] 7.6 Hide Report on the user's own entries. Check both types with
   Vitest, for admin owners and for entries without a recorded owner.
-- [ ] 7.7 When archiving, remove "and administrators" from the Purpose of
+- [x] 7.7 Replace the action list in the decision dialog with buttons and a
+  confirmation step. Check with Vitest which classification enables Delete,
+  Back, an unsent owner message, double-clicks and a failed save.
+- [ ] 7.8 When archiving, remove "and administrators" from the Purpose of
   `bookmark-quick-delete`; a delta cannot change it. Verify by reading it.

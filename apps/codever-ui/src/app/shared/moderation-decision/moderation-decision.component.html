@@ -76,7 +76,7 @@
       <p>No reports.</p>
     }
 
-    <fieldset class="mt-3" [disabled]="saving()">
+    <fieldset class="mt-3" [disabled]="saving() || !!pending">
       <legend class="h6">Your decision</legend>
       <label class="form-label" for="classification">Classification (required)</label>
       <select
@@ -95,25 +95,6 @@
         <option value="other_violation">Other violation</option>
       </select>
 
-      @if (classification) {
-        <label class="form-label" for="action">Action</label>
-        <select
-          class="form-select mb-2"
-          id="action"
-          [ngModel]="action"
-          (ngModelChange)="chooseAction($event)"
-        >
-          @if (classification === 'legitimate') {
-            <option value="keep">Keep public</option>
-          } @else {
-            <option value="unpublish">Make private</option>
-            @if (classification !== 'off_topic') {
-              <option value="delete">Delete</option>
-            }
-          }
-        </select>
-      }
-
       <label class="form-label" for="rationale">
         Internal rationale (required, administrators only)
       </label>
@@ -123,20 +104,20 @@
         rows="2"
         required
         [(ngModel)]="rationale"
-        (ngModelChange)="confirmed = false"
       ></textarea>
       <div class="small mb-2" [class.text-danger]="rationale.trim().length > 500">
         {{ rationale.trim().length }}/500 characters
       </div>
 
-      @if (action === 'unpublish' && classification && classification !== 'legitimate') {
-        <label class="form-label" for="ownerMessage">Message to the owner (optional)</label>
+      @if (classification && classification !== 'legitimate') {
+        <label class="form-label" for="ownerMessage">
+          Message to the owner (optional, sent only with Make private)
+        </label>
         <textarea
           class="form-control"
           id="ownerMessage"
           rows="2"
           [(ngModel)]="ownerMessage"
-          (ngModelChange)="confirmed = false"
         ></textarea>
         <div class="small" [class.text-danger]="ownerMessage.trim().length > 500">
           {{ ownerMessage.trim().length }}/500 characters
@@ -155,24 +136,6 @@
           />
         }
       }
-      @if (action === 'unpublish' || action === 'delete') {
-        <label class="form-check mt-2">
-          <input
-            #confirmation
-            class="form-check-input"
-            type="checkbox"
-            [checked]="confirmed"
-            (change)="confirmed = confirmation.checked"
-          />
-          @if (action === 'unpublish') {
-            Confirm making this entry private. The owner keeps it, can republish
-            it and retains active share links.
-          } @else {
-            Confirm deleting this entry, its references and share links. The
-            entry can be restored from the audit log for 90 days.
-          }
-        </label>
-      }
     </fieldset>
   } @else if (!error()) {
     <p role="status">Loading review…</p>
@@ -187,35 +150,96 @@
       }
     </div>
   }
+  @if (pending) {
+    <div class="alert alert-warning mt-3 mb-0" id="consequence">
+      @if (pending === 'unpublish') {
+        Make this entry private? The owner keeps it, can republish it and retains
+        active share links.
+      } @else {
+        Delete this entry? Its share links stop working, and it disappears from
+        everyone's lists, such as favorites and pins. You can restore the entry from
+        the audit log for 90 days, but not its share links or its place in those lists.
+        @if (ownerMessage.trim()) {
+          <strong>Your message to the owner won't be sent.</strong>
+        }
+      }
+    </div>
+  }
 </mat-dialog-content>
 <mat-dialog-actions align="end">
-  <button
-    type="button"
-    class="btn btn-secondary me-2"
-    [disabled]="saving()"
-    (click)="dialog.close()"
-  >
-    Cancel
-  </button>
-  @if (review()) {
+  @if (pending) {
+    <button
+      type="button"
+      class="btn btn-secondary me-2"
+      id="back"
+      aria-describedby="consequence"
+      [disabled]="saving()"
+      (click)="back()"
+    >
+      Back
+    </button>
+    <!-- detail is 2 on the second click of a double-click: that isn't a confirmation -->
     <button
       type="button"
       class="btn"
-      [class.btn-danger]="action === 'delete'"
-      [class.btn-primary]="action !== 'delete'"
-      [disabled]="!canSubmit"
-      (click)="submit()"
+      id="confirm"
+      aria-describedby="consequence"
+      [class.btn-danger]="pending === 'delete'"
+      [class.btn-primary]="pending === 'unpublish'"
+      [disabled]="saving()"
+      (click)="$event.detail < 2 && submit(pending)"
     >
       @if (saving()) {
         Saving…
       } @else {
-        @switch (action) {
-          @case ('keep') { Keep public }
-          @case ('unpublish') { Make private }
-          @case ('delete') { Delete }
-          @default { Save decision }
-        }
+        {{ pending === 'delete' ? 'Yes, delete' : 'Yes, make private' }}
       }
     </button>
+  } @else {
+    @if (review()) {
+      <span class="form-text mt-0 px-3 text-start delete-hint">
+        Delete is available for spam, misleading, inappropriate and other violations.
+      </span>
+    }
+    <button
+      type="button"
+      class="btn btn-secondary me-2"
+      [disabled]="saving()"
+      (click)="dialog.close()"
+    >
+      Cancel
+    </button>
+    @if (review()) {
+      <button
+        type="button"
+        class="btn btn-outline-danger me-2"
+        id="delete"
+        [disabled]="!can('delete')"
+        (click)="ask('delete')"
+      >
+        Delete
+      </button>
+      @if (classification === 'legitimate') {
+        <button
+          type="button"
+          class="btn btn-primary"
+          id="keep"
+          [disabled]="!can('keep')"
+          (click)="submit('keep')"
+        >
+          {{ saving() ? 'Saving…' : 'Keep public' }}
+        </button>
+      } @else {
+        <button
+          type="button"
+          class="btn btn-primary"
+          id="unpublish"
+          [disabled]="!can('unpublish')"
+          (click)="ask('unpublish')"
+        >
+          Make private
+        </button>
+      }
+    }
   }
 </mat-dialog-actions>
