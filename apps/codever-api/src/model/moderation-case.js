@@ -43,6 +43,8 @@ const schema = new Schema(
     operationId: Schema.Types.ObjectId,
     decision,
     noticeEnded: Boolean,
+    // The owner chose "Got it"; only the edit form shows the notice after this.
+    noticeAcknowledgedAt: Date,
     closedAt: Date,
     expiresAt: Date,
     reportsExpiredAt: Date,

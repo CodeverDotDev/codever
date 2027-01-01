@@ -12,7 +12,7 @@
              [ngClass]="note.public ? 'note-public-bg' : 'note-bg'">
           @if (owner && !isPublicView && note.public === false && note._id) {
             @if (isDetailsPage()) {
-              <app-owner-moderation-notice type="note" [entryId]="note._id" [userId]="currentUser" />
+              <app-owner-moderation-notice type="note" [entryId]="note._id" [userId]="currentUser" [dismissible]="true" />
             } @else if (moderated) {
               <span class="badge text-bg-secondary mb-2">Made private by moderator</span>
             }

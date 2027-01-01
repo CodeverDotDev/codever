@@ -99,6 +99,13 @@ usersRouter.get('/:userId/moderation-notices/:type/:id', keycloak.protect(), asy
   res.json(notice);
 });
 
+usersRouter.post('/:userId/moderation-notices/:type/:id/acknowledgment', keycloak.protect(), async (req, res) => {
+  userIdTokenValidator.validateUserId(req);
+  const { userId, type, id } = req.params;
+  await notices.acknowledge(userId, type, id);
+  res.sendStatus(HttpStatus.NO_CONTENT);
+});
+
 usersRouter.post('/:userId/moderation-notices/badges', keycloak.protect(), async (req, res) => {
   userIdTokenValidator.validateUserId(req);
   res.json(await notices.badges(req.params.userId, req.body));

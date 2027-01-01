@@ -224,14 +224,22 @@ it expires with the case. Explain its audience and retention in the privacy
 notice.
 
 Use `keycloak.protect()` and `UserIdValidator.validateUserId(request)` on
-both personal notice routes, then check actual entry ownership. Resolve
+all personal notice routes, then check actual entry ownership. Resolve
 only successful structured unpublishes for the current private period.
 End notice eligibility on publication or deletion, not private edits.
 A later switch to private or restore must not revive it. Enforce expiry
 on reads even before TTL cleanup. This does not count republications or
 create review cases. Never infer a reason from a report or audit action.
 
-Project only the reason and optional owner text for a single notice.
+Let the owner dismiss a notice with Got it, a label the site already uses.
+Avoid "I acknowledge", which could read as agreeing with the decision. Store
+`noticeAcknowledgedAt` on the case instead of in the browser, so it applies
+on all devices, expires with the case and never covers a later decision. Keep
+it separate from `noticeEnded`: the edit form still shows the reason where
+the owner can publish again. The routes stay no-store, so no cache needs
+invalidation.
+
+Project only the reason, optional owner text and acknowledgment for a notice.
 For personal lists, collect visible private entries belonging to the user
 and request badges together in batches of up to 100. Filter by ownership,
 private state and active notice on the server; return type and ID pairs

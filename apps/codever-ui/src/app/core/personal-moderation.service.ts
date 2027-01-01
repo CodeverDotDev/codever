@@ -16,6 +16,8 @@ export interface ContentReport extends ModerationTarget {
 export interface OwnerNotice {
   reason: 'off_topic' | 'spam' | 'misleading' | 'inappropriate' | 'other_violation';
   ownerMessage?: string;
+  /** The owner chose "Got it"; only the edit form still shows the notice. */
+  acknowledged?: true;
 }
 
 const uncached = { cache: 'no-store', transferCache: false } as const;
@@ -38,6 +40,13 @@ export class PersonalModerationService {
     return this.http.get<OwnerNotice | null>(
       `${this.userUrl(userId)}/moderation-notices/${type}/${encodeURIComponent(id)}`,
       uncached
+    );
+  }
+
+  acknowledgeNotice(userId: string, { type, id }: ModerationTarget): Observable<void> {
+    return this.http.post<void>(
+      `${this.userUrl(userId)}/moderation-notices/${type}/${encodeURIComponent(id)}/acknowledgment`,
+      null, uncached
     );
   }
 

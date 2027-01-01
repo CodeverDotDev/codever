@@ -27,7 +27,8 @@ entry themselves while browsing.
   lists and a full notice on details and beside Public when editing.
   Distinguish off-topic information from spam and other policy warnings.
   Let admins preview the notice and add an optional message to the owner
-  without exposing the internal rationale.
+  without exposing the internal rationale. Let owners dismiss the badge and
+  the notice on details; the edit form keeps it.
 - Reuse existing unpublish and delete behavior. Only the new Moderate and
   queue flows require structured decisions. Existing admin dashboard and
   bulk actions need no new inputs and close cases as handled elsewhere.

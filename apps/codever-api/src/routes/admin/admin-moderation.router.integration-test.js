@@ -257,6 +257,23 @@ describe('Admin moderation API', () => {
           entries: [ref],
         });
         await badge(Array(100).fill(ref)).expect(200, { entries: [ref] });
+        const acknowledge = (entryPath, token = userToken) =>
+          request(app)
+            .post(`${entryPath}/acknowledgment`)
+            .set('Authorization', token)
+            .expect('Cache-Control', 'no-store');
+        await request(app).post(`${path}/acknowledgment`).expect(403);
+        await acknowledge(path, adminToken).expect(401);
+        await acknowledge(`${personal()}/note/invalid`).expect(400);
+        await acknowledge(`${personal()}/bookmark/${foreign.id}`).expect(404);
+        await badge([ref]).expect(200, { entries: [ref] });
+        await acknowledge(path).expect(204);
+        await badge([ref]).expect(200, { entries: [] });
+        await ownerGet().expect(200, {
+          reason: 'off_topic',
+          ownerMessage: 'Developer resources only',
+          acknowledged: true,
+        });
         await badge([]).expect(400);
         await badge([{ ...ref, id: 'invalid' }]).expect(400);
         await badge(Array(101).fill(ref)).expect(400);

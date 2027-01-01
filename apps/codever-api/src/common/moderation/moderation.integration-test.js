@@ -250,6 +250,55 @@ describe('case lifecycle', () => {
     expect(await notice()).toBeNull();
   });
 
+  test.each(['note', 'bookmark'])('an acknowledged %s notice stays for editing only, until the next decision', async (type) => {
+    const entry = type === 'note' ? note : bookmark;
+    const ref = { type, id: entry.id };
+    const notice = () => notices.notice(owner, type, entry.id);
+    const badges = async () =>
+      (await notices.badges(owner, { entries: [ref] })).entries;
+    const acknowledge = () => notices.acknowledge(owner, type, entry.id);
+    const acknowledgedAt = async (caseId) =>
+      (await Case.findById(caseId).lean()).noticeAcknowledgedAt;
+
+    // without a notice there is nothing to record
+    const { caseId, revision } = await load(entry);
+    await acknowledge();
+    expect(await acknowledgedAt(caseId)).toBeUndefined();
+
+    await decisions.decide({ caseId }, decision(revision), actor);
+    expect(await notice()).toEqual({ reason: 'spam', ownerMessage: 'Please fix' });
+    expect(await badges()).toEqual([ref]);
+    await expect(
+      notices.acknowledge('someone-else', type, entry.id)
+    ).rejects.toThrow(NotFoundError);
+    expect(await badges()).toEqual([ref]);
+
+    await acknowledge();
+    const first = await acknowledgedAt(caseId);
+    await acknowledge();
+    expect(await acknowledgedAt(caseId)).toEqual(first);
+    expect(await notice()).toEqual({
+      reason: 'spam',
+      ownerMessage: 'Please fix',
+      acknowledged: true,
+    });
+    expect(await badges()).toEqual([]);
+    const Model = type === 'note' ? Note : Bookmark;
+    expect((await Model.findById(entry._id)).public).toBe(false);
+
+    // a new decision after republication is a new notice
+    await Model.updateOne({ _id: entry._id }, { public: true });
+    await lifecycle.visibilityChanged(type, { _id: entry._id, public: true });
+    const next = await load(entry);
+    await decisions.decide(
+      { ref: target(type, entry.id) },
+      { ...decision(next.revision), caseId: null },
+      actor
+    );
+    expect(await notice()).toEqual({ reason: 'spam', ownerMessage: 'Please fix' });
+    expect(await badges()).toEqual([ref]);
+  });
+
   test('a report received between validation and claiming forces fresh review', async () => {
     const { caseId, revision } = await load(note);
     const claim = Case.findOneAndUpdate.bind(Case);

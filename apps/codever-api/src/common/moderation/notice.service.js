@@ -14,7 +14,7 @@ function eligible() {
   };
 }
 
-async function notice(userId, type, id) {
+async function currentCase(userId, type, id) {
   const ref = target(type, id);
   const entry = await models[type]
     .findOne({ _id: ref.targetId, userId })
@@ -22,14 +22,33 @@ async function notice(userId, type, id) {
     .lean();
   if (!entry) throw new NotFoundError('Entry not found');
   if (entry.public !== false) return null;
-  // Never fall back to the admin's internal rationale for an empty message.
-  const item = await Case.findOne({ ...ref, ...eligible() })
+  return Case.findOne({ ...ref, ...eligible() })
     .sort({ closedAt: -1 })
-    .select('decision.classification decision.ownerMessage')
+    .select('decision.classification decision.ownerMessage noticeAcknowledgedAt')
     .lean();
+}
+
+async function notice(userId, type, id) {
+  const item = await currentCase(userId, type, id);
   if (!item) return null;
+  // Never fall back to the admin's internal rationale for an empty message.
   const { classification, ownerMessage } = item.decision;
-  return { reason: classification, ownerMessage };
+  return {
+    reason: classification,
+    ownerMessage,
+    ...(item.noticeAcknowledgedAt && { acknowledged: true }),
+  };
+}
+
+// Belongs to the case, so a later decision on the same entry shows its own
+// notice. Repeating it, or acknowledging without a notice, changes nothing.
+async function acknowledge(userId, type, id) {
+  const item = await currentCase(userId, type, id);
+  if (!item || item.noticeAcknowledgedAt) return;
+  await Case.updateOne(
+    { _id: item._id, noticeAcknowledgedAt: { $exists: false } },
+    { $set: { noticeAcknowledgedAt: new Date() } }
+  );
 }
 
 async function badges(userId, body) {
@@ -59,6 +78,7 @@ async function badges(userId, body) {
     if (!owned.length) continue;
     const visible = await Case.distinct('targetId', {
       ...eligible(),
+      noticeAcknowledgedAt: { $exists: false },
       type,
       targetId: { $in: owned },
     });
@@ -67,4 +87,4 @@ async function badges(userId, body) {
   return { entries };
 }
 
-module.exports = { notice, badges };
+module.exports = { notice, acknowledge, badges };

@@ -383,8 +383,9 @@ paths:
         Only a confirmed structured unpublish creates a notice. Private edits
         preserve it. Publication, deletion or 90 days from case closure end
         it, whichever comes first. Making the entry private again or restoring
-        it never revives the notice. Reports, internal rationale, reviewer
-        identity and history are not returned.
+        it never revives the notice. Acknowledging it does not end it: it is
+        still returned, for the edit form, with `acknowledged`. Reports,
+        internal rationale, reviewer identity and history are not returned.
       tags:
         - community-moderation
       parameters:
@@ -421,13 +422,49 @@ paths:
             application/json:
               schema:
                 $ref: '#/components/schemas/BasicErrorModel'
+  /personal/users/{userId}/moderation-notices/{type}/{id}/acknowledgment:
+    post:
+      operationId: acknowledge-moderation-notice
+      summary: Hide the current notice outside the edit form
+      description: >-
+        Records when the owner acknowledged the notice. Details pages and list
+        badges then omit it. The entry and the decision do not change. Safe to
+        repeat; without a current notice nothing changes. A later decision
+        creates a new, unacknowledged notice.
+      tags:
+        - community-moderation
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+        - $ref: '#/components/parameters/moderationTypePathParam'
+        - $ref: '#/components/parameters/moderationIdPathParam'
+      responses:
+        204:
+          description: Acknowledged, or owned entry without a current notice
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+        400:
+          $ref: '#/components/responses/ModerationValidationError'
+        401:
+          $ref: '#/components/responses/ModerationUserMismatch'
+        403:
+          $ref: '#/components/responses/ModerationPersonalForbidden'
+        404:
+          description: NotFoundError. Entry missing or not owned by the caller.
+          headers:
+            Cache-Control:
+              $ref: '#/components/headers/NoStore'
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
   /personal/users/{userId}/moderation-notices/badges:
     post:
       operationId: get-moderation-notice-badges
       summary: Find owned entries with current moderation notices
       description: >-
         Check 1 to 100 bookmarks and notes. Missing, foreign and inactive
-        entries are omitted. No notice text or classification is returned.
+        entries, and those with an acknowledged notice, are omitted. No notice text or classification is returned.
       tags:
         - community-moderation
       parameters:
@@ -2991,6 +3028,10 @@ components:
           $ref: '#/components/schemas/UnpublishReason'
         ownerMessage:
           $ref: '#/components/schemas/ModerationOwnerMessage'
+        acknowledged:
+          type: boolean
+          enum: [true]
+          description: Present once the owner acknowledged the notice
     ModerationActionRules:
       type: object
       oneOf:

@@ -5,7 +5,7 @@
     >
     @if (!isPublicView && bookmark.public === false && bookmark._id && canEditBookmark()) {
       @if (isDetailsPage) {
-        <app-owner-moderation-notice type="bookmark" [entryId]="bookmark._id" [userId]="userId" />
+        <app-owner-moderation-notice type="bookmark" [entryId]="bookmark._id" [userId]="userId" [dismissible]="true" />
       } @else if (moderated) {
         <span class="badge text-bg-secondary mb-2">Made private by moderator</span>
       }

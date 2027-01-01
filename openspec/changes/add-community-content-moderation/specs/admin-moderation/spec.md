@@ -271,6 +271,10 @@ closure, whichever comes first.
 - **THEN** its unexpired notice remains available
 - **AND** publishing and later making it private does not revive that notice
 
+#### Scenario: Acknowledged notice
+- **WHEN** the owner has acknowledged the current notice
+- **THEN** the response also contains `acknowledged: true`
+
 #### Scenario: No structured unpublish
 - **WHEN** the owner makes an entry private, or an admin uses an existing
   bulk action without a classification
@@ -317,12 +321,13 @@ parameter SHALL keep their existing behavior.
 `POST /api/personal/users/:userId/moderation-notices/badges` SHALL accept
 `{entries: [{type, id}]}` for 1 to 100 bookmarks or notes, returning HTTP
 200 with `{entries: [{type, id}]}` only for owned entries with a current
-notice. Personal lists SHALL label those entries "Made private by moderator"
-without including the reason or message in the badge response.
+notice that the owner has not acknowledged. Personal lists SHALL label those
+entries "Made private by moderator" without including the reason or message
+in the badge response.
 
 #### Scenario: Personal list includes unrelated private entries
 - **WHEN** the owner loads a list containing moderated and self-private items
-- **THEN** only items with current notices show the badge
+- **THEN** only items with current, unacknowledged notices show the badge
 - **AND** missing and foreign IDs are omitted without disclosing existence
 
 #### Scenario: Invalid badge lookup
@@ -331,14 +336,43 @@ without including the reason or message in the badge response.
 - **WHEN** authentication is missing or the path user does not match
 - **THEN** it returns HTTP 403 or `UseridValidationError`/HTTP 401 respectively
 
+### Requirement: Let the owner dismiss a notice
+
+The notice on private details SHALL offer Got it.
+`POST /api/personal/users/:userId/moderation-notices/:type/:id/acknowledgment`
+SHALL record the time and return HTTP 204, also when repeated or when the
+owned entry has no current notice. Details and list badges SHALL then omit
+the notice on all devices, while the edit form SHALL keep showing it, without
+Got it, until the notice ends. Acknowledging SHALL NOT change the entry or
+the decision, or affect whether the owner can publish. Access and input
+errors SHALL be the same as for reading the notice.
+
+#### Scenario: Dismiss a notice
+- **WHEN** the owner chooses Got it on the details of a moderated entry
+- **THEN** the notice disappears and stays hidden after a reload
+- **AND** personal lists no longer show the badge for that entry
+
+#### Scenario: Edit after dismissing
+- **WHEN** the owner opens the edit form of that entry
+- **THEN** the reason and moderator message are shown beside Public
+
+#### Scenario: New decision after republication
+- **WHEN** the owner republishes the entry and a moderator makes it private
+  again
+- **THEN** the new notice and badge are shown until acknowledged
+
+#### Scenario: Dismissing fails
+- **WHEN** the acknowledgment cannot be saved
+- **THEN** the notice stays visible with an error and can be dismissed again
+
 ### Requirement: Explain the classification to the owner
 
-The owner's private details and edit form beside Public SHALL show the
-same full notice as the preview, with optional owner text rendered as
-plain text. Notices SHALL name the reason and distinguish information,
-warning and serious warning by words as well as color. They SHALL NOT
-expose reports, internal rationale, reviewer identity or history, impose
-strikes, restrict accounts or block publication.
+The owner's private details, until acknowledged, and edit form beside Public
+SHALL show the same full notice as the preview, with optional owner text
+rendered as plain text. Notices SHALL name the reason and distinguish
+information, warning and serious warning by words as well as color. They
+SHALL NOT expose reports, internal rationale, reviewer identity or history,
+impose strikes, restrict accounts or block publication.
 
 #### Scenario: Off-topic information
 - **WHEN** the reason is `off_topic`
