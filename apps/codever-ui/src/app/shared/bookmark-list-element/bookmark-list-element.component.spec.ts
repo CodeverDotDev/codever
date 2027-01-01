@@ -295,6 +295,7 @@ describe('BookmarkListElementComponent', () => {
 
   it('requires resolved identities for management and offers Report to signed-in readers', () => {
     const el = fixture.nativeElement;
+    expect(el.querySelector('[title="Report bookmark"]')).toBeNull(); // the owner
     identity.next({ sub: 'another-user' });
     fixture.detectChanges();
     expect(el.querySelector('[title="Delete bookmark"], [title="Moderate bookmark"]')).toBeNull();
@@ -309,6 +310,7 @@ describe('BookmarkListElementComponent', () => {
     fixture.componentRef.setInput('bookmark', { ...bookmark, userId: undefined });
     fixture.detectChanges();
     expect(el.querySelector('[title="Moderate bookmark"], [title="Delete bookmark"]')).toBeNull();
+    expect(el.querySelector('[title="Report bookmark"]')).not.toBeNull();
     fixture.componentRef.setInput('bookmark', { ...bookmark, public: false });
     fixture.detectChanges();
     expect(el.querySelector('app-entry-review-actions, [title="Delete bookmark"]')).toBeNull();
@@ -321,7 +323,7 @@ describe('BookmarkListElementComponent', () => {
     fixture.componentRef.setInput('userData$', undefined);
     fixture.detectChanges();
     const el = fixture.nativeElement;
-    expect(el.querySelector('[title="Moderate bookmark"]')).toBeNull();
+    expect(el.querySelector('[title="Report bookmark"], [title="Moderate bookmark"]')).toBeNull();
     expect(el.querySelector('[title="Edit bookmark (e)"]')).not.toBeNull();
     expect(el.querySelector('[title="Delete bookmark"]')).not.toBeNull();
     fixture.componentRef.setInput('isPublicView', true);

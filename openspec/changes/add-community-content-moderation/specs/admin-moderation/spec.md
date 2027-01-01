@@ -32,7 +32,7 @@ Private entries and share-link views SHALL NOT offer Moderate.
 #### Scenario: Administrator owns the entry
 - **WHEN** an admin views their own public or private bookmark or note
   on an ordinary card or details page
-- **THEN** Edit and Delete are available and Moderate is absent
+- **THEN** Edit and Delete are available and Report and Moderate are absent
 - **AND** the usual `e` shortcut remains available on the details page
 
 #### Scenario: Administrator views someone else's public entry

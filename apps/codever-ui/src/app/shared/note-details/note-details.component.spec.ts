@@ -417,6 +417,7 @@ describe('NoteDetailsComponent favorites', () => {
     entries.next({ ...note, userId: undefined });
     fixture.detectChanges();
     expect(el.querySelector('[title="Moderate note"]')).toBeNull();
+    expect(el.querySelector('[title="Report note"]')).not.toBeNull();
     entries.next({ ...note, public: false });
     fixture.detectChanges();
     expect(el.querySelector('app-entry-review-actions, [title="Delete note"]')).toBeNull();
@@ -428,7 +429,7 @@ describe('NoteDetailsComponent favorites', () => {
     expect(el.querySelector('app-entry-review-actions')).toBeNull();
     entries.next(note);
     fixture.detectChanges();
-    expect(el.querySelector('[title="Moderate note"]')).toBeNull();
+    expect(el.querySelector('[title="Report note"], [title="Moderate note"]')).toBeNull();
     expect(el.querySelector('[title="Delete note"]')).not.toBeNull();
     fixture.componentRef.setInput('isSharedView', true);
     fixture.detectChanges();

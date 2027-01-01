@@ -9,8 +9,9 @@ administrator's attention without changing how others see those entries.
 
 ### Requirement: Report a public entry
 
-Signed-in users SHALL have a Report action on ordinary public bookmark and
-note lists and details, not on private entries or share-link views. The
+Signed-in users SHALL have a Report action on other users' entries in
+ordinary public bookmark and note lists and details, not on their own or
+private entries or share-link views. The
 dialog SHALL require a reason, allow optional plain-text details and say
 that an administrator will review the report. It SHALL distinguish success
 from failure and allow cancellation without submitting.
@@ -30,6 +31,12 @@ from failure and allow cancellation without submitting.
 - **WHEN** a guest visits public content or a signed-in user opens a private
   entry or follows a share link
 - **THEN** the entry offers no Report action in that view
+
+#### Scenario: Own entry
+- **WHEN** a user, including an administrator, views their own public entry
+  on an ordinary card or details page
+- **THEN** it offers no Report action, since they can edit, unpublish or
+  delete it themselves
 
 ### Requirement: Authenticated report submission
 

@@ -156,5 +156,7 @@
   repetition, badges and a new decision after republication. Check with
   Vitest that the edit form keeps the notice and a failed save does not
   hide it. Document the route in OpenAPI and the record in the privacy text.
-- [ ] 7.6 When archiving, remove "and administrators" from the Purpose of
+- [x] 7.6 Hide Report on the user's own entries. Check both types with
+  Vitest, for admin owners and for entries without a recorded owner.
+- [ ] 7.7 When archiving, remove "and administrators" from the Purpose of
   `bookmark-quick-delete`; a delta cannot change it. Verify by reading it.

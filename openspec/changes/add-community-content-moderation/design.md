@@ -175,6 +175,10 @@ clients that omit it are not protected.
 
 ### 6. Keep reporting separate from the shared decision dialog
 
+Hide Report on the user's own cards; they can fix or withdraw the entry
+themselves. Do not reject such a report in the API: it is harmless, and an
+admin may flag their own entry from the dashboard for a second opinion.
+
 Use a shared dialog from `bookmark-list-element`, `note-details` and
 admin Public content. Check authenticated state, public visibility and
 non-shared view explicitly. Display spam or advertising separately from
