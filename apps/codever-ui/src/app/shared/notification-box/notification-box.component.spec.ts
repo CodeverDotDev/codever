@@ -1,6 +1,7 @@
 import { TestBed } from '@angular/core/testing';
 import { Router } from '@angular/router';
-import { describe, expect, it, vi } from 'vitest';
+import DOMPurify from 'dompurify';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { MarkdownService } from '../../core/markdown/markdown.service';
 import { NotificationBoxComponent } from './notification-box.component';
@@ -26,6 +27,18 @@ const click = (link: HTMLElement, init: MouseEventInit = {}) => {
 };
 
 describe('NotificationBoxComponent', () => {
+  // The desktop app changes all links with a hook. Its tests share the sanitizer
+  // with this one, depending on the order, but the web app never has the hook.
+  let desktopHook: ReturnType<typeof DOMPurify.removeHook>;
+  beforeEach(() => {
+    desktopHook = DOMPurify.removeHook('afterSanitizeAttributes');
+  });
+  afterEach(() => {
+    if (desktopHook) {
+      DOMPurify.addHook('afterSanitizeAttributes', desktopHook as never);
+    }
+  });
+
   it('formats Markdown, shows the title as text and removes scripts', () => {
     const { element } = render(
       '**Bold** <script>alert(1)</script><img src="x" onerror="alert(1)">' +
