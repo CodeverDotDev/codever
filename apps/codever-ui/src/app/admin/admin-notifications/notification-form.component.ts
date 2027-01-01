@@ -1,12 +1,12 @@
+import { Component, computed, input, linkedSignal, output } from '@angular/core';
 import {
-  ChangeDetectionStrategy,
-  Component,
-  EventEmitter,
-  Input,
-  OnInit,
-  Output,
-} from '@angular/core';
-import { FormsModule } from '@angular/forms';
+  disabled,
+  form,
+  FormField,
+  FormRoot,
+  SchemaPath,
+  validate,
+} from '@angular/forms/signals';
 
 import {
   AdminNotification,
@@ -28,65 +28,85 @@ const toLocalInput = (iso: string | null): string => {
   return local.toISOString().slice(0, 16);
 };
 
+interface NotificationFormModel {
+  title: string;
+  text: string;
+  audience: NotificationAudience;
+  /** Local time of the datetime-local input, or empty. */
+  end: string;
+}
+
+const toModel = (notification?: AdminNotification): NotificationFormModel => ({
+  title: notification?.title ?? '',
+  text: notification?.text ?? '',
+  audience: notification?.audience ?? 'existing',
+  end: toLocalInput(notification?.endsAt ?? null),
+});
+
+/**
+ * Like the API, counts after trimming. maxLength() would also set the native
+ * attribute, which cuts off pasted text without telling the user.
+ */
+const trimmedLength = (path: SchemaPath<string>, max: number): void =>
+  validate(path, ({ value }) => {
+    const { length } = value().trim();
+    return length > 0 && length <= max
+      ? null
+      : { kind: 'trimmedLength', message: `Enter 1 to ${max} characters` };
+  });
+
 /** Writes a draft or corrects a published notification, with a preview. */
 @Component({
   selector: 'app-notification-form',
   templateUrl: './notification-form.component.html',
-  changeDetection: ChangeDetectionStrategy.Eager,
-  imports: [FormsModule, NotificationBoxComponent],
+  imports: [FormField, FormRoot, NotificationBoxComponent],
 })
-export class NotificationFormComponent implements OnInit {
+export class NotificationFormComponent {
   /** Missing for a new notification. */
-  @Input() notification?: AdminNotification;
-  @Input() saving = false;
-  @Input() error = '';
-  @Output() readonly saved = new EventEmitter<AdminNotificationInput>();
-  @Output() readonly cancelled = new EventEmitter<void>();
+  readonly notification = input<AdminNotification>();
+  readonly saving = input(false);
+  readonly error = input('');
+  readonly saved = output<AdminNotificationInput>();
+  readonly cancelled = output<void>();
 
-  readonly maxTitle = MAX_TITLE_LENGTH;
-  readonly maxText = MAX_TEXT_LENGTH;
+  protected readonly maxTitle = MAX_TITLE_LENGTH;
+  protected readonly maxText = MAX_TEXT_LENGTH;
 
-  title = '';
-  text = '';
-  audience: NotificationAudience = 'existing';
-  end = '';
-
-  ngOnInit(): void {
-    if (this.notification) {
-      const { title, text, audience, endsAt } = this.notification;
-      this.title = title;
-      this.text = text;
-      this.audience = audience;
-      this.end = toLocalInput(endsAt);
-    }
-  }
-
-  get published(): boolean {
-    return this.notification?.status === 'published';
-  }
-
-  get heading(): string {
-    if (!this.notification) {
+  protected readonly published = computed(
+    () => this.notification()?.status === 'published'
+  );
+  protected readonly heading = computed(() => {
+    if (!this.notification()) {
       return 'New notification';
     }
-    return this.published ? 'Correct published notification' : 'Edit draft';
-  }
+    return this.published() ? 'Correct published notification' : 'Edit draft';
+  });
 
-  get valid(): boolean {
-    const title = this.title.trim().length;
-    const text = this.text.trim().length;
-    return title > 0 && title <= this.maxTitle && text > 0 && text <= this.maxText;
-  }
+  private readonly model = linkedSignal(() => toModel(this.notification()));
+  protected readonly form = form(
+    this.model,
+    (path) => {
+      trimmedLength(path.title, MAX_TITLE_LENGTH);
+      trimmedLength(path.text, MAX_TEXT_LENGTH);
+      disabled(path.audience, { when: () => this.published() });
+    },
+    { submission: { action: async () => this.save() } }
+  );
 
-  save(): void {
-    if (!this.valid || this.saving) {
+  protected readonly titleLength = computed(() => this.model().title.trim().length);
+  protected readonly textLength = computed(() => this.model().text.trim().length);
+
+  /** Runs only if the form is valid. The parent saves and reports errors. */
+  private save(): void {
+    if (this.saving()) {
       return;
     }
+    const { title, text, audience, end } = this.model();
     this.saved.emit({
-      title: this.title.trim(),
-      text: this.text.trim(),
-      audience: this.audience,
-      endsAt: this.end ? new Date(this.end).toISOString() : null,
+      title: title.trim(),
+      text: text.trim(),
+      audience,
+      endsAt: end ? new Date(end).toISOString() : null,
     });
   }
 }

@@ -119,6 +119,16 @@ describe('AdminNotificationsComponent', () => {
     expect(service.list).toHaveBeenCalledTimes(2);
   });
 
+  it('keeps text over the limit, so that nothing is cut off silently', async () => {
+    const { element, click, set } = await setup([]);
+    await click('.new-notification');
+    await set('#notificationText', 'x'.repeat(2001));
+    const text = element.querySelector<HTMLTextAreaElement>('#notificationText');
+    expect(text.value).toHaveLength(2001);
+    expect(text.hasAttribute('maxlength')).toBe(false);
+    expect(element.querySelector('.text-danger').textContent).toContain('2001/2000');
+  });
+
   it('corrects a published notification without changing its audience', async () => {
     const endsAt = new Date('2027-02-01T18:30').toISOString();
     const { element, service, click, set } = await setup([
