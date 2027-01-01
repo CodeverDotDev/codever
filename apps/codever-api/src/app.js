@@ -30,6 +30,7 @@ const ModerationConflictError = require('./error/moderation-conflict.error');
 const EntryNotPublicError = require('./error/entry-not-public.error');
 const ReportRateLimitError = require('./error/report-rate-limit.error');
 const LinkCheckConflictError = require('./error/link-check-conflict.error');
+const NotificationConflictError = require('./error/notification-conflict.error');
 const CopyableFieldsConflictError = require('./error/copyable-fields-conflict.error');
 const handleTermsNotAcceptedError = require('./error/terms-not-accepted.handler');
 const UseridValidationError = require('./routes/users/userid-validation.error');
@@ -237,6 +238,16 @@ app.use(function handleShareLinkConflictError(error, req, res, next) {
 
 app.use(function handleLinkCheckConflictError(error, req, res, next) {
   if (error instanceof LinkCheckConflictError) {
+    return res.status(HttpStatus.CONFLICT).json({
+      httpStatus: HttpStatus.CONFLICT,
+      message: error.message,
+    });
+  }
+  next(error);
+});
+
+app.use(function handleNotificationConflictError(error, req, res, next) {
+  if (error instanceof NotificationConflictError) {
     return res.status(HttpStatus.CONFLICT).json({
       httpStatus: HttpStatus.CONFLICT,
       message: error.message,

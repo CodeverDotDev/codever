@@ -20,7 +20,7 @@ export interface UserData {
   showAllPublicInFeed?: boolean;
   enableLocalStorage?: boolean;
   welcomeAck?: boolean; // acknowledges the welcome dialog
-  acknowledgedNotifications?: string[]; // keys of acknowledged notifications
+  acknowledgedNotifications?: string[]; // ids of dismissed notifications
 }
 
 export type FavoriteResourceType = 'bookmark' | 'note';

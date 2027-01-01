@@ -14,6 +14,7 @@ const Keycloak = require('keycloak-connect');
 const browserBookmarksImportService = require('./browser-bookmarks-import.service');
 
 const UserDataService = require('./user-data.service');
+const UserNotificationsService = require('./user-notifications.service');
 const PersonalSearchService = require('./personal-search.service');
 const AiAssistantService = require('../ai/assistant.service');
 const FeatureToggleService = require('../../common/feature-toggle.service');
@@ -587,8 +588,23 @@ usersRouter.patch(
   }
 );
 
+/* GET the published notifications the user has not dismissed */
+usersRouter.get(
+  '/:userId/notifications',
+  keycloak.protect(),
+  async (request, response) => {
+    userIdTokenValidator.validateUserId(request);
+    const items = await UserNotificationsService.getNotifications(
+      request.params.userId
+    );
+
+    response.set('Cache-Control', 'no-store');
+    return response.status(HttpStatus.OK).json({ items });
+  }
+);
+
 /*
- * Acknowledge a generic notification by key
+ * Acknowledge (dismiss) a notification; the key is its id
  */
 usersRouter.patch(
   '/:userId/acknowledge-notification/:notificationKey',

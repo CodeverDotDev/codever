@@ -1,8 +1,16 @@
 const mongoose = require('mongoose');
 const Schema = mongoose.Schema;
 
-const AUDIT_ACTIONS = ['unpublish', 'delete', 'restore', 'update-link'];
-const AUDIT_TARGET_TYPES = ['bookmark', 'note'];
+const AUDIT_ACTIONS = [
+  'unpublish',
+  'delete',
+  'restore',
+  'update-link',
+  'publish-notification',
+  'update-notification',
+  'withdraw-notification',
+];
+const AUDIT_TARGET_TYPES = ['bookmark', 'note', 'notification'];
 
 /**
  * One moderation action done by an administrator. Kept permanently; only a
@@ -13,7 +21,7 @@ const adminAuditEntrySchema = new Schema(
     action: { type: String, enum: AUDIT_ACTIONS, required: true },
     targetType: { type: String, enum: AUDIT_TARGET_TYPES, required: true },
     targetId: { type: String, required: true },
-    ownerId: String,
+    ownerId: String, // not for notifications
     adminId: { type: String, required: true },
     adminName: String,
     summary: {

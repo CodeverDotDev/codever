@@ -1,0 +1,13 @@
+.notification-text {
+  overflow-wrap: anywhere;
+}
+
+:host ::ng-deep .notification-text {
+  img {
+    max-width: 100%;
+  }
+
+  > :last-child {
+    margin-bottom: 0.75rem;
+  }
+}

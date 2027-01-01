@@ -42,7 +42,7 @@ const renderSidebar = (keycloak: Partial<Keycloak>) => {
         provide: UserDataStore,
         useValue: {
           getUserData$: () =>
-            of({ welcomeAck: true, acknowledgedNotifications: ['whats-new'] }),
+            of({ welcomeAck: true }),
         },
       },
       { provide: UserDataHistoryStore, useValue: {} },

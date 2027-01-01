@@ -1,0 +1,93 @@
+<p class="small text-body-secondary">
+  Messages to signed-in users, shown at the top of every page until they choose Got it.
+</p>
+
+@if (notice) {
+  <div class="alert alert-danger small" role="alert">{{ notice }}</div>
+}
+
+@if (formOpen) {
+  <app-notification-form
+    [notification]="edited"
+    [saving]="busy"
+    [error]="formError"
+    (saved)="save($event)"
+    (cancelled)="closeForm()"
+  />
+} @else {
+  <button type="button" class="btn btn-primary btn-sm mb-3 new-notification" (click)="openForm()">
+    <i class="fas fa-plus" aria-hidden="true"></i> New notification
+  </button>
+}
+
+<div class="table-responsive">
+  <table class="table table-sm align-middle">
+    <thead>
+      <tr>
+        <th scope="col">Title</th>
+        <th scope="col">Status</th>
+        <th scope="col">Audience</th>
+        <th scope="col">Published</th>
+        <th scope="col">End</th>
+        <th scope="col" class="text-end"></th>
+      </tr>
+    </thead>
+    <tbody>
+      @for (notification of items; track notification.id) {
+        <tr class="notification-row">
+          <td>{{ notification.title }}</td>
+          <td>
+            <span class="badge" [class]="badges[notification.status]">{{ notification.status }}</span>
+          </td>
+          <td class="small">{{ audiences[notification.audience] }}</td>
+          <td class="small text-nowrap">{{ notification.publishedAt | date: 'short' }}</td>
+          <td class="small text-nowrap">{{ notification.endsAt | date: 'short' }}</td>
+          <td class="text-end text-nowrap">
+            @if (notification.status === 'draft' || notification.status === 'published') {
+              <button type="button" class="btn btn-outline-secondary btn-sm edit-notification"
+                [disabled]="busy || formOpen" (click)="openForm(notification)">
+                {{ notification.status === 'draft' ? 'Edit' : 'Correct' }}
+              </button>
+            }
+            @if (notification.status === 'draft') {
+              <button type="button" class="btn btn-outline-primary btn-sm ms-1 publish-notification"
+                [disabled]="busy || formOpen" (click)="publish(notification)">
+                Publish
+              </button>
+              <button type="button" class="btn btn-outline-danger btn-sm ms-1 delete-notification"
+                [disabled]="busy || formOpen" (click)="delete(notification)">
+                Delete
+              </button>
+            }
+            @if (notification.status === 'published') {
+              <button type="button" class="btn btn-outline-warning btn-sm ms-1 withdraw-notification"
+                [disabled]="busy || formOpen" (click)="withdraw(notification)">
+                Withdraw
+              </button>
+            }
+          </td>
+        </tr>
+      } @empty {
+        <tr>
+          <td colspan="6" class="text-body-secondary small">
+            {{ loading ? 'Loading…' : 'No notifications yet.' }}
+          </td>
+        </tr>
+      }
+    </tbody>
+  </table>
+</div>
+
+@if (total > pageSize) {
+  <nav class="d-flex gap-2" aria-label="Notification pages">
+    <button type="button" class="btn btn-outline-secondary btn-sm"
+      [disabled]="page <= 1 || loading" (click)="goToPage(page - 1)">
+      Previous
+    </button>
+    <span class="small align-self-center">Page {{ page }}</span>
+    <button type="button" class="btn btn-outline-secondary btn-sm"
+      [disabled]="page * pageSize >= total || loading" (click)="goToPage(page + 1)">
+      Next
+    </button>
+  </nav>
+}

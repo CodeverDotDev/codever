@@ -9,7 +9,7 @@ import { AdminService } from '../../core/admin/admin.service';
 import {
   AdminAuditAction,
   AdminAuditEntry,
-  AdminEntryType,
+  AdminAuditType,
 } from '../../core/admin/admin.model';
 import {
   AdminConfirmDialogComponent,
@@ -29,8 +29,14 @@ export class AdminAuditLogComponent implements OnInit {
   readonly pageSize = AUDIT_PAGE_SIZE;
 
   action: '' | AdminAuditAction = '';
-  type: '' | AdminEntryType = '';
+  type: '' | AdminAuditType = '';
   page = 1;
+
+  readonly icons: Record<AdminAuditType, string> = {
+    bookmark: 'fas fa-bookmark',
+    note: 'fas fa-sticky-note',
+    notification: 'fas fa-bullhorn',
+  };
 
   entries: AdminAuditEntry[] = [];
   loading = false;

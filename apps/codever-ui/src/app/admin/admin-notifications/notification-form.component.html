@@ -1,0 +1,90 @@
+<form class="border rounded p-3 mb-3 notification-form" (ngSubmit)="save()">
+  <h2 class="h5">{{ heading }}</h2>
+  @if (published) {
+    <p class="small mb-2 correction-hint">
+      Users who already dismissed this notification won't see it again. For news that
+      everybody must see, publish a new notification.
+    </p>
+  }
+
+  <label class="form-label" for="notificationTitleInput">Title</label>
+  <input
+    class="form-control"
+    id="notificationTitleInput"
+    name="title"
+    [(ngModel)]="title"
+  />
+  <div class="small mb-2" [class.text-danger]="title.trim().length > maxTitle">
+    {{ title.trim().length }}/{{ maxTitle }} characters
+  </div>
+
+  <label class="form-label" for="notificationText">Text (Markdown)</label>
+  <textarea
+    class="form-control"
+    id="notificationText"
+    name="text"
+    rows="6"
+    [(ngModel)]="text"
+  ></textarea>
+  <div class="small mb-2" [class.text-danger]="text.trim().length > maxText">
+    {{ text.trim().length }}/{{ maxText }} characters
+  </div>
+
+  <div class="row g-3 mb-3">
+    <div class="col-md-6">
+      <label class="form-label" for="notificationAudience">Audience</label>
+      <select
+        class="form-select"
+        id="notificationAudience"
+        name="audience"
+        [disabled]="published"
+        [(ngModel)]="audience"
+      >
+        <option value="existing">Existing users</option>
+        <option value="all">All users, including new ones</option>
+      </select>
+      <div class="form-text">
+        @if (published) {
+          The audience can't be changed after publication.
+        } @else if (audience === 'existing') {
+          Users who register after the publication won't see it.
+        } @else {
+          Users who register later see it too, as long as it is published.
+        }
+      </div>
+    </div>
+    <div class="col-md-6">
+      <label class="form-label" for="notificationEnd">End (optional)</label>
+      <input
+        class="form-control"
+        id="notificationEnd"
+        name="end"
+        type="datetime-local"
+        [(ngModel)]="end"
+      />
+      <div class="form-text">Not shown after this time. It can't be published again.</div>
+    </div>
+  </div>
+
+  @if (title.trim() || text.trim()) {
+    <h3 class="h6">Preview</h3>
+    <app-notification-box [title]="title" [text]="text" [preview]="true">
+      <button type="button" class="btn btn-primary btn-sm" disabled>
+        Got it <i class="fas fa-check-circle" aria-hidden="true"></i>
+      </button>
+    </app-notification-box>
+  }
+
+  @if (error) {
+    <div class="alert alert-danger small" role="alert">{{ error }}</div>
+  }
+
+  <button type="submit" class="btn btn-primary btn-sm me-2 save-notification"
+    [disabled]="!valid || saving">
+    {{ saving ? 'Saving…' : published ? 'Save correction' : 'Save draft' }}
+  </button>
+  <button type="button" class="btn btn-secondary btn-sm cancel-form"
+    [disabled]="saving" (click)="cancelled.emit()">
+    Cancel
+  </button>
+</form>

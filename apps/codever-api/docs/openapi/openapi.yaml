@@ -1659,6 +1659,69 @@ paths:
         500:
           $ref: '#/components/responses/InternalServerError'
 
+  /personal/users/{userId}/notifications:
+    get:
+      operationId: get-user-notifications
+      summary: Published notifications the user has not dismissed, oldest first
+      description: >-
+        Notifications for existing users are only returned to accounts created
+        before the publication.
+      tags:
+        - user-data
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+      responses:
+        200:
+          description: OK
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      type: object
+                      properties:
+                        id:
+                          type: string
+                        title:
+                          type: string
+                        text:
+                          type: string
+                          description: Markdown
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+  /personal/users/{userId}/acknowledge-notification/{notificationKey}:
+    patch:
+      operationId: acknowledge-notification
+      summary: Dismiss a notification on all devices of the user
+      tags:
+        - user-data
+      parameters:
+        - $ref: '#/components/parameters/userIdPathParam'
+        - name: notificationKey
+          in: path
+          required: true
+          description: id of the notification
+          schema:
+            type: string
+      responses:
+        200:
+          description: Dismissed
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  acknowledgedNotification:
+                    type: string
+        401:
+          $ref: '#/components/responses/UnauthorizedError'
+        403:
+          $ref: '#/components/responses/TermsNotAcceptedError'
   /personal/users/{userId}/history:
     description: |
       Returns latest bookmarks accessed, created or updated by the user
@@ -2501,6 +2564,171 @@ paths:
           $ref: '#/components/responses/ValidationError'
         403:
           $ref: '#/components/responses/ForbiddenError'
+  /admin/notifications:
+    get:
+      operationId: list-notifications
+      summary: Notifications with their status, newest first (admin only)
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/pageQueryParam'
+        - $ref: '#/components/parameters/limitQueryParam'
+      responses:
+        200:
+          description: One page of notifications
+          content:
+            application/json:
+              schema:
+                type: object
+                properties:
+                  items:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/Notification'
+                  page:
+                    type: integer
+                  limit:
+                    type: integer
+                  total:
+                    type: integer
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+    post:
+      operationId: create-notification
+      summary: Create a draft (admin only)
+      tags:
+        - admin
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationInput'
+      responses:
+        201:
+          description: Draft created
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+  /admin/notifications/{notificationId}:
+    put:
+      operationId: update-notification
+      summary: Change a draft or correct a published notification (admin only)
+      description: >-
+        After publication the audience is fixed, and users who dismissed the
+        notification don't see it again. Corrections are recorded in the audit
+        log. Ended and withdrawn notifications can't be changed.
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/notificationIdPathParam'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/NotificationInput'
+      responses:
+        200:
+          description: Changed
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: The status of the notification doesn't allow this
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
+    delete:
+      operationId: delete-notification
+      summary: Delete a draft (admin only)
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/notificationIdPathParam'
+      responses:
+        204:
+          description: Deleted
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: The status of the notification doesn't allow this
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
+  /admin/notifications/{notificationId}/publish:
+    post:
+      operationId: publish-notification
+      summary: Publish a draft (admin only)
+      description: >-
+        Users of its audience see it from their next page load. Fails with 400
+        when its end is in the past.
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/notificationIdPathParam'
+      responses:
+        200:
+          description: Published
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        400:
+          $ref: '#/components/responses/ValidationError'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: The status of the notification doesn't allow this
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
+  /admin/notifications/{notificationId}/withdraw:
+    post:
+      operationId: withdraw-notification
+      summary: Withdraw a published notification (admin only)
+      description: >-
+        It can't be published again.
+      tags:
+        - admin
+      parameters:
+        - $ref: '#/components/parameters/notificationIdPathParam'
+      responses:
+        200:
+          description: Withdrawn
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/Notification'
+        403:
+          $ref: '#/components/responses/ForbiddenError'
+        404:
+          $ref: '#/components/responses/NotFoundError'
+        409:
+          description: The status of the notification doesn't allow this
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/BasicErrorModel'
   /admin/audit-log:
     get:
       operationId: get-admin-audit-log
@@ -2513,13 +2741,14 @@ paths:
           required: false
           schema:
             type: string
-            enum: [unpublish, delete, restore, update-link]
+            enum: [unpublish, delete, restore, update-link, publish-notification,
+              update-notification, withdraw-notification]
         - name: type
           in: query
           required: false
           schema:
             type: string
-            enum: [bookmark, note]
+            enum: [bookmark, note, notification]
         - $ref: '#/components/parameters/pageQueryParam'
         - $ref: '#/components/parameters/limitQueryParam'
       responses:
@@ -3199,6 +3428,64 @@ components:
                 type: string
               publicEntries:
                 type: integer
+    NotificationInput:
+      type: object
+      additionalProperties: false
+      required: [title, text]
+      properties:
+        title:
+          type: string
+          minLength: 1
+          maxLength: 120
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+          description: Markdown
+        audience:
+          type: string
+          enum: [existing, all]
+          default: existing
+          description: existing - only users whose account is older than the
+            publication
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+    Notification:
+      type: object
+      properties:
+        id:
+          type: string
+        title:
+          type: string
+        text:
+          type: string
+          description: Markdown
+        audience:
+          type: string
+          enum: [existing, all]
+        status:
+          type: string
+          enum: [draft, published, ended, withdrawn]
+        endsAt:
+          type: string
+          format: date-time
+          nullable: true
+        publishedAt:
+          type: string
+          format: date-time
+          nullable: true
+        withdrawnAt:
+          type: string
+          format: date-time
+          nullable: true
+        createdAt:
+          type: string
+          format: date-time
+        updatedAt:
+          type: string
+          format: date-time
     AdminAuditEntry:
       type: object
       properties:
@@ -3206,10 +3493,11 @@ components:
           type: string
         action:
           type: string
-          enum: [unpublish, delete, restore, update-link]
+          enum: [unpublish, delete, restore, update-link, publish-notification,
+            update-notification, withdraw-notification]
         targetType:
           type: string
-          enum: [bookmark, note]
+          enum: [bookmark, note, notification]
         targetId:
           type: string
         ownerId:
@@ -3867,6 +4155,12 @@ components:
         enum: [bookmark, note]
     shareResourceIdPathParam:
       name: resourceId
+      in: path
+      required: true
+      schema:
+        type: string
+    notificationIdPathParam:
+      name: notificationId
       in: path
       required: true
       schema:

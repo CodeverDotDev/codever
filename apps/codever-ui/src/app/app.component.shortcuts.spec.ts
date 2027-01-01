@@ -71,7 +71,6 @@ describe('AppComponent quick-access shortcuts', () => {
           useValue: {
             loadInitialUserDataFromDb: () => of(undefined),
             getUserData$: () => of({ acknowledgedNotifications: [] }),
-            acknowledgeNotification$: () => undefined,
             updateWelcomeAcknowledge$: () => undefined,
           },
         },

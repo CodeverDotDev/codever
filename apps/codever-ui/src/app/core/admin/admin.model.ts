@@ -1,11 +1,15 @@
 import { LinkCheckResultValue } from '../model/link-check';
 
 export type AdminEntryType = 'bookmark' | 'note';
+export type AdminAuditType = AdminEntryType | 'notification';
 export type AdminAuditAction =
   | 'unpublish'
   | 'delete'
   | 'restore'
-  | 'update-link';
+  | 'update-link'
+  | 'publish-notification'
+  | 'update-notification'
+  | 'withdraw-notification';
 export type AdminBulkAction = 'unpublish' | 'delete';
 
 export interface AdminEntryRef {
@@ -64,7 +68,7 @@ export interface AdminBulkResult {
 export interface AdminAuditEntry {
   _id: string;
   action: AdminAuditAction;
-  targetType: AdminEntryType;
+  targetType: AdminAuditType;
   targetId: string;
   ownerId?: string;
   adminId: string;
@@ -78,7 +82,7 @@ export interface AdminAuditEntry {
 
 export interface AdminAuditLogQuery {
   action?: AdminAuditAction;
-  type?: AdminEntryType;
+  type?: AdminAuditType;
   page: number;
   limit: number;
 }

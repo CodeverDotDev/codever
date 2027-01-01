@@ -1,0 +1,15 @@
+@if (current(); as notification) {
+  <app-notification-box [title]="notification.title" [text]="notification.text">
+    @if (failed()) {
+      <p class="text-danger mb-2" role="alert">This could not be saved. Please try again.</p>
+    }
+    <button
+      type="button"
+      class="btn btn-primary btn-sm"
+      [disabled]="saving()"
+      (click)="dismiss(notification)"
+    >
+      Got it <i class="fas fa-check-circle" aria-hidden="true"></i>
+    </button>
+  </app-notification-box>
+}

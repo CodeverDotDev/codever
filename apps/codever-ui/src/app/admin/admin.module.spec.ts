@@ -22,7 +22,7 @@ describe('admin routes', () => {
     expect(dashboard.data).toEqual({ roles: ['ROLE_ADMIN'] });
   });
 
-  it('opens the overview by default and has the five areas', () => {
+  it('opens the overview by default and has all areas', () => {
     const children = adminRoutes[0].children.map((child) => child.path);
 
     expect(adminRoutes[0].children[0]).toMatchObject({
@@ -35,6 +35,7 @@ describe('admin routes', () => {
       'public-content',
       'review-queue',
       'links',
+      'notifications',
       'audit-log',
     ]);
   });
@@ -51,7 +52,7 @@ describe('admin routes', () => {
     });
     const harness = await RouterTestingHarness.create('/admin');
     const tabs = harness.routeNativeElement.querySelectorAll('a.nav-link');
-    expect(tabs).toHaveLength(5);
+    expect(tabs).toHaveLength(6);
     expect(tabs[2].textContent.trim()).toBe('Review queue');
     expect(tabs[2].getAttribute('href')).toBe('/admin/review-queue');
   });
