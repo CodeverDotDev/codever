@@ -19,6 +19,7 @@ import { AsyncSearchResultListComponent } from '../shared/async-search-result-li
 
 @Component({ selector: 'app-async-search-result-list', template: '' })
 class SearchResultListStubComponent {
+  @Input() personalList: boolean;
   @Input() callerPagination: unknown;
   @Input() searchResults$: unknown;
   @Input() queryText: unknown;

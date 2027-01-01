@@ -1,7 +1,7 @@
 # Codever Privacy Policy
 
-**Version:** 2.0
-**Effective date:** 22 December 2026
+**Version:** 2.1
+**Effective date:** 1 January 2027
 
 ## 1. Who is responsible
 
@@ -77,7 +77,26 @@ time, the requested address, the referring page and your browser's user
 agent in access logs. Keycloak may record login events (time, IP address,
 type of event, errors).
 
+### Link checks
+
+We open the links of public bookmarks to find pages that moved or no longer
+exist, and store the result with the bookmark. The sites see our server's
+address, but not who saved the link. If an administrator's check updates a
+link, we record the old and the new link.
+
 ### Moderation records
+
+When you report a public entry, we record your account ID, the entry and
+version reported, the time, your reason and any details you provide. Only
+administrators can read report details. The review screen does not identify
+reporters. Please do not include personal information.
+
+We record the administrator, decision, time and internal rationale. If a
+moderator makes an entry private, its owner may see the reason and an
+optional message from the moderator, not the reports or internal rationale.
+This notice ends when the entry is published again or deleted, or when the
+case records expire, whichever comes first. The owner can hide it outside
+the edit form; we record when.
 
 If an administrator removes or restores public content, we record what was
 done, by which administrator, and when, and keep a copy of removed content
@@ -138,6 +157,7 @@ safeguards for any access from outside the EU.
 | Data | Kept for |
 | --- | --- |
 | Account, profile, content, activity | Until you delete it or your account is deleted |
+| Moderation cases, reports, decisions and messages to owners | 90 days after the case closes, separate from the permanent action log |
 | Removed public content (moderation) | 90 days after removal |
 | Access logs | 30 days |
 | Keycloak login events | 30 days |

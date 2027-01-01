@@ -14,6 +14,7 @@ import {
   HttpOptions,
 } from './cache/http-client-local-storage.service';
 import { localStorageKeys } from './model/localstorage.cache-keys';
+import { ifPublicParams, isEntryNotPublic } from './entry-not-public';
 
 @Injectable()
 export class PersonalBookmarksService {
@@ -139,17 +140,25 @@ export class PersonalBookmarksService {
       );
   }
 
-  updateBookmark(bookmark: Bookmark): Observable<any> {
+  /** @param wasPublic whether the page showed the bookmark as public before */
+  updateBookmark(bookmark: Bookmark, wasPublic = false): Observable<any> {
     return this.httpClient
       .put(
         `${this.personalBookmarksApiBaseUrl}/${bookmark.userId}/bookmarks/${bookmark._id}`,
         JSON.stringify(bookmark),
-        { headers: this.headers }
+        { headers: this.headers, params: ifPublicParams(bookmark, wasPublic) }
       )
       .pipe(
-        tap(() =>
-          this.httpClientLocalStorageService.invalidateEntryCaches('bookmark')
-        ),
+        tap({
+          next: () =>
+            this.httpClientLocalStorageService.invalidateEntryCaches('bookmark'),
+          error: (error) => {
+            // the cached copy still says public
+            if (isEntryNotPublic(error)) {
+              this.httpClientLocalStorageService.invalidateEntryCaches('bookmark');
+            }
+          },
+        }),
         shareReplay(1)
       );
   }

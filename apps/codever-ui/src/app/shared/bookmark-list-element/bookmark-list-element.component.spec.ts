@@ -3,11 +3,13 @@ import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
 import { ScrollStrategyOptions } from '@angular/cdk/overlay';
 import { waitForAsync, ComponentFixture, TestBed } from '@angular/core/testing';
-import { of, throwError } from 'rxjs';
+import { BehaviorSubject, of, throwError } from 'rxjs';
 import { Bookmark } from '../../core/model/bookmark';
 import { UserData } from '../../core/model/user-data';
 import { AuthenticationService } from '../../core/auth/authentication.service';
-import { AdminService } from '../../core/admin/admin.service';
+import { PersonalModerationService } from '../../core/personal-moderation.service';
+import { ModerationDecisionComponent } from '../moderation-decision/moderation-decision.component';
+import { ReportDialogComponent } from '../report-dialog/report-dialog.component';
 import { PersonalBookmarksService } from '../../core/personal-bookmarks.service';
 import { UserDataService } from '../../core/user-data.service';
 import { DeleteNotificationService } from '../../core/notifications/delete-notification.service';
@@ -42,7 +44,8 @@ describe('BookmarkListElementComponent', () => {
   let personalBookmarksService: {
     deleteBookmark: ReturnType<typeof vi.fn>;
   };
-  let adminService: { deleteBookmark: ReturnType<typeof vi.fn> };
+  let identity: BehaviorSubject<{ sub: string }>;
+  let notice: ReturnType<typeof vi.fn>;
   let deleteNotificationService: {
     showSuccessNotification: ReturnType<typeof vi.fn>;
     showErrorNotification: ReturnType<typeof vi.fn>;
@@ -75,9 +78,8 @@ describe('BookmarkListElementComponent', () => {
     personalBookmarksService = {
       deleteBookmark: vi.fn().mockReturnValue(of(undefined)),
     };
-    adminService = {
-      deleteBookmark: vi.fn().mockReturnValue(of(undefined)),
-    };
+    identity = new BehaviorSubject({ sub: 'owner' });
+    notice = vi.fn().mockReturnValue(of({ reason: 'spam', ownerMessage: 'Check the URL' }));
     deleteNotificationService = {
       showSuccessNotification: vi.fn(),
       showErrorNotification: vi.fn(),
@@ -111,10 +113,10 @@ describe('BookmarkListElementComponent', () => {
         { provide: AuthenticationService, useValue: authService },
         {
           provide: UserInfoStore,
-          useValue: { getUserInfoOidc$: () => of({ sub: 'owner' }) },
+          useValue: { getUserInfoOidc$: () => identity },
         },
         { provide: UserDataStore, useValue: userDataStore },
-        { provide: AdminService, useValue: adminService },
+        { provide: PersonalModerationService, useValue: { notice } },
         { provide: PersonalBookmarksService, useValue: personalBookmarksService },
         { provide: PersonalNotesService, useValue: {} },
         { provide: DeleteNotificationService, useValue: deleteNotificationService },
@@ -208,6 +210,7 @@ describe('BookmarkListElementComponent', () => {
     fixture.componentRef.setInput('bookmark', bookmark);
     fixture.componentRef.setInput('userData$', of(null));
     fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('app-entry-review-actions')).toBeNull();
 
     const button: HTMLButtonElement =
       fixture.nativeElement.querySelector('.favorite-star-toggle');
@@ -269,31 +272,76 @@ describe('BookmarkListElementComponent', () => {
     expect(navigate).toHaveBeenCalledWith(['/']);
   });
 
-  it('navigates home after an administrator deletes a bookmark detail', () => {
+  it('requires a decision for someone else’s bookmark and never deletes the owner copy on unpublish', () => {
     authService.isUserInRole.mockReturnValue(true);
-    fixture.componentRef.setInput('isDetailsPage', true);
     const otherUsersBookmark = { ...bookmark, userId: 'another-owner' };
-    const navigate = vi.spyOn(TestBed.inject(Router), 'navigate');
-
+    fixture.componentRef.setInput('bookmark', otherUsersBookmark);
+    fixture.detectChanges();
+    expect(fixture.nativeElement.querySelector('[title^="Edit bookmark"], [title="Delete bookmark"]')).toBeNull();
     fixture.componentInstance.deleteBookmark(otherUsersBookmark);
-
-    expect(adminService.deleteBookmark).toHaveBeenCalledWith(otherUsersBookmark);
-    expect(userDataStore.removeFromStoresAtDeletion).toHaveBeenCalledWith(
-      otherUsersBookmark
-    );
-    expect(navigate).toHaveBeenCalledWith(['/']);
+    expect(personalBookmarksService.deleteBookmark).not.toHaveBeenCalled();
+    const removed = vi.fn();
+    fixture.componentInstance.publicEntryRemoved.subscribe(removed);
+    deleteDialogResult = 'unpublish';
+    fixture.nativeElement.querySelector('[title="Moderate bookmark"]').click();
+    expect(dialog.open).toHaveBeenCalledExactlyOnceWith(ModerationDecisionComponent,
+      expect.objectContaining({ data: { type: 'bookmark', id: bookmark._id } }));
+    expect(removed).toHaveBeenCalledWith({ type: 'bookmark', id: bookmark._id, action: 'unpublish' });
+    expect(feedStore.removeFromFeedBookmarks).toHaveBeenCalledWith(otherUsersBookmark);
+    expect(publicBookmarksStore.removeBookmarkFromPublicStore).toHaveBeenCalledWith(otherUsersBookmark);
+    expect(userDataStore.removeFromStoresAtDeletion).not.toHaveBeenCalled();
+    expect(myBookmarksStore.removeFromStoresAtDeletion).not.toHaveBeenCalled();
   });
 
-  it('hides the delete action from users who are not owners or admins', () => {
-    fixture.componentRef.setInput(
-      'userData$',
-      of({ ...userData, userId: 'another-user' })
-    );
+  it('requires resolved identities for management and offers Report to signed-in readers', () => {
+    const el = fixture.nativeElement;
+    expect(el.querySelector('[title="Report bookmark"]')).toBeNull(); // the owner
+    identity.next({ sub: 'another-user' });
     fixture.detectChanges();
+    expect(el.querySelector('[title="Delete bookmark"], [title="Moderate bookmark"]')).toBeNull();
+    el.querySelector('[title="Report bookmark"]').click();
+    expect(dialog.open).toHaveBeenCalledWith(ReportDialogComponent,
+      expect.objectContaining({ data: { type: 'bookmark', id: bookmark._id } }));
+    authService.isUserInRole.mockReturnValue(true);
+    identity.next({ sub: null });
+    fixture.detectChanges();
+    expect(el.querySelector('app-entry-review-actions, [title="Delete bookmark"]')).toBeNull();
+    identity.next({ sub: 'admin' });
+    fixture.componentRef.setInput('bookmark', { ...bookmark, userId: undefined });
+    fixture.detectChanges();
+    expect(el.querySelector('[title="Moderate bookmark"], [title="Delete bookmark"]')).toBeNull();
+    expect(el.querySelector('[title="Report bookmark"]')).not.toBeNull();
+    fixture.componentRef.setInput('bookmark', { ...bookmark, public: false });
+    fixture.detectChanges();
+    expect(el.querySelector('app-entry-review-actions, [title="Delete bookmark"]')).toBeNull();
+    expect(notice).not.toHaveBeenCalled();
+  });
 
-    expect(
-      fixture.nativeElement.querySelector('[title="Delete bookmark"]')
-    ).toBeNull();
+  it('keeps personal actions for admin owners and fetches notices only on private owner details', () => {
+    authService.isUserInRole.mockReturnValue(true);
+    fixture.componentRef.setInput('isDetailsPage', true);
+    fixture.componentRef.setInput('userData$', undefined);
+    fixture.detectChanges();
+    const el = fixture.nativeElement;
+    expect(el.querySelector('[title="Report bookmark"], [title="Moderate bookmark"]')).toBeNull();
+    expect(el.querySelector('[title="Edit bookmark (e)"]')).not.toBeNull();
+    expect(el.querySelector('[title="Delete bookmark"]')).not.toBeNull();
+    fixture.componentRef.setInput('isPublicView', true);
+    fixture.componentRef.setInput('bookmark', { ...bookmark, public: false });
+    fixture.detectChanges();
+    expect(notice).not.toHaveBeenCalled();
+    fixture.componentRef.setInput('isPublicView', false);
+    fixture.detectChanges();
+    expect(el.textContent).toContain('Check the URL');
+    expect(el.querySelector('app-entry-review-actions')).toBeNull();
+    expect(el.querySelector('[title="Edit bookmark (e)"]')).not.toBeNull();
+    deleteDialogResult = 'DELETE_CONFIRMED';
+    vi.spyOn(TestBed.inject(Router), 'navigate').mockResolvedValue(true);
+    el.querySelector('[title="Delete bookmark"]').click();
+    expect(personalBookmarksService.deleteBookmark).toHaveBeenCalledOnce();
+    identity.next({ sub: 'reader' });
+    fixture.detectChanges();
+    expect(el.textContent).not.toContain('Check the URL');
   });
 
   const undoAction = () =>
@@ -326,6 +374,7 @@ describe('BookmarkListElementComponent', () => {
 
     const render = (isDetailsPage: boolean, userId: string | null) => {
       fixture.destroy();
+      identity.next({ sub: userId });
       fixture = TestBed.createComponent(BookmarkListElementComponent);
       fixture.componentRef.setInput('bookmark', bookmark);
       fixture.componentRef.setInput(
@@ -349,12 +398,14 @@ describe('BookmarkListElementComponent', () => {
       );
     });
 
-    it('opens the edit form for an administrator', () => {
+    it('does not edit another user’s bookmark even as an administrator', () => {
       authService.isUserInRole.mockReturnValue(true);
       const navigate = render(true, 'someone-else');
 
+      expect(pressE()).toBe(false);
+      expect(navigate).not.toHaveBeenCalled();
+      identity.next({ sub: 'owner' });
       expect(pressE()).toBe(true);
-      expect(navigate).toHaveBeenCalled();
     });
 
     it('does nothing for other users or signed-out visitors', () => {

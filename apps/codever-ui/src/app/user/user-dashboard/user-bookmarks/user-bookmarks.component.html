@@ -66,6 +66,7 @@
 @if (
   (userBookmarks$ | async) && (userBookmarks$ | async).length > 0) {
   <app-async-bookmark-list [bookmarks$]="userBookmarks$"
+    [personalList]="true"
     [userData$]="userData$"
     [callerPagination]="callerPaginationMyBookmarks"
     [currentPage]="currentPage"

@@ -1,3 +1,6 @@
+jest.mock('../../common/moderation/lifecycle.service', () => ({
+  closeTargets: jest.fn(), removed: jest.fn(),
+}));
 const leanExec = (result) => ({
   lean: () => ({ exec: () => Promise.resolve(result) }),
 });
@@ -308,6 +311,9 @@ describe('bulkModerate', () => {
       Array.from({ length: 101 }, () => ({ type: 'note', id: NOTE_ID })),
     ],
     ['unknown type', 'delete', [{ type: 'snippet', id: NOTE_ID }]],
+    ['type in an array', 'unpublish', [{ type: ['note'], id: NOTE_ID }]],
+    ['inherited property', 'delete', [{ type: 'constructor', id: NOTE_ID }]],
+    ['query operator', 'delete', [{ type: { $ne: '' }, id: NOTE_ID }]],
   ])('rejects %s before changing anything', async (name, action, entries) => {
     await expect(
       service.bulkModerate(action, entries, ADMIN)

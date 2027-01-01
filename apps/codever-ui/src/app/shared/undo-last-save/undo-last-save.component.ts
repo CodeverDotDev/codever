@@ -12,6 +12,7 @@ import { catchError, filter, switchMap } from 'rxjs/operators';
 import iziToast from 'izitoast';
 import { Bookmark } from '../../core/model/bookmark';
 import { Note } from '../../core/model/note';
+import { isEntryNotPublic } from '../../core/entry-not-public';
 import { PersonalBookmarksService } from '../../core/personal-bookmarks.service';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { UserDataStore } from '../../core/user/userdata.store';
@@ -33,6 +34,8 @@ export class UndoLastSaveComponent<T extends Bookmark | Note> {
   @Input({ required: true }) entryType!: UndoLastSaveEntryType;
   /** The entry as it was before the save. */
   @Input({ required: true }) before!: T;
+  /** Whether the page shows the saved entry as public. */
+  @Input() isPublic = false;
 
   /** Emits the entry after the save was undone. */
   @Output() undone = new EventEmitter<T>();
@@ -69,8 +72,9 @@ export class UndoLastSaveComponent<T extends Bookmark | Note> {
           this.changeDetectorRef.markForCheck();
           iziToast.error({
             title: 'Could not undo the last save',
-            message:
-              error?.status === 409
+            message: isEntryNotPublic(error)
+              ? 'This entry was made private after you saved it. Edit it instead.'
+              : error?.status === 409
                 ? 'Another user already has a public bookmark with this URL.'
                 : 'Please try again.',
           });
@@ -85,7 +89,7 @@ export class UndoLastSaveComponent<T extends Bookmark | Note> {
 
   private update(entry: T): Observable<T> {
     return this.entryType === 'bookmark'
-      ? this.personalBookmarksService.updateBookmark(entry as Bookmark)
-      : this.personalNotesService.updateNote(entry as Note);
+      ? this.personalBookmarksService.updateBookmark(entry as Bookmark, this.isPublic)
+      : this.personalNotesService.updateNote(entry as Note, this.isPublic);
   }
 }

@@ -1,0 +1,24 @@
+@if (notice$ | async; as notice) {
+  @if (notice === 'unavailable') {
+    <p class="text-body-secondary" role="status">Could not load moderation information.</p>
+  } @else if (!dismissible) {
+    <app-moderation-notice [notice]="notice" />
+  } @else if (!notice.acknowledged && dismissed() !== notice) {
+    <app-moderation-notice [notice]="notice">
+      <div class="mt-2">
+        <button
+          type="button"
+          class="btn btn-primary btn-sm"
+          title="Hide this notice. It stays in the edit form."
+          [disabled]="saving()"
+          (click)="dismiss(notice)"
+        >
+          Got it <i class="fas fa-check-circle" aria-hidden="true"></i>
+        </button>
+        @if (failed()) {
+          <span class="ms-2" role="alert">Could not hide this notice. Please try again.</span>
+        }
+      </div>
+    </app-moderation-notice>
+  }
+}

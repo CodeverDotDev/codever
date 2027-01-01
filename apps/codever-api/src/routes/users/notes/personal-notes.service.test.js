@@ -1,3 +1,6 @@
+jest.mock('../../../common/moderation/lifecycle.service', () => ({
+  visibilityChanged: jest.fn(), removed: jest.fn(),
+}));
 jest.mock('../../../model/note', () => {
   const Note = jest.fn();
   Note.find = jest.fn();

@@ -1,8 +1,14 @@
 @if (notes$ | async; as notes) {
   <div class="mt-2">
+    @let badges = personalList ? (notes | moderationBadges | async) : null;
+    @if (badges?.unavailable) {
+      <p role="status">Could not load moderation badges.</p>
+    }
     @for (note of visibleNotes(notes); track note) {
       <div>
         <app-note-details [note$]="of(note)"
+          [moderated]="badges?.ids?.has('note:' + note._id)"
+          (publicEntryRemoved)="hideNote($event.id)"
           (noteDeleted)="onNoteDeleted($event)"
           [queryText]="queryText"
           [inSearchResults]="true"

@@ -109,6 +109,8 @@ describe('ShareableBookmarkDetailsComponent', () => {
     );
     expect(button.textContent).toContain('Copy to mine');
     expect(fixture.nativeElement.querySelectorAll('button').length).toBe(1);
+    expect(fixture.nativeElement.querySelector('app-entry-review-actions, app-owner-moderation-notice')).toBeNull();
+    expect(fixture.nativeElement.textContent).not.toContain('Made private by moderator');
 
     button.click();
     expect(start).toHaveBeenCalledWith('bookmark', sharedBookmark);

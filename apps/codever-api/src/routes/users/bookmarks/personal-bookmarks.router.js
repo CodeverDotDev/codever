@@ -268,7 +268,8 @@ personalBookmarksRouter.put(
     const updatedBookmark = await PersonalBookmarksService.updateBookmark(
       userId,
       bookmarkId,
-      bookmark
+      bookmark,
+      { ifPublic: request.query.ifPublic === 'true' }
     );
 
     return response.status(HttpStatus.OK).send(updatedBookmark);

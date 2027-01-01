@@ -18,6 +18,8 @@ import { UserDataStore } from '../../core/user/userdata.store';
 import { PersonalBookmarksService } from '../../core/personal-bookmarks.service';
 import { AuthenticationService } from '../../core/auth/authentication.service';
 import { MainLinkShortcutService } from '../../core/shortcut/main-link-shortcut.service';
+import { PublicBookmarkDetailsComponent } from '../../public/bookmarks/public-bookmark-details.component';
+import { PublicBookmarksService } from '../../public/bookmarks/public-bookmarks.service';
 
 describe('BookmarkDetailsComponent', () => {
   let component: BookmarkDetailsComponent;
@@ -61,6 +63,8 @@ describe('BookmarkDetailsComponent', () => {
 })
 class BookmarkListElementStubComponent {
   @Input() bookmark?: Bookmark;
+  @Input() isPublicView = false;
+  @Output() publicEntryRemoved = new EventEmitter();
   @Input() userData$: unknown;
   @Input() isDetailsPage = false;
   @Input() showMoreText = false;
@@ -79,6 +83,38 @@ const owned: Bookmark = {
   public: false,
 } as Bookmark;
 const beforeSave = { ...owned, description: 'description before save' } as Bookmark;
+
+describe('Public bookmark moderation', () => {
+  afterEach(() => window.history.replaceState({}, ''));
+
+  it('discards an unavailable public bookmark, including the shortcut and navigation copy', () => {
+    window.history.replaceState({ bookmark: { ...owned, public: true }, navigationId: 1 }, '');
+    const register = vi.fn();
+    TestBed.configureTestingModule({
+      imports: [PublicBookmarkDetailsComponent],
+      providers: [
+        provideRouter([]),
+        { provide: PublicBookmarksService, useValue: {} },
+        { provide: AuthenticationService, useValue: { isLoggedIn: () => true } },
+        { provide: MainLinkShortcutService, useValue: { register, unregister: vi.fn() } },
+      ],
+    });
+    TestBed.overrideComponent(PublicBookmarkDetailsComponent, {
+      remove: { imports: [BookmarkListElementComponent] },
+      add: { imports: [BookmarkListElementStubComponent] },
+    });
+    const detail = TestBed.createComponent(PublicBookmarkDetailsComponent);
+    detail.detectChanges();
+    const shortcut = register.mock.calls[0][0];
+    expect(shortcut.getSingleVisibleBookmark()._id).toBe('b1');
+    detail.debugElement.children[0].children[0].triggerEventHandler('publicEntryRemoved', {});
+    detail.detectChanges();
+    expect(detail.nativeElement.querySelector('.bookmark-stub')).toBeNull();
+    expect(detail.nativeElement.textContent).toContain('Bookmark not found');
+    expect(shortcut.getSingleVisibleBookmark()).toBeNull();
+    expect(window.history.state).toEqual({ bookmark: null, navigationId: 1 });
+  });
+});
 
 describe('BookmarkDetailsComponent undo last save', () => {
   beforeEach(() => {

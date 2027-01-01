@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { TestBed } from '@angular/core/testing';
 import { MatDialog } from '@angular/material/dialog';
+import { HttpErrorResponse } from '@angular/common/http';
 import { of, throwError } from 'rxjs';
 import iziToast from 'izitoast';
 import { UndoLastSaveComponent } from './undo-last-save.component';
@@ -62,7 +63,8 @@ describe('UndoLastSaveComponent', () => {
 
     expect(dialog.open.mock.calls[0][1].data).toEqual({ entryTitle: 'Old name' });
     expect(bookmarks.updateBookmark).toHaveBeenCalledWith(
-      expect.objectContaining({ _id: 'b1', name: 'Old name', description: null })
+      expect.objectContaining({ _id: 'b1', name: 'Old name', description: null }),
+      false
     );
     expect(userDataStore.updateUserDataHistory$).toHaveBeenCalled();
     expect(undone).toHaveBeenCalledWith(
@@ -82,9 +84,38 @@ describe('UndoLastSaveComponent', () => {
     action?.click();
 
     expect(notes.updateNote).toHaveBeenCalledWith(
-      expect.objectContaining({ _id: 'n1', content: 'Important paragraph' })
+      expect.objectContaining({ _id: 'n1', content: 'Important paragraph' }),
+      false
     );
     expect(undone).toHaveBeenCalled();
+  });
+
+  it('does not republish an entry made private after the save', () => {
+    const errorToast = vi.spyOn(iziToast, 'error').mockImplementation(() => undefined);
+    bookmarks.updateBookmark.mockReturnValue(
+      throwError(() => new HttpErrorResponse({
+        status: 409,
+        error: { type: 'EntryNotPublicError' },
+      }))
+    );
+    const { fixture, undone, action } = render('bookmark', {
+      ...beforeBookmark,
+      public: true,
+    });
+    fixture.componentRef.setInput('isPublic', true);
+
+    action?.click();
+
+    expect(bookmarks.updateBookmark).toHaveBeenCalledWith(
+      expect.objectContaining({ public: true }),
+      true
+    );
+    expect(errorToast).toHaveBeenCalledWith(
+      expect.objectContaining({
+        message: 'This entry was made private after you saved it. Edit it instead.',
+      })
+    );
+    expect(undone).not.toHaveBeenCalled();
   });
 
   it('changes nothing when the confirmation is cancelled', () => {

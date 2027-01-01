@@ -229,7 +229,8 @@ personalNotesRouter.put(
     const updatedNote = await PersonalNotesService.updateNote(
       userId,
       noteId,
-      noteData
+      noteData,
+      { ifPublic: request.query.ifPublic === 'true' }
     );
 
     return response.status(HttpStatus.OK).send(updatedNote);

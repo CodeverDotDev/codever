@@ -17,6 +17,7 @@ import { BookmarkListElementComponent } from '../bookmark-list-element/bookmark-
 import { PageNavigationBarComponent } from '../page-navigation-bar/page-navigation-bar.component';
 import { AsyncPipe } from '@angular/common';
 import { ResourceFilterPipe } from '../pipe/resource-filter.pipe';
+import { ModerationBadgesPipe } from '../pipe/moderation-badges.pipe';
 
 @Component({
   selector: 'app-async-bookmark-list',
@@ -28,6 +29,7 @@ import { ResourceFilterPipe } from '../pipe/resource-filter.pipe';
     BookmarkListElementComponent,
     PageNavigationBarComponent,
     AsyncPipe,
+    ModerationBadgesPipe,
   ],
 })
 export class AsyncBookmarkListComponent extends TagFollowingBaseComponent {
@@ -35,6 +37,9 @@ export class AsyncBookmarkListComponent extends TagFollowingBaseComponent {
 
   @Input()
   bookmarks$: Observable<Bookmark[]>;
+
+  @Input()
+  personalList = false;
 
   @Input()
   queryText: string; // used for highlighting search terms in the bookmarks list
@@ -61,7 +66,7 @@ export class AsyncBookmarkListComponent extends TagFollowingBaseComponent {
   @Input()
   showFilterBox = true;
   filterText = '';
-  readonly deletedBookmarkIds = signal(new Set<string>());
+  private readonly hiddenBookmarkIds = signal(new Set<string>());
   private readonly resourceFilter = new ResourceFilterPipe();
 
   constructor(
@@ -73,18 +78,16 @@ export class AsyncBookmarkListComponent extends TagFollowingBaseComponent {
     this.route = <ActivatedRoute>this.injector.get(ActivatedRoute);
   }
 
-  onBookmarkDeleted(bookmark: Bookmark): void {
-    if (bookmark._id) {
-      this.deletedBookmarkIds.update(
-        (ids) => new Set(ids).add(bookmark._id)
-      );
+  hideBookmark(id: string): void {
+    if (id) {
+      this.hiddenBookmarkIds.update((ids) => new Set(ids).add(id));
     }
   }
 
   visibleBookmarks(bookmarks: Bookmark[]): Bookmark[] {
-    const deletedIds = this.deletedBookmarkIds();
+    const hidden = this.hiddenBookmarkIds();
     return this.resourceFilter
       .transform(bookmarks || [], this.filterText)
-      .filter((bookmark) => !deletedIds.has(bookmark._id));
+      .filter((bookmark) => !hidden.has(bookmark._id));
   }
 }

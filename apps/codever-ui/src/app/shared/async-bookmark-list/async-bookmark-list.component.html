@@ -14,6 +14,10 @@
   </div>
   }
   <div class="clear"></div>
+  @let badges = personalList ? (bookmarks | moderationBadges: filterText | async) : null;
+  @if (badges?.unavailable) {
+    <p role="status">Could not load moderation badges.</p>
+  }
   @for (
     bookmark of visibleBookmarks(bookmarks);
     track bookmark._id;
@@ -23,11 +27,13 @@
     <app-bookmark-list-element
       [showMoreText]="filteredCount === 1 || bookmarks.length === 1"
       [bookmark]="bookmark"
+      [moderated]="badges?.ids?.has('bookmark:' + bookmark._id)"
+      (publicEntryRemoved)="hideBookmark($event.id)"
       [userData$]="userData$"
       [queryText]="queryText"
       [filterText]="filterText"
       [isSearchResultsPage]="isSearchResultsPage"
-      (bookmarkDeleted)="onBookmarkDeleted($event)"
+      (bookmarkDeleted)="hideBookmark($event._id)"
     />
   </div>
   }

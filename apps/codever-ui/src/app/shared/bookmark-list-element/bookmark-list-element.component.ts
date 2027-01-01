@@ -27,7 +27,8 @@ import { UserDataWatchedTagsStore } from '../../core/user/userdata.watched-tags.
 import { DeleteResourceDialogComponent } from '../dialog/delete-bookmark-dialog/delete-resource-dialog.component';
 import { SocialShareDialogComponent } from '../dialog/social-share-dialog/social-share-dialog.component';
 import { PublicBookmarksStore } from '../../public/bookmarks/store/public-bookmarks-store.service';
-import { AdminService } from '../../core/admin/admin.service';
+import { EntryReviewActionsComponent, PublicEntryRemoved } from '../entry-review-actions/entry-review-actions.component';
+import { OwnerModerationNoticeComponent } from '../owner-moderation-notice/owner-moderation-notice.component';
 import { FeedStore } from '../../core/user/feed-store.service';
 import { MyBookmarksStore } from '../../core/user/my-bookmarks.store';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
@@ -64,6 +65,8 @@ import {
     DatePipe,
     HighLightPipe,
     UndoLastSaveComponent,
+    EntryReviewActionsComponent,
+    OwnerModerationNoticeComponent,
   ],
 })
 export class BookmarkListElementComponent
@@ -81,6 +84,9 @@ export class BookmarkListElementComponent
 
   @Output()
   bookmarkDeleted = new EventEmitter<Bookmark>();
+
+  @Output()
+  publicEntryRemoved = new EventEmitter<PublicEntryRemoved>();
 
   /** On the details page after a save: the bookmark from before it. */
   @Input()
@@ -103,6 +109,12 @@ export class BookmarkListElementComponent
   isDetailsPage = false;
 
   @Input()
+  isPublicView = false;
+
+  @Input()
+  moderated = false;
+
+  @Input()
   isSearchResultsPage = false;
 
   @Input()
@@ -118,9 +130,6 @@ export class BookmarkListElementComponent
   private readonly editShortcutService = inject(EditShortcutService);
   private readonly errorService = inject(ErrorService);
 
-  /** User id from `userData$`, for the details page's `e` shortcut. */
-  private userDataUserId: string | undefined;
-  private userDataSubscription: Subscription;
   /** On a details page, `e` runs the Edit action when it is offered. */
   private readonly editShortcutContext: EditShortcutContext = {
     canEdit: () => this.canEditBookmark(),
@@ -146,7 +155,6 @@ export class BookmarkListElementComponent
     private userDataStore: UserDataStore,
     public userDataWatchedTagsStore: UserDataWatchedTagsStore,
     private publicBookmarksStore: PublicBookmarksStore,
-    private adminService: AdminService,
     private feedStore: FeedStore,
     private loginDialogHelperService: LoginDialogHelperService,
     private myBookmarksStore: MyBookmarksStore,
@@ -179,9 +187,6 @@ export class BookmarkListElementComponent
   ngOnInit(): void {
     this.innerWidth = window.innerWidth;
     if (this.isDetailsPage) {
-      this.userDataSubscription = this.userData$?.subscribe(
-        (userData) => (this.userDataUserId = userData?.userId)
-      );
       this.editShortcutService.register(this.editShortcutContext);
     }
     const isLoggedIn = this.keycloakService.isLoggedIn();
@@ -190,7 +195,7 @@ export class BookmarkListElementComponent
       this.userInfoSubscription = this.userInfoStore
         .getUserInfoOidc$()
         .subscribe((userInfo) => {
-          this.userId = userInfo.sub;
+          this.userId = userInfo?.sub;
           this.changeDetectorRef.markForCheck();
         });
     }
@@ -321,50 +326,34 @@ export class BookmarkListElementComponent
   }
 
   deleteBookmark(bookmark: Bookmark): void {
-    const deleteAsAdmin =
-      this.keycloakService.isUserInRole('ROLE_ADMIN') &&
-      bookmark.userId !== this.userId;
-    if (deleteAsAdmin) {
-      this.adminService.deleteBookmark(bookmark).subscribe(
-        () => {
-          this.bookmarkDeleted.emit(bookmark);
-          this.publicBookmarksStore.removeBookmarkFromPublicStore(bookmark);
-          this.userDataStore.removeFromStoresAtDeletion(bookmark);
-          this.feedStore.removeFromFeedBookmarks(bookmark);
-          if (this.isDetailsPage) {
-            this.navigateToHomePage();
-          }
-          this.deleteNotificationService.showSuccessNotification(
-            `Bookmark "${bookmark.name}" was deleted`
-          );
-        },
-        () => {
-          this.deleteNotificationService.showErrorNotification(
-            `Bookmark "${bookmark.name}" could not be deleted`
-          );
+    if (!this.canEditBookmark(bookmark)) {
+      return;
+    }
+    this.personalBookmarksService.deleteBookmark(bookmark).subscribe({
+      next: () => {
+        this.bookmarkDeleted.emit(bookmark);
+        this.publicBookmarksStore.removeBookmarkFromPublicStore(bookmark);
+        this.userDataStore.removeFromStoresAtDeletion(bookmark);
+        this.myBookmarksStore.removeFromStoresAtDeletion(bookmark);
+        this.feedStore.removeFromFeedBookmarks(bookmark);
+        if (this.isDetailsPage) {
+          this.navigateToHomePage();
         }
-      );
-    } else {
-      this.personalBookmarksService.deleteBookmark(bookmark).subscribe(
-        () => {
-          this.bookmarkDeleted.emit(bookmark);
-          this.publicBookmarksStore.removeBookmarkFromPublicStore(bookmark);
-          this.userDataStore.removeFromStoresAtDeletion(bookmark);
-          this.myBookmarksStore.removeFromStoresAtDeletion(bookmark);
-          this.feedStore.removeFromFeedBookmarks(bookmark);
-          if (this.isDetailsPage) {
-            this.navigateToHomePage();
-          }
-          this.deleteNotificationService.showSuccessNotification(
-            `Bookmark "${bookmark.name}" was deleted`
-          );
-        },
-        () => {
-          this.deleteNotificationService.showErrorNotification(
-            `Bookmark "${bookmark.name}" could not be deleted`
-          );
-        }
-      );
+        this.deleteNotificationService.showSuccessNotification(
+          `Bookmark "${bookmark.name}" was deleted`
+        );
+      },
+      error: () => this.deleteNotificationService.showErrorNotification(
+        `Bookmark "${bookmark.name}" could not be deleted`
+      ),
+    });
+  }
+
+  onPublicEntryRemoved(event: PublicEntryRemoved): void {
+    if (event.id === this.bookmark._id) {
+      this.publicEntryRemoved.emit(event);
+      this.publicBookmarksStore.removeBookmarkFromPublicStore(this.bookmark);
+      this.feedStore.removeFromFeedBookmarks(this.bookmark);
     }
   }
 
@@ -389,14 +378,9 @@ export class BookmarkListElementComponent
     this.shareDialog.open(SocialShareDialogComponent, dialogConfig);
   }
 
-  /** Same condition as the Edit button: the owner, or an admin. */
-  canEditBookmark(): boolean {
-    return (
-      !!this.bookmark &&
-      ((!!this.userDataUserId &&
-        this.bookmark.userId === this.userDataUserId) ||
-        this.keycloakService.isUserInRole('ROLE_ADMIN'))
-    );
+  canEditBookmark(bookmark = this.bookmark): boolean {
+    return !!this.userId && this.userId === bookmark?.userId &&
+      this.keycloakService.isLoggedIn();
   }
 
   editBookmark(bookmark: Bookmark): void {
@@ -469,7 +453,6 @@ export class BookmarkListElementComponent
 
   ngOnDestroy(): void {
     this.userInfoSubscription?.unsubscribe();
-    this.userDataSubscription?.unsubscribe();
     this.editShortcutService.unregister(this.editShortcutContext);
     clearTimeout(this.copyFeedbackTimer);
     if (this.navigationSubscription) {

@@ -6,6 +6,8 @@ const personalNotesRouter = require('./notes/personal-notes.router');
 const personalCollectionsRouter = require('./collections/personal-collections.router');
 const shareLinksRouter = require('./share-links.router');
 const linkChecksRouter = require('./link-checks/link-checks.router');
+const reports = require('../../common/moderation/report.service');
+const notices = require('../../common/moderation/notice.service');
 
 const Keycloak = require('keycloak-connect');
 
@@ -82,6 +84,32 @@ usersRouter.use('/:userId/notes', personalNotesRouter);
 usersRouter.use('/:userId/collections', personalCollectionsRouter);
 usersRouter.use('/:userId/share-links', shareLinksRouter);
 usersRouter.use('/:userId/link-checks', linkChecksRouter);
+
+usersRouter.post('/:userId/content-reports', keycloak.protect(), async (req, res) => {
+  userIdTokenValidator.validateUserId(req);
+  await reports.submit(req.kauth.grant.access_token.content.sub, req.body);
+  res.sendStatus(HttpStatus.NO_CONTENT);
+});
+
+usersRouter.get('/:userId/moderation-notices/:type/:id', keycloak.protect(), async (req, res) => {
+  userIdTokenValidator.validateUserId(req);
+  const { userId, type, id } = req.params;
+  const notice = await notices.notice(userId, type, id);
+  if (!notice) return res.sendStatus(HttpStatus.NO_CONTENT);
+  res.json(notice);
+});
+
+usersRouter.post('/:userId/moderation-notices/:type/:id/acknowledgment', keycloak.protect(), async (req, res) => {
+  userIdTokenValidator.validateUserId(req);
+  const { userId, type, id } = req.params;
+  await notices.acknowledge(userId, type, id);
+  res.sendStatus(HttpStatus.NO_CONTENT);
+});
+
+usersRouter.post('/:userId/moderation-notices/badges', keycloak.protect(), async (req, res) => {
+  userIdTokenValidator.validateUserId(req);
+  res.json(await notices.badges(req.params.userId, req.body));
+});
 
 /* GET the user's Terms of Service acceptance status */
 usersRouter.get(

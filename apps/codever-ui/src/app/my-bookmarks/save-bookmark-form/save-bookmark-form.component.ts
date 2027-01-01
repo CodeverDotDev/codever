@@ -19,6 +19,8 @@ import {
   ChangeDetectionStrategy,
 } from '@angular/core';
 import { Bookmark } from '../../core/model/bookmark';
+import { isEntryNotPublic, showNotSavedNowPrivate } from '../../core/entry-not-public';
+import { OwnerModerationNoticeComponent } from '../../shared/owner-moderation-notice/owner-moderation-notice.component';
 import {
   UntypedFormArray,
   UntypedFormBuilder,
@@ -130,6 +132,7 @@ import { DraftRecoveryBannerComponent } from '../../shared/draft-recovery/draft-
   styleUrls: ['./save-bookmark-form.component.scss'],
   changeDetection: ChangeDetectionStrategy.Eager,
   imports: [
+    OwnerModerationNoticeComponent,
     CopyableFieldsEditorComponent,
     DraftRecoveryBannerComponent,
     NgTemplateOutlet,
@@ -806,7 +809,7 @@ export class SaveBookmarkFormComponent implements OnInit, OnDestroy {
       );
     } else {
       this.personalBookmarksService
-        .updateBookmark(bookmark)
+        .updateBookmark(bookmark, !!this.bookmark.public)
         .pipe(
           tap(() => this.protection?.markSaved()),
           concatMap((updatedBookmark) =>
@@ -822,6 +825,10 @@ export class SaveBookmarkFormComponent implements OnInit, OnDestroy {
               undoLastSave: this.bookmarkBeforeEdit,
             }),
           (response) => {
+            if (isEntryNotPublic(response)) {
+              this.onMadePrivateMeanwhile();
+              return;
+            }
             const iziToastSettings: IziToastSettings = {
               title: `Error when updating ${bookmark.name}`,
               messageLineHeight: '5',
@@ -833,6 +840,15 @@ export class SaveBookmarkFormComponent implements OnInit, OnDestroy {
           } // TODO add error handling - popover}
         );
     }
+  }
+
+  /** Keeps the edits; the form now shows the bookmark and any notice as private. */
+  private onMadePrivateMeanwhile(): void {
+    this.bookmark = { ...this.bookmark, public: false };
+    this.bookmarkBeforeEdit = { ...this.bookmarkBeforeEdit, public: false };
+    this.makePublic = false;
+    this.bookmarkForm.patchValue({ public: false });
+    showNotSavedNowPrivate();
   }
 
   openAddToCollectionDialog(): void {

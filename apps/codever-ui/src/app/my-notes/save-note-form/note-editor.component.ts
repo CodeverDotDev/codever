@@ -68,6 +68,8 @@ import {
   MatOption,
 } from '@angular/material/autocomplete';
 import { Note } from '../../core/model/note';
+import { isEntryNotPublic, showNotSavedNowPrivate } from '../../core/entry-not-public';
+import { OwnerModerationNoticeComponent } from '../../shared/owner-moderation-notice/owner-moderation-notice.component';
 import { PersonalNotesService } from '../../core/personal-notes.service';
 import { MatDialog, MatDialogConfig } from '@angular/material/dialog';
 import { DeleteResourceDialogComponent } from '../../shared/dialog/delete-bookmark-dialog/delete-resource-dialog.component';
@@ -108,6 +110,7 @@ import {
   templateUrl: './note-editor.component.html',
   changeDetection: ChangeDetectionStrategy.OnPush,
   imports: [
+    OwnerModerationNoticeComponent,
     CopyableFieldsEditorComponent,
     DraftRecoveryBannerComponent,
     NgTemplateOutlet,
@@ -886,18 +889,35 @@ Given a note's title, content, tags, and optional reference URL, you should:
     note._id = this.note._id;
     note.type = 'note';
     this.personalNotesService
-      .updateNote(note)
+      .updateNote(note, !!this.note.public)
       .pipe(takeUntil(this.destroy$))
-      .subscribe(() => {
-        this.protection?.markSaved();
-        this.userDataStore.updateUserDataHistory$(note).subscribe();
-        // Back from the details page returns to where the edit started
-        this.navigateToNoteDetails(
-          note,
-          {},
-          { replaceUrl: true, undoLastSave: this.noteBeforeEdit }
-        );
+      .subscribe({
+        next: () => {
+          this.protection?.markSaved();
+          this.userDataStore.updateUserDataHistory$(note).subscribe();
+          // Back from the details page returns to where the edit started
+          this.navigateToNoteDetails(
+            note,
+            {},
+            { replaceUrl: true, undoLastSave: this.noteBeforeEdit }
+          );
+        },
+        error: (error) => {
+          if (!isEntryNotPublic(error)) {
+            throw error; // to the global error handler, as without a callback
+          }
+          this.onMadePrivateMeanwhile();
+        },
       });
+  }
+
+  /** Keeps the edits; the form now shows the note and any notice as private. */
+  private onMadePrivateMeanwhile(): void {
+    this.note = { ...this.note, public: false };
+    this.noteBeforeEdit = { ...this.noteBeforeEdit, public: false };
+    this.noteForm.patchValue({ public: false });
+    showNotSavedNowPrivate();
+    this.cd.markForCheck();
   }
 
   cloneNoteFunction(note: Note): void {

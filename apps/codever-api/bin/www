@@ -36,6 +36,7 @@ server.on('listening', onListening);
  */
 
 new LinkCheckWorker().start();
+require('../src/common/moderation/decision.service').startRecovery();
 
 /**
  * Normalize a port into a number, string, or false.

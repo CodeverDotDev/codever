@@ -82,6 +82,54 @@ describe('AdminService', () => {
     request.flush({ succeeded: [], failed: [] });
   });
 
+  describe('moderation', () => {
+    it('loads the queue and reviews the selected case without caching', () => {
+      const cases = `${baseUrl}/moderation/cases`;
+      const target = { type: 'note', id: 'n1', caseId: 'c1' } as const;
+      service.getModerationCases(2, 25).subscribe();
+      const list = http.expectOne({ method: 'GET', url: `${cases}?page=2&limit=25` });
+      expect(list.request.cache).toBe('no-store');
+      list.flush({ items: [], total: 0, page: 2, limit: 25 });
+
+      service.getModerationReview(target).subscribe();
+      const review = http.expectOne({ method: 'GET', url: `${cases}/c1` });
+      expect(review.request.cache).toBe('no-store');
+      review.flush({});
+
+      const decision = {
+        revision: 'r1',
+        classification: 'legitimate',
+        action: 'keep',
+        rationale: 'Tutorial',
+      } as const;
+      service.submitModerationDecision(target, 'c1', decision).subscribe();
+      const post = http.expectOne({ method: 'POST', url: `${cases}/c1/decision` });
+      expect(post.request.body).toEqual(decision);
+      post.flush({});
+    });
+
+    it.each([null, 'c1'])('binds direct reviews to case %s on the entry path', (caseId) => {
+      const url = `${baseUrl}/moderation/entries/bookmark/b1`;
+      const target = { type: 'bookmark', id: 'b1' } as const;
+      service.getModerationReview(target).subscribe();
+      const review = http.expectOne({ method: 'GET', url });
+      expect(review.request.cache).toBe('no-store');
+      review.flush({ caseId });
+
+      const decision = {
+        revision: 'r2',
+        classification: 'spam',
+        action: 'unpublish',
+        rationale: 'Irrelevant ad',
+        ownerMessage: 'Please remove the ad.',
+      } as const;
+      service.submitModerationDecision(target, caseId, decision).subscribe();
+      const post = http.expectOne({ method: 'POST', url: `${url}/decision` });
+      expect(post.request.body).toEqual({ ...decision, caseId });
+      post.flush({});
+    });
+  });
+
   it('loads the audit log and restores a delete', () => {
     service
       .getAuditLog({ action: 'delete', type: undefined, page: 1, limit: 25 })

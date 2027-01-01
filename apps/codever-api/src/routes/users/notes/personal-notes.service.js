@@ -1,6 +1,8 @@
 const Note = require('../../../model/note');
+const moderation = require('../../../common/moderation/lifecycle.service');
 
 const NotFoundError = require('../../../error/not-found.error');
+const EntryNotPublicError = require('../../../error/entry-not-public.error');
 const { saveCopyableFieldsOrder } = require('../../../common/copyable-fields-order.service');
 
 const NoteInputValidator = require('./note-input.validator');
@@ -77,8 +79,11 @@ let getAllMyNotes = async (userId) => {
 /**
  * full UPDATE via PUT - that is the whole document is required and will be updated
  * the descriptionHtml parameter is only set in backend, if only does not come front-end (might be an API call)
+ *
+ * With `ifPublic`, the update applies only while the stored note is public;
+ * see updateBookmark.
  */
-let updateNote = async (userId, noteId, noteData) => {
+let updateNote = async (userId, noteId, noteData, { ifPublic = false } = {}) => {
   validateNoShareLinkFields(noteData);
   NoteInputValidator.validateNoteInput(userId, noteData);
 
@@ -92,6 +97,7 @@ let updateNote = async (userId, noteId, noteData) => {
     {
       _id: noteId,
       userId: userId,
+      ...(ifPublic && { public: true }),
     },
     update,
     { returnDocument: 'after', runValidators: true }
@@ -99,10 +105,14 @@ let updateNote = async (userId, noteId, noteData) => {
 
   const noteNotFound = !updatedNote;
   if (noteNotFound) {
+    if (ifPublic && (await Note.exists({ _id: noteId, userId }))) {
+      throw new EntryNotPublicError();
+    }
     throw new NotFoundError(
       'Note NOT_FOUND with id: ' + noteId + ' AND title: ' + noteData.title
     );
   } else {
+    await moderation.visibilityChanged('note', updatedNote);
     return updatedNote;
   }
 };
@@ -136,6 +146,7 @@ let updateNotePartially = async (userId, noteId, patch) => {
   if (!updatedNote) {
     throw new NotFoundError(`Note NOT_FOUND the userId: ${userId} AND id: ${noteId}`);
   }
+  if ('public' in update) await moderation.visibilityChanged('note', updatedNote);
   return updatedNote;
 };
 
@@ -153,6 +164,7 @@ let deleteNoteById = async (userId, noteId) => {
   }
 
   // share links, favorites, and users' pinned and history entries
+  await moderation.removed('note', [note._id]);
   await cleanupDeletedNotes([note._id], userId);
 };
 

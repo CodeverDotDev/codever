@@ -34,6 +34,7 @@ import { UserDataReadLaterStore } from '../core/user/userdata.readlater.store';
 import { UserDataWatchedTagsStore } from '../core/user/userdata.watched-tags.store';
 import { PersonalBookmarksService } from '../core/personal-bookmarks.service';
 import { PersonalNotesService } from '../core/personal-notes.service';
+import { PersonalModerationService } from '../core/personal-moderation.service';
 import { PublicBookmarksStore } from '../public/bookmarks/store/public-bookmarks-store.service';
 import { AdminService } from '../core/admin/admin.service';
 import { FeedStore } from '../core/user/feed-store.service';
@@ -102,6 +103,7 @@ function note(id: string, title = id): Note {
     <app-note-details [note$]="detail$" />
     } @if (showMixed) {
     <app-async-search-result-list
+      [personalList]="personalList"
       [searchResults$]="mixed$"
       [userData$]="userData$"
       [queryText]="queryText"
@@ -127,6 +129,7 @@ class ListHostComponent {
   showDetail = false;
   detail$ = of(note('detail'));
   showMixed = false;
+  personalList = false;
   searchResultsPage = false;
   mixed$ = new BehaviorSubject<(Bookmark | Note)[]>([]);
 }
@@ -137,22 +140,31 @@ describe('OnPush lists (real templates beneath a parent view)', () => {
   let userInfo$: Subject<{ sub: string }>;
   let copy: ReturnType<typeof vi.fn>;
   let noteUpdate$: Subject<Note>;
+  let badges: ReturnType<typeof vi.fn>;
+  let reviewResult: string | undefined;
+  let admin: boolean;
 
   beforeEach(async () => {
     userInfo$ = new Subject();
     copy = vi.fn().mockReturnValue(true);
     noteUpdate$ = new Subject();
+    admin = false;
+    reviewResult = undefined;
+    badges = vi.fn().mockReturnValue(of({ entries: [] }));
     await TestBed.configureTestingModule({
       imports: [ListHostComponent],
       providers: [
         provideZoneChangeDetection(),
         provideRouter([]),
-        { provide: MatDialog, useValue: {} },
+        { provide: MatDialog, useValue: { open: () => ({ afterClosed: () => of(reviewResult) }) } },
+        { provide: PersonalModerationService, useValue: { badges, notice: () => of(null) } },
+        { provide: FeedStore, useValue: { removeFromFeedBookmarks: vi.fn() } },
+        { provide: PublicBookmarksStore, useValue: { removeBookmarkFromPublicStore: vi.fn() } },
         { provide: Clipboard, useValue: { copy } },
         { provide: ScrollStrategyOptions, useValue: { noop: () => ({}) } },
         {
           provide: AuthenticationService,
-          useValue: { isLoggedIn: () => true, isUserInRole: () => false },
+          useValue: { isLoggedIn: () => true, isUserInRole: () => admin },
         },
         {
           provide: UserInfoStore,
@@ -182,9 +194,7 @@ describe('OnPush lists (real templates beneath a parent view)', () => {
           UserDataReadLaterStore,
           UserDataWatchedTagsStore,
           PersonalBookmarksService,
-          PublicBookmarksStore,
           AdminService,
-          FeedStore,
           MyBookmarksStore,
           LoginDialogHelperService,
           DeleteNotificationService,
@@ -524,6 +534,62 @@ describe('OnPush lists (real templates beneath a parent view)', () => {
       .textContent;
     expect(noteListText).not.toContain('Remove from My Notes');
     expect(noteListText).toContain('Keep in My Notes');
+  }));
+
+  it('removes a moderated feed bookmark and search note in place without hiding the same-ID bookmark', fakeAsync(() => {
+    admin = true;
+    host.showMixed = true;
+    host.queryText = 'result';
+    host.bookmarks$.next([{ ...bookmark('feed'), userId: 'another' }]);
+    host.mixed$.next([
+      bookmark('shared-id', 'First result'),
+      { ...note('shared-id', 'Second result'), public: true, userId: 'another' },
+    ]);
+    render();
+    userInfo$.next({ sub: 'owner' });
+    fixture.detectChanges();
+    const list = fixture.debugElement.query(By.directive(AsyncSearchResultListComponent)).componentInstance;
+    list.filterText = 'result';
+    click('[title="Moderate note"]');
+    expect(fixture.nativeElement.querySelector('[title="Moderate note"]')).not.toBeNull();
+    reviewResult = 'keep';
+    click('[title="Moderate bookmark"]');
+    expect(cards().length).toBe(2);
+    reviewResult = 'unpublish';
+    click('[title="Moderate bookmark"]');
+    expect(cards().length).toBe(1);
+    reviewResult = 'delete';
+    click('[title="Moderate note"]');
+    expect(fixture.nativeElement.querySelector('[title="Moderate note"]')).toBeNull();
+    expect(cards()[0].textContent).toContain('First result');
+    expect(list.filterText).toBe('result');
+    expect(list.queryText).toBe('result');
+  }));
+
+  it('batches personal badges by type and rejects results for the previous page', fakeAsync(() => {
+    host.showMixed = true;
+    host.mixed$.next([{ ...bookmark('same'), public: false }, note('same')]);
+    render();
+    expect(badges).not.toHaveBeenCalled();
+    host.personalList = true;
+    const pending = new Subject();
+    badges.mockReturnValueOnce(pending);
+    fixture.detectChanges();
+    expect(badges).toHaveBeenCalledExactlyOnceWith('owner', [
+      { type: 'bookmark', id: 'same' }, { type: 'note', id: 'same' },
+    ]);
+    badges.mockReturnValueOnce(of({ entries: [{ type: 'note', id: 'same' }] }));
+    host.mixed$.next([{ ...bookmark('same'), public: false }, note('same'), bookmark('public')]);
+    fixture.detectChanges();
+    userInfo$.next({ sub: 'owner' });
+    pending.next({ entries: [{ type: 'bookmark', id: 'same' }] });
+    fixture.detectChanges();
+    expect(pending.observed).toBe(false);
+    expect(badges).toHaveBeenCalledTimes(2);
+    expect(cards()[0].textContent).not.toContain('Made private by moderator');
+    expect(fixture.nativeElement.querySelector('app-note-details').textContent)
+      .toContain('Made private by moderator');
+    expect(fixture.nativeElement.querySelector('app-moderation-notice')).toBeNull();
   }));
 
   it('removes a deleted search note without changing the filter', fakeAsync(() => {

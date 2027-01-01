@@ -95,7 +95,29 @@
     user agent in access logs. Keycloak may record login events (time, IP
     address, type of event, errors).
   </p>
+  <h3>Link checks</h3>
+  <p>
+    We open the links of public bookmarks to find pages that moved or no longer
+    exist, and store the result with the bookmark. The sites see our
+    server&#39;s address, but not who saved the link. If an
+    administrator&#39;s check updates a link, we record the old and the new
+    link.
+  </p>
   <h3>Moderation records</h3>
+  <p>
+    When you report a public entry, we record your account ID, the entry and
+    version reported, the time, your reason and any details you provide.
+    Only administrators can read report details. The review screen does not
+    identify reporters. Please do not include personal information.
+  </p>
+  <p>
+    We record the administrator, decision, time and internal rationale.
+    If a moderator makes an entry private, its owner may see the reason and
+    an optional message from the moderator, not the reports or internal
+    rationale. This notice ends when the entry is published again or deleted,
+    or when the case records expire, whichever comes first. The owner can
+    hide it outside the edit form; we record when.
+  </p>
   <p>
     If an administrator removes or restores public content, we record what was
     done, by which administrator, and when, and keep a copy of removed content
@@ -236,6 +258,10 @@
       <tr>
         <td>Account, profile, content, activity</td>
         <td>Until you delete it or your account is deleted</td>
+      </tr>
+      <tr>
+        <td>Moderation cases, reports, decisions and messages to owners</td>
+        <td>90 days after the case closes, separate from the permanent action log</td>
       </tr>
       <tr>
         <td>Removed public content (moderation)</td>

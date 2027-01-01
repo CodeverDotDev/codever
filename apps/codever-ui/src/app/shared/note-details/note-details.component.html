@@ -1,11 +1,22 @@
-@if (note$ | async; as note) {
+@let note = note$ | async;
+@if (unavailableId && note?._id === unavailableId) {
+  <p role="status" class="alert alert-info">This note is no longer public.</p>
+} @else if (note) {
   @let currentUser = userId$ | async;
+  @let owner = isOwner(note, currentUser);
   <div class="note-details-wrapper"
        [class.has-toc]="!partOfList && tocHeadings.length">
     <div class="note-details-main">
       <div class="card" #noteEntry>
         <div class="card-body show-hide note-container"
              [ngClass]="note.public ? 'note-public-bg' : 'note-bg'">
+          @if (owner && !isPublicView && note.public === false && note._id) {
+            @if (isDetailsPage()) {
+              <app-owner-moderation-notice type="note" [entryId]="note._id" [userId]="currentUser" [dismissible]="true" />
+            } @else if (moderated) {
+              <span class="badge text-bg-secondary mb-2">Made private by moderator</span>
+            }
+          }
           <div class="header-wrapper">
             <div class="title-and-subtitle">
               <h5 class="card-title">
@@ -187,8 +198,8 @@
                               [showMoreText]="showMoreText" [isFullScreen]="isFullScreen"
                               [contentFontSize]="contentFontSize"
                               [codeFontSize]="codeFontSize"
-                              [editable]="!isSharedView && (userId$ | async) === note.userId"
-                              [reorderableFields]="isDetailsPage() && (userId$ | async) === note.userId"
+                              [editable]="owner"
+                              [reorderableFields]="isDetailsPage() && owner"
                               (copyableFieldsReordered)="onCopyableFieldsReordered(note, $event)" />
           </div>
         </div>
@@ -198,6 +209,7 @@
               <app-undo-last-save
                 entryType="note"
                 [before]="undoLastSave"
+                [isPublic]="!!note.public"
                 (undone)="onLastSaveUndone($event)"
               />
             }
@@ -228,6 +240,10 @@
                 </div>
               }
               <div class="float-end mt-1">
+                @if (!isSharedView && note.public && currentUser) {
+                  <app-entry-review-actions type="note" [entry]="note"
+                    [userId]="currentUser" (removed)="onPublicEntryRemoved($event)" />
+                }
                 @if (isSharedView) {
                   <button
                     type="button"
@@ -238,7 +254,7 @@
                     <i class="far fa-copy"></i> Copy to mine
                   </button>
                 }
-                @if (!isSharedView && observables.userId && note.userId === observables.userId) {
+                @if (owner) {
                   <button
                     type="button"
                     class="btn btn-light btn-sm"
@@ -247,8 +263,6 @@
                   >
                     <i class="far fa-edit"></i> Edit
                   </button>
-                }
-                @if (!isSharedView && observables.userId && note.userId === observables.userId) {
                   <button
                     type="button"
                     class="btn btn-light btn-sm"
@@ -257,8 +271,6 @@
                   >
                     <i class="far fa-clone"></i> Clone
                   </button>
-                }
-                @if (!isSharedView && observables.userId && note.userId === observables.userId) {
                   <button
                     type="button"
                     class="btn btn-light btn-sm"

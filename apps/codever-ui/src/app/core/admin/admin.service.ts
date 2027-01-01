@@ -21,6 +21,13 @@ import {
   AdminRestoreResult,
 } from './admin.model';
 import {
+  ModerationDecision,
+  ModerationPage,
+  ModerationReview,
+  ModerationTarget,
+  RecordedDecision,
+} from './moderation.model';
+import {
   AdminLinkCheckResult,
   AdminLinkCheckState,
   LinkCheckResultList,
@@ -30,6 +37,7 @@ const ENTRY_PATHS: Record<AdminEntryType, string> = {
   bookmark: 'bookmarks',
   note: 'notes',
 };
+const uncached = { cache: 'no-store', transferCache: false } as const;
 
 /** Drops empty values so they are not sent as query parameters. */
 const toParams = (query: object): HttpParams => {
@@ -88,6 +96,34 @@ export class AdminService {
       `${this.adminApiBaseUrl}/public-entries`,
       { params: toParams(query) }
     );
+  }
+
+  getModerationCases(page: number, limit: number): Observable<ModerationPage> {
+    return this.httpClient.get<ModerationPage>(
+      `${this.adminApiBaseUrl}/moderation/cases`,
+      { params: toParams({ page, limit }), ...uncached }
+    );
+  }
+
+  getModerationReview(target: ModerationTarget): Observable<ModerationReview> {
+    return this.httpClient.get<ModerationReview>(this.reviewUrl(target), uncached);
+  }
+
+  submitModerationDecision(
+    target: ModerationTarget,
+    reviewedCaseId: string | null,
+    decision: ModerationDecision
+  ): Observable<RecordedDecision> {
+    return this.httpClient.post<RecordedDecision>(
+      `${this.reviewUrl(target)}/decision`,
+      target.caseId ? decision : { ...decision, caseId: reviewedCaseId },
+      uncached
+    );
+  }
+
+  private reviewUrl({ type, id, caseId }: ModerationTarget): string {
+    const path = caseId ? `cases/${caseId}` : `entries/${type}/${id}`;
+    return `${this.adminApiBaseUrl}/moderation/${path}`;
   }
 
   unpublishEntry(entry: AdminEntryRef): Observable<AdminEntryRef> {

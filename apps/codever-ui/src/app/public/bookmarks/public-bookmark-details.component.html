@@ -1,6 +1,8 @@
 @if (bookmark$ | async; as bookmark) {
   <div>
     <app-bookmark-list-element [bookmark]="bookmark"
+      (publicEntryRemoved)="onUnavailable()"
+      [isPublicView]="true"
       [isDetailsPage]="true"
       [showMoreText]="true"
        />
