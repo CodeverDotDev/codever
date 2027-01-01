@@ -128,6 +128,9 @@ describe('Notifications API', () => {
     ).expect(200);
     expect(changed.body).toMatchObject({ title: `${TITLE} 2`, audience: 'all', status: 'draft' });
 
+    const kept = await admin('put', `/${draft.id}`, input()).expect(200);
+    expect(kept.body.audience).toBe('all');
+
     const newer = await create();
     const { body } = await admin('get', '?limit=2').expect(200);
     expect(body).toMatchObject({ page: 1, limit: 2 });
@@ -146,6 +149,7 @@ describe('Notifications API', () => {
     await admin('put', `/${id}`, input({ status: 'published' })).expect(400);
     for (const unknown of [UNKNOWN_ID, 'nonsense']) {
       await admin('put', `/${unknown}`, input()).expect(404);
+      await admin('put', `/${unknown}`, input({ text: ' ' })).expect(404);
       await admin('delete', `/${unknown}`).expect(404);
       await admin('post', `/${unknown}/publish`).expect(404);
       await admin('post', `/${unknown}/withdraw`).expect(404);

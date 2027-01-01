@@ -124,18 +124,19 @@ const create = async (input) => {
 
 /**
  * Changes a draft, or corrects a published notification. Users who dismissed
- * a corrected notification don't see it again.
+ * a corrected notification don't see it again. Without an audience, the
+ * stored one is kept.
  */
 const update = async (id, input, admin) => {
-  const { title, text, audience, endsAt } = validate(input);
   const current = await find(id);
+  const { title, text, audience, endsAt } = validate(input);
   const status = getStatus(current);
 
   if (status === 'draft') {
     const changed = await changeIf(
       id,
       { publishedAt: null },
-      { $set: { title, text, endsAt, audience: audience || 'existing' } }
+      { $set: { title, text, endsAt, audience: audience || current.audience } }
     );
     if (!changed) {
       throw conflict(getStatus(await find(id)), 'changed as a draft');

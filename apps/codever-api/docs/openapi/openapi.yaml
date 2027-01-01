@@ -3447,7 +3447,8 @@ components:
           enum: [existing, all]
           default: existing
           description: existing - only users whose account is older than the
-            publication
+            publication. When changing a notification without an audience, the
+            stored one is kept.
         endsAt:
           type: string
           format: date-time
