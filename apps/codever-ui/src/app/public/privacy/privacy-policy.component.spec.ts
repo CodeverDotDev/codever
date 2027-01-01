@@ -23,9 +23,9 @@ describe('PrivacyPolicyComponent', () => {
     expect(el.querySelector('h1')?.textContent).toBe('Codever Privacy Policy');
     const version = el.querySelector('.legal-version')?.textContent ?? '';
     expect(version.replace(/\s+/g, ' ').trim()).toBe(
-      'Version 2.0 — effective 22 December 2026'
+      'Version 2.1 — effective 1 January 2027'
     );
-    expect(PRIVACY_POLICY_VERSION.version).toBe('2.0');
+    expect(PRIVACY_POLICY_VERSION.version).toBe('2.1');
   });
 
   it('contains no placeholders or draft notices', () => {
@@ -48,6 +48,13 @@ describe('PrivacyPolicyComponent', () => {
     expect(headings).toContain('4. Who receives your data');
     expect(headings).toContain('6. How long we keep it');
     expect(headings).toContain('7. Your rights');
+  });
+
+  it('explains what link checks send and store', () => {
+    const text = render().textContent.replace(/\s+/g, ' ');
+    expect(text).toContain('We open the links of public bookmarks');
+    expect(text).toContain('not who saved the link');
+    expect(text).toContain('we record the old and the new link');
   });
 
   it('explains who sees reports and owner messages and when they expire', () => {

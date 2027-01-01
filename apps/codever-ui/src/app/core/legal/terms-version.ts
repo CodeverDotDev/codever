@@ -15,6 +15,6 @@ export const LEGAL_CONTACT_EMAIL = 'contact@codever.dev';
 
 /** The current Privacy Policy version shown on /privacy-policy. */
 export const PRIVACY_POLICY_VERSION = {
-  version: '2.0',
-  effectiveDate: '2026-12-22',
+  version: '2.1',
+  effectiveDate: '2027-01-01',
 } as const;
