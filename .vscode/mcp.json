@@ -1,10 +1,10 @@
 {
   "servers": {
-    "codever": {
+    "codever-local": {
       "type": "http",
       "url": "http://localhost:3000/api/mcp"
     },
-    "codever-prod": {
+    "codever": {
       "type": "http",
       "url": "https://www.codever.dev/api/mcp"
     }

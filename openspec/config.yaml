@@ -84,3 +84,4 @@ operations:
     guidance:
       - Confirm all tasks are checked off and specs are synced before archiving.
       - Summarize the archive outcome and the synced capabilities when finished.
+skillsScope: project
