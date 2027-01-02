@@ -161,7 +161,7 @@
 - [x] 7.7 Replace the action list in the decision dialog with buttons and a
   confirmation step. Check with Vitest which classification enables Delete,
   Back, an unsent owner message, double-clicks and a failed save.
-- [ ] 7.8 When archiving, remove "and administrators" from the Purpose of
+- [x] 7.8 When archiving, remove "and administrators" from the Purpose of
   `bookmark-quick-delete`; a delta cannot change it. Verify by reading it.
 - [x] 7.9 Suggest a rationale and a message to the owner for each
   classification. Check with Vitest that they are inserted only on request,

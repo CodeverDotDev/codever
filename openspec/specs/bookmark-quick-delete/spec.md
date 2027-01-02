@@ -2,15 +2,15 @@
 
 ## Purpose
 
-Lets users and administrators remove bookmarks directly from the lists where
+Lets users remove bookmarks directly from the lists where
 the Delete action is available, without interrupting the current view.
 
 ## Requirements
 
 ### Requirement: Confirm bookmark deletion
 The system SHALL require confirmation before deleting a bookmark, and SHALL
-preserve the existing rule that only the bookmark owner or an administrator
-can use the Delete action.
+offer the Delete action only to the bookmark's owner. Administrators remove
+other users' public bookmarks through Moderate or the admin dashboard.
 
 #### Scenario: Confirm deletion
 - **WHEN** an authorized user selects Delete and confirms the dialog
@@ -21,9 +21,10 @@ can use the Delete action.
 - **THEN** the bookmark remains unchanged
 
 #### Scenario: Unauthorized user views a bookmark
-- **WHEN** a user who is neither the bookmark owner nor an administrator
-  views a bookmark
-- **THEN** the Delete action is not available
+- **WHEN** a user who is not the bookmark's owner, including an
+  administrator, views a bookmark
+- **THEN** the card shows no Delete button
+- **AND** an administrator sees Moderate instead if the bookmark is public
 
 ### Requirement: Remove deleted bookmarks from lists in place
 The system SHALL remove a successfully deleted bookmark from every bookmark
