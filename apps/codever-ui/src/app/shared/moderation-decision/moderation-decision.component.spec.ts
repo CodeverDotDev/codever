@@ -9,6 +9,7 @@ import {
   ModerationTarget,
 } from '../../core/admin/moderation.model';
 import { ModerationDecisionComponent } from './moderation-decision.component';
+import { SUGGESTIONS } from './moderation-suggestions';
 
 const target: ModerationTarget = { type: 'bookmark', id: 'b1' };
 const review: ModerationReview = {
@@ -219,6 +220,71 @@ describe('ModerationDecisionComponent', () => {
     await fixture.whenStable();
     expect(element.querySelector<HTMLTextAreaElement>('#ownerMessage').value).toBe('');
   });
+
+  it('suggests texts only on request and requires the details of the rationale', () => {
+    const { fixture, element, set, click, actions, post } = setup();
+    document.body.appendChild(fixture.nativeElement); // focus needs an attached element
+    const field = (id: string) => element.querySelector<HTMLTextAreaElement>(`#${id}`);
+    expect(element.querySelector('#suggestRationale')).toBeNull();
+    set('classification', 'spam');
+    expect(field('rationale').placeholder).toContain('Suggestion: Mainly advertises');
+    expect(field('ownerMessage').placeholder).toContain('Suggestion: This entry mainly advertises');
+    expect(field('rationale').value + field('ownerMessage').value).toBe('');
+
+    click('#suggestRationale');
+    const rationale = field('rationale');
+    expect(document.activeElement).toBe(rationale);
+    expect(rationale.value.slice(rationale.selectionStart, rationale.selectionEnd)).toBe('…');
+    expect(element.querySelector('#suggestRationale')).toBeNull();
+    expect(element.querySelector('#blankHint').textContent).toContain('Replace …');
+    expect(actions()).toEqual([]);
+    set('rationale', rationale.value.replace('…', 'a curtain shop'));
+    expect(element.querySelector('#blankHint')).toBeNull();
+    expect(actions()).toEqual(['delete', 'unpublish']);
+
+    click('#suggestOwnerMessage');
+    click('#unpublish');
+    click('#confirm');
+    expect(post).toHaveBeenCalledWith(target, 'c1', {
+      revision: 'r1', classification: 'spam', action: 'unpublish',
+      rationale: 'Mainly advertises a curtain shop and offers developers nothing useful.',
+      ownerMessage: SUGGESTIONS.spam.ownerMessage,
+    });
+  });
+
+  it('removes unedited suggestions with the classification, but keeps own text', async () => {
+    const { fixture, element, set, click } = setup();
+    const values = async () => {
+      await fixture.whenStable();
+      return ['rationale', 'ownerMessage'].map(
+        (id) => element.querySelector<HTMLTextAreaElement>(`#${id}`).value
+      );
+    };
+    set('classification', 'spam');
+    click('#suggestRationale');
+    click('#suggestOwnerMessage');
+    set('classification', 'off_topic');
+    expect(await values()).toEqual(['', '']);
+
+    set('rationale', 'My reason');
+    set('ownerMessage', 'My message');
+    expect(element.querySelector('#suggestRationale, #suggestOwnerMessage')).toBeNull();
+    set('classification', 'other_violation');
+    expect(await values()).toEqual(['My reason', 'My message']);
+
+    set('ownerMessage', '');
+    expect(element.querySelector('#suggestOwnerMessage')).toBeNull(); // depends on the rule
+  });
+
+  it.each(Object.entries(SUGGESTIONS))(
+    'has short suggestions for %s with something to fill in',
+    (_classification, { rationale, ownerMessage }) => {
+      expect(rationale.split('…')).toHaveLength(2);
+      expect(rationale.length).toBeLessThan(200);
+      expect(ownerMessage ?? '').not.toContain('…');
+      expect((ownerMessage ?? '').length).toBeLessThan(200);
+    }
+  );
 
   it('requires a new review and a new choice on conflict', () => {
     const { fixture, set, element, post, saved, get, click, actions } = setup();

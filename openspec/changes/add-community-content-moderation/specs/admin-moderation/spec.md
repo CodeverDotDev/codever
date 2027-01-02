@@ -277,6 +277,28 @@ the decision. The preview MUST NOT expose internal fields.
 - **THEN** the API returns `ValidationError`/HTTP 400 without a decision
 - **AND** switching away from Make private in the UI omits the message
 
+### Requirement: Suggest texts for a decision
+
+For each classification, both dialogs SHALL offer a suggested internal
+rationale and, unless it is `legitimate` or `other_violation`, a suggested
+message to the owner. A suggestion SHALL be inserted only on request and only
+into an empty field. Suggested rationales SHALL contain `…` in place of the
+actual reason, and no decision SHALL be possible while the rationale contains
+it.
+
+#### Scenario: Use a suggested rationale
+- **WHEN** an admin chooses `spam` and then the suggested rationale
+- **THEN** it is inserted with `…` selected, and the dialog asks for details
+- **AND** Make private and Delete are disabled until `…` is replaced
+
+#### Scenario: Change the classification
+- **WHEN** an admin changes the classification after inserting suggestions
+- **THEN** unedited suggestions are removed and edited or own text is kept
+
+#### Scenario: Ignore the suggestions
+- **WHEN** an admin decides without using the suggested message
+- **THEN** no message is sent to the owner
+
 ### Requirement: Private owner notice after structured unpublishing
 
 `GET /api/personal/users/:userId/moderation-notices/:type/:id` SHALL

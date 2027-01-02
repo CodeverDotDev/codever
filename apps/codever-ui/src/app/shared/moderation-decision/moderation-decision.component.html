@@ -103,11 +103,28 @@
         id="rationale"
         rows="2"
         required
+        #rationaleField
+        [placeholder]="suggestions?.rationale ? 'Suggestion: ' + suggestions.rationale : ''"
         [(ngModel)]="rationale"
       ></textarea>
       <div class="small mb-2" [class.text-danger]="rationale.trim().length > 500">
         {{ rationale.trim().length }}/500 characters
       </div>
+      @if (rationale.includes(blank)) {
+        <div class="small text-danger mb-2" role="status" id="blankHint">
+          Replace {{ blank }} with the details.
+        </div>
+      }
+      @if (suggestions?.rationale && !rationale.trim()) {
+        <button
+          type="button"
+          class="btn btn-link btn-sm ps-0"
+          id="suggestRationale"
+          (click)="useSuggestion('rationale', rationaleField)"
+        >
+          Use suggested text<span class="visually-hidden"> for the rationale</span>
+        </button>
+      }
 
       @if (classification && classification !== 'legitimate') {
         <label class="form-label" for="ownerMessage">
@@ -117,11 +134,23 @@
           class="form-control"
           id="ownerMessage"
           rows="2"
+          #ownerMessageField
+          [placeholder]="suggestions?.ownerMessage ? 'Suggestion: ' + suggestions.ownerMessage : ''"
           [(ngModel)]="ownerMessage"
         ></textarea>
         <div class="small" [class.text-danger]="ownerMessage.trim().length > 500">
           {{ ownerMessage.trim().length }}/500 characters
         </div>
+        @if (suggestions?.ownerMessage && !ownerMessage.trim()) {
+          <button
+            type="button"
+            class="btn btn-link btn-sm ps-0"
+            id="suggestOwnerMessage"
+            (click)="useSuggestion('ownerMessage', ownerMessageField)"
+          >
+            Use suggested text<span class="visually-hidden"> for the message</span>
+          </button>
+        }
         <button
           type="button"
           class="btn btn-link ps-0"

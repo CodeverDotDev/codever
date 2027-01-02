@@ -6,6 +6,11 @@ mat-dialog-content {
   white-space: pre-wrap;
 }
 
+// A suggestion must not look like text that was entered.
+textarea::placeholder {
+  font-style: italic;
+}
+
 // Beside the buttons, or on its own line above them in small windows.
 .delete-hint {
   flex: 1 1 20rem;

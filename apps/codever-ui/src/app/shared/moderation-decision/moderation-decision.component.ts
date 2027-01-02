@@ -27,6 +27,7 @@ import {
   ModerationTarget,
   REPORT_LABELS,
 } from '../../core/admin/moderation.model';
+import { BLANK, SUGGESTIONS } from './moderation-suggestions';
 import { ModerationNoticeComponent } from '../moderation-notice/moderation-notice.component';
 
 @Component({
@@ -52,6 +53,7 @@ export class ModerationDecisionComponent implements OnInit {
   rationale = '';
   ownerMessage = '';
   preview = false;
+  protected readonly blank = BLANK;
 
   ngOnInit(): void {
     this.load();
@@ -68,6 +70,14 @@ export class ModerationDecisionComponent implements OnInit {
   }
 
   classify(value: ModerationClassification | ''): void {
+    // An unedited suggestion belongs to the previous classification.
+    const previous = this.suggestions;
+    if (this.rationale === previous?.rationale) {
+      this.rationale = '';
+    }
+    if (this.ownerMessage === previous?.ownerMessage) {
+      this.ownerMessage = '';
+    }
     this.classification = value;
     this.preview = false;
     // Nothing is sent to the owner when the entry stays public.
@@ -76,9 +86,37 @@ export class ModerationDecisionComponent implements OnInit {
     }
   }
 
+  protected get suggestions() {
+    return this.classification ? SUGGESTIONS[this.classification] : undefined;
+  }
+
+  /** Fills the empty field and selects the part to replace, if there is one. */
+  protected useSuggestion(
+    field: 'rationale' | 'ownerMessage',
+    control: HTMLTextAreaElement
+  ): void {
+    const text = this.suggestions[field];
+    this[field] = text;
+    // ngModel updates the control only later, too late for the selection.
+    control.value = text;
+    control.focus();
+    const blank = text.indexOf(BLANK);
+    control.setSelectionRange(
+      blank < 0 ? text.length : blank,
+      blank < 0 ? text.length : blank + BLANK.length
+    );
+  }
+
   can(action: ModerationAction): boolean {
     const length = this.rationale.trim().length;
-    if (!this.review() || this.saving() || !this.classification || !length || length > 500) {
+    if (
+      !this.review() ||
+      this.saving() ||
+      !this.classification ||
+      !length ||
+      length > 500 ||
+      this.rationale.includes(BLANK)
+    ) {
       return false;
     }
     switch (action) {
