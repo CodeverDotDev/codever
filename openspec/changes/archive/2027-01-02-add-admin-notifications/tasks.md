@@ -52,10 +52,10 @@
 
 ## 6. Release
 
-- [ ] 6.1 Deploy together with PR #177. Verify that the admin area
-  opens in production and that no notification is shown yet.
-- [ ] 6.2 Publish the notice about Privacy Policy 2.1 once the policy is live.
-  Verify it with an older account.
-- [ ] 6.3 When archiving, add Notifications to the areas listed in the scenario
+The deployment and the notice about Privacy Policy 2.1 were still open when
+this change was archived. They moved to section 5 of
+`add-visitor-notifications`.
+
+- [x] 6.1 When archiving, add Notifications to the areas listed in the scenario
   "Administrator opens the dashboard" of `admin-moderation`. Verify by
   reading it.

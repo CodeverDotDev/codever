@@ -22,7 +22,7 @@ realm role with HTTP 403 and SHALL NOT change any data.
 
 - **WHEN** a logged-in user with `ROLE_ADMIN` opens `/admin`
 - **THEN** the admin dashboard is shown with the Overview, Public content,
-  Links and Audit log areas
+  Links, Notifications and Audit log areas
 
 #### Scenario: Anonymous visitor opens the dashboard
 
