@@ -163,3 +163,7 @@
   Back, an unsent owner message, double-clicks and a failed save.
 - [ ] 7.8 When archiving, remove "and administrators" from the Purpose of
   `bookmark-quick-delete`; a delta cannot change it. Verify by reading it.
+- [x] 7.9 Suggest a rationale and a message to the owner for each
+  classification. Check with Vitest that they are inserted only on request,
+  that the rationale must be completed, and that own text is kept when the
+  classification changes.
