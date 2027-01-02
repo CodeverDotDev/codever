@@ -17,6 +17,8 @@ import {
   MatDialogModule,
   MatDialogRef,
 } from '@angular/material/dialog';
+import { RouterLink } from '@angular/router';
+import { publicEntryLink } from '../../core/admin/admin.model';
 import { AdminService } from '../../core/admin/admin.service';
 import {
   ModerationAction,
@@ -32,7 +34,7 @@ import { ModerationNoticeComponent } from '../moderation-notice/moderation-notic
 
 @Component({
   selector: 'app-moderation-decision',
-  imports: [DatePipe, FormsModule, MatDialogModule, ModerationNoticeComponent],
+  imports: [DatePipe, FormsModule, MatDialogModule, ModerationNoticeComponent, RouterLink],
   templateUrl: './moderation-decision.component.html',
   styleUrls: ['./moderation-decision.component.scss'],
 })
@@ -43,6 +45,7 @@ export class ModerationDecisionComponent implements OnInit {
   private readonly injector = inject(Injector);
   private readonly target = inject<ModerationTarget>(MAT_DIALOG_DATA);
   readonly dialog = inject(MatDialogRef<ModerationDecisionComponent, ModerationResult>);
+  protected readonly entryLink = publicEntryLink(this.target);
   readonly reasons = REPORT_LABELS;
   readonly review = signal<ModerationReview | null>(null);
   readonly error = signal('');
