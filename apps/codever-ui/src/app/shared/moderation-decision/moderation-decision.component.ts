@@ -29,6 +29,8 @@ import {
   ModerationTarget,
   REPORT_LABELS,
 } from '../../core/admin/moderation.model';
+import { environment } from '../../../environments/environment';
+import { copyTextToClipboard } from '../share-details/share-details';
 import { BLANK, SUGGESTIONS } from './moderation-suggestions';
 import { ModerationNoticeComponent } from '../moderation-notice/moderation-notice.component';
 
@@ -46,6 +48,8 @@ export class ModerationDecisionComponent implements OnInit {
   private readonly target = inject<ModerationTarget>(MAT_DIALOG_DATA);
   readonly dialog = inject(MatDialogRef<ModerationDecisionComponent, ModerationResult>);
   protected readonly entryLink = publicEntryLink(this.target);
+  protected readonly copyStatus = signal('');
+  private copyStatusTimer?: ReturnType<typeof setTimeout>;
   readonly reasons = REPORT_LABELS;
   readonly review = signal<ModerationReview | null>(null);
   readonly error = signal('');
@@ -59,7 +63,21 @@ export class ModerationDecisionComponent implements OnInit {
   protected readonly blank = BLANK;
 
   ngOnInit(): void {
+    this.destroyRef.onDestroy(() => clearTimeout(this.copyStatusTimer));
     this.load();
+  }
+
+  protected copyLink(): void {
+    copyTextToClipboard(environment.HOST + this.entryLink.join('/')).then(
+      () => this.showCopyStatus('Copied', 1300),
+      () => this.showCopyStatus('Link could not be copied', 5000)
+    );
+  }
+
+  private showCopyStatus(status: string, duration: number): void {
+    clearTimeout(this.copyStatusTimer);
+    this.copyStatus.set(status);
+    this.copyStatusTimer = setTimeout(() => this.copyStatus.set(''), duration);
   }
 
   load(): void {
