@@ -42,12 +42,14 @@
 
 - [x] 5.1 Archive `add-admin-notifications` before this change. Verify that
   `openspec/specs/user-notifications/spec.md` exists.
-- [ ] 5.2 Deploy together with PR #177 and PR #178, the API first. Verify that
+- [x] 5.2 Deploy together with PR #177 and PR #178, the API first. Verify that
   the admin area opens in production and that no notification is shown yet.
-- [ ] 5.3 Publish the notice about Privacy Policy 2.1 once the policy is live.
+- [x] 5.3 Publish the notice about Privacy Policy 2.1 once the policy is live.
   Verify it with an older account. The text is in the archived design of
   `add-admin-notifications`.
-- [ ] 5.4 Add "dismissed messages" to section 8 of the Privacy Policy with its
-  next update, in the page and in `documentation/legal/privacy-policy.md`.
-- [ ] 5.5 Publish the first notification with an end date. Verify it in a
+- [x] 5.4 Publish the first notification with an end date. Verify it in a
   private window and while signed in.
+
+"Dismissed messages" in section 8 of the Privacy Policy is not part of this
+change anymore. It waits for the next update of the policy, in the page and
+in `documentation/legal/privacy-policy.md`.
