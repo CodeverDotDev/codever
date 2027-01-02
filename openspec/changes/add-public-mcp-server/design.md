@@ -112,6 +112,19 @@ It is not added to `FEATURE_NAMES`, so the feature-toggle response keeps
 its shape. When off, the router answers 404 rather than 401 or 403, so
 clients do not try to log in.
 
+The production image contains a copy of the file, so a change would need a
+rebuild. `docker-compose.prod.yml` therefore mounts it read-only, like
+`env.json`. An in-place edit applies to the next request. If an editor
+replaces the file, the container can keep the old one until the API is
+restarted.
+
+The file becomes git-ignored, with a committed
+`feature-toggles.json.example` in which everything is off. Otherwise edits
+on the server could block `git pull`, and user ids would stay in the repo.
+
+- Alternative: keep the switches in MongoDB. Deferred: it only pays off
+  with an admin page, and would be a separate change for all switches.
+
 ### D7: How-to page
 
 The public server comes first on the page, before the sections about the
@@ -147,7 +160,9 @@ version asks all users to accept again.
 
 ## Migration Plan
 
-1. Deploy the API and nginx configuration with the switch off.
+1. Deploy the API and nginx configuration with the switch off. In this one
+   deployment `git pull` deletes `feature-toggles.json`, because it is no
+   longer tracked: copy it first and put it back before starting the API.
 2. Check that the endpoint returns 404 and `/api/mcp` still works.
 3. Set `publicMcpServer.enabled` to `true` and test with real clients.
 4. Deploy the how-to page.

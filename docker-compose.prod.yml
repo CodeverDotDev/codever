@@ -81,6 +81,11 @@ services:
       # baked into the image) → must be mounted. Target MUST match the Dockerfile WORKDIR
       # (/opt/node_app/app), which is where config.js resolves require('../../env.json').
       - ./apps/codever-api/env.json:/opt/node_app/app/env.json:ro
+      # Git-ignored like env.json; create it from feature-toggles.json.example before the
+      # first start, otherwise Docker creates a folder here and every feature is off.
+      # Read on every request: an in-place edit applies at once. If an editor replaces the
+      # file, run `docker compose -f docker-compose.prod.yml restart codever-api` afterwards.
+      - ./apps/codever-api/feature-toggles.json:/opt/node_app/app/feature-toggles.json:ro
       # Same Angular build nginx serves: the API writes link-preview tags into
       # its index.html (env.json linkPreviews.indexHtmlPath = /opt/codever-ui/index.html)
       - /data/codever/ui-dist/browser:/opt/codever-ui:ro

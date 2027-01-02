@@ -49,7 +49,9 @@ the authenticated endpoint.
 - **APIs**: new endpoint; no change to existing endpoints.
 - **Mongoose models**: none added or changed. Reads `Note` and `Bookmark`
   through the existing public services.
-- **Configuration**: a `publicMcpServer` entry in `feature-toggles.json`; a
+- **Configuration**: a `publicMcpServer` entry in `feature-toggles.json`,
+  which becomes git-ignored (with an example file) and is mounted into the
+  API container by `docker-compose.prod.yml`; a
   new location and rate-limit zones in `nginx/conf.d/codever.dev.conf`.
 - **Dependencies**: none added.
 - **Docs**: the MCP how-to page and a new section in `documentation/mcp/`.

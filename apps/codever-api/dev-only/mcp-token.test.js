@@ -31,7 +31,9 @@ describe('development MCP token helper', () => {
     // Jest spreads array table rows; collect the option strings back into a list.
     const args = options.filter((value) => typeof value === 'string');
     const togglePath = path.resolve(__dirname, '../feature-toggles.json');
-    const before = fs.readFileSync(togglePath, 'utf8');
+    // the file is git-ignored, so it may not exist
+    const readToggles = () => (fs.existsSync(togglePath) ? fs.readFileSync(togglePath, 'utf8') : null);
+    const before = readToggles();
     const result = run(args);
     expect(result.error).toBeUndefined();
     expect(result.status).toBe(0);
@@ -41,7 +43,7 @@ describe('development MCP token helper', () => {
     expect(request).not.toContain('bookmarks-api');
     if (args.includes('--export')) expect(result.stdout.trim()).toBe(`export MCP_TOKEN=${token}`);
     else expect(result.stdout).toContain('local-test');
-    expect(fs.readFileSync(togglePath, 'utf8')).toBe(before);
+    expect(readToggles()).toBe(before);
   });
 
   test('rejects unknown options before requesting credentials', () => {

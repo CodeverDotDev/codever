@@ -10,6 +10,9 @@ documentation/keycloak-upgrade/*
 .env
 apps/codever-api/env.json
 
+# feature switches differ per environment; see feature-toggles.json.example
+apps/codever-api/feature-toggles.json
+
 # local database backups (mongodump archives hold private user data)
 /backups/
 
