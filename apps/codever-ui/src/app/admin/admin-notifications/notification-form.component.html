@@ -2,7 +2,7 @@
   <h2 class="h5">{{ heading() }}</h2>
   @if (published()) {
     <p class="small mb-2 correction-hint">
-      Users who already dismissed this notification won't see it again. For news that
+      People who already dismissed this notification won't see it again. For news that
       everybody must see, publish a new notification.
     </p>
   }
@@ -38,12 +38,16 @@
       >
         <option value="existing">Existing users</option>
         <option value="all">All users, including new ones</option>
+        <option value="visitors">Visitors (not signed in)</option>
       </select>
       <div class="form-text">
         @if (published()) {
           The audience can't be changed after publication.
         } @else if (form.audience().value() === 'existing') {
           Users who register after the publication won't see it.
+        } @else if (form.audience().value() === 'visitors') {
+          Shown at the bottom of public pages and shared links, but not to signed-in users.
+          Set an end, so that regular visitors don't see old news.
         } @else {
           Users who register later see it too, as long as it is published.
         }

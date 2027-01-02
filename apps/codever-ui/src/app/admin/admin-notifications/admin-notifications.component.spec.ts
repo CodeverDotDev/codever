@@ -58,7 +58,7 @@ const setup = async (items: AdminNotification[], confirmed = true, total = items
   const set = async (selector: string, value: string) => {
     const control = element.querySelector<HTMLInputElement>(selector);
     control.value = value;
-    control.dispatchEvent(new Event(control.tagName === 'SELECT' ? 'change' : 'input'));
+    control.dispatchEvent(new Event('input'));
     await settle();
   };
   const save = () => element.querySelector<HTMLButtonElement>('.save-notification');
@@ -119,6 +119,25 @@ describe('AdminNotificationsComponent', () => {
     expect(service.list).toHaveBeenCalledTimes(2);
   });
 
+  it('writes a notification for visitors and says where it appears', async () => {
+    const { element, service, click, set } = await setup([
+      notification({ id: 'n2', audience: 'visitors' }),
+    ]);
+    expect(element.querySelector('.notification-row').textContent).toContain('Visitors (not signed in)');
+    await click('.new-notification');
+    await set('#notificationTitleInput', 'Hi');
+    await set('#notificationText', 'Text');
+    await set('#notificationAudience', 'visitors');
+    expect(element.querySelector('app-notification-form').textContent).toContain('bottom of public pages');
+    await click('.save-notification');
+    expect(service.create).toHaveBeenCalledWith({
+      title: 'Hi',
+      text: 'Text',
+      audience: 'visitors',
+      endsAt: null,
+    });
+  });
+
   it('keeps text over the limit, so that nothing is cut off silently', async () => {
     const { element, click, set } = await setup([]);
     await click('.new-notification');
@@ -164,6 +183,7 @@ describe('AdminNotificationsComponent', () => {
   it.each([
     ['existing', 'existing users'],
     ['all', 'all users, including new ones'],
+    ['visitors', 'visitors who are not signed in'],
   ] as const)('names the audience %s before publishing', async (audience, text) => {
     const { service, dialog, click } = await setup([notification({ audience })]);
     await click('.publish-notification');

@@ -1,0 +1,10 @@
+@if (current(); as notification) {
+  <!-- Keeps the text out of the descriptions in search results -->
+  <div data-nosnippet>
+    <app-notification-box class="docked" [title]="notification.title" [text]="notification.text">
+      <button type="button" class="btn btn-primary btn-sm" (click)="dismiss(notification)">
+        Got it <i class="fas fa-check-circle" aria-hidden="true"></i>
+      </button>
+    </app-notification-box>
+  </div>
+}

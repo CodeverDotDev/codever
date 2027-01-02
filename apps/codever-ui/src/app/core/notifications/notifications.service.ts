@@ -12,7 +12,7 @@ import {
 } from './notification.model';
 
 /**
- * Notifications from administrators to users. Responses are deliberately not
+ * Notifications from administrators to users and visitors. Responses are deliberately not
  * cached in localStorage: a withdrawn notification must not come back.
  */
 @Injectable({ providedIn: 'root' })
@@ -26,6 +26,13 @@ export class NotificationsService {
       .get<{ items: UserNotification[] }>(
         `${environment.API_URL}/personal/users/${userId}/notifications`
       )
+      .pipe(map(({ items }) => items));
+  }
+
+  /** The notifications for people who are not signed in, oldest first. */
+  getForVisitors(): Observable<UserNotification[]> {
+    return this.httpClient
+      .get<{ items: UserNotification[] }>(`${environment.API_URL}/public/notifications`)
       .pipe(map(({ items }) => items));
   }
 

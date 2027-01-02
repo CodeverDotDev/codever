@@ -69,6 +69,11 @@ describe('Notifications API', () => {
     expect(response.headers['cache-control']).toBe('no-store');
     return response.body.items.filter(({ title }) => title.startsWith(TITLE));
   };
+  const shownToVisitors = async () => {
+    const response = await request(app).get('/api/public/notifications').expect(200);
+    expect(response.headers['cache-control']).toBe('public, max-age=60');
+    return response.body.items.filter(({ title }) => title.startsWith(TITLE));
+  };
   const audited = async (id) =>
     (await AdminAuditEntry.find({ targetId: id }).sort({ createdAt: 1 }).lean()).map(
       ({ action }) => action
@@ -227,6 +232,31 @@ describe('Notifications API', () => {
     expect(await shown()).toEqual([]);
   });
 
+  it('shows notifications for visitors only to visitors, until they are withdrawn', async () => {
+    await publish();
+    await publish({ audience: 'all' });
+    await create({ audience: 'visitors' });
+    const ended = await publish({ audience: 'visitors' });
+    await Notification.updateOne({ _id: ended.id }, { endsAt: fromNow(-1000) });
+    const first = await publish({ audience: 'visitors' });
+    const second = await publish({ audience: 'visitors' });
+
+    const content = { title: TITLE, text: 'Some **news**' };
+    expect(await shownToVisitors()).toEqual([
+      { id: first.id, ...content },
+      { id: second.id, ...content },
+    ]);
+    await admin('put', `/${first.id}`, input({ audience: 'all' })).expect(409);
+    await admin('post', `/${first.id}/withdraw`).expect(200);
+    expect(await shownToVisitors()).toEqual([{ id: second.id, ...content }]);
+
+    // neither older nor newer accounts get them
+    for (const createdAt of [fromNow(-HOUR), fromNow(HOUR)]) {
+      await setUser({ createdAt });
+      expect((await shown()).map(({ id }) => id)).not.toContain(second.id);
+    }
+  });
+
   it('hides a dismissed notification, also after a correction', async () => {
     const first = await publish();
     const second = await publish();
@@ -249,6 +279,10 @@ describe('Notifications API', () => {
     }
     await request(app)
       .options(`/api/personal/users/${userId}/notifications`)
+      .set('Origin', 'http://localhost:4200')
+      .expect(200);
+    await request(app)
+      .options('/api/public/notifications')
       .set('Origin', 'http://localhost:4200')
       .expect(200);
   });

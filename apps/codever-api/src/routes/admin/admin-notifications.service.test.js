@@ -21,7 +21,7 @@ describe('validate a notification', () => {
     });
   });
 
-  it('accepts the maximum lengths after trimming, both audiences and an end', () => {
+  it('accepts the maximum lengths after trimming, each audience and an end', () => {
     const end = '2027-02-01T10:00:00.000Z';
     expect(
       errorsOf({
@@ -31,6 +31,7 @@ describe('validate a notification', () => {
         endsAt: end,
       })
     ).toEqual([]);
+    expect(errorsOf({ ...valid, audience: 'visitors' })).toEqual([]);
     expect(validate({ ...valid, audience: 'existing', endsAt: end }).endsAt).toEqual(
       new Date(end)
     );

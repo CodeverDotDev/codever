@@ -23,7 +23,7 @@ import { UserDataPinnedStore } from './core/user/userdata.pinned.store';
 import { LoginDialogHelperService } from './core/login-dialog-helper.service';
 
 /** Renders the app for a signed-in user, by default before the welcome message is acknowledged. */
-const render = (accepted: WritableSignal<boolean>, welcomeAck = false) => {
+const render = (accepted: WritableSignal<boolean>, welcomeAck = false, authenticated = true) => {
   if (!document.querySelector('#favicon')) {
     const link = document.createElement('link');
     link.id = 'favicon';
@@ -39,7 +39,7 @@ const render = (accepted: WritableSignal<boolean>, welcomeAck = false) => {
       provideRouter([]),
       {
         provide: Keycloak,
-        useValue: { authenticated: true, hasRealmRole: () => false },
+        useValue: { authenticated, hasRealmRole: () => false },
       },
       {
         provide: UserInfoStore,
@@ -120,5 +120,18 @@ describe('AppComponent and the Terms of Service', () => {
 
     TestBed.resetTestingModule();
     expect(shown(render(signal(true)).fixture.nativeElement)).toBe(false);
+  });
+
+  it('shows notifications for visitors only to people who are not signed in', () => {
+    const shown = (authenticated: boolean) => {
+      const { fixture } = render(signal(true), true, authenticated);
+      const element = fixture.nativeElement as HTMLElement;
+      return ['app-visitor-notifications', 'app-user-notifications'].map(
+        (selector) => element.querySelector(selector) !== null
+      );
+    };
+    expect(shown(true)).toEqual([false, true]);
+    TestBed.resetTestingModule();
+    expect(shown(false)).toEqual([true, false]);
   });
 });

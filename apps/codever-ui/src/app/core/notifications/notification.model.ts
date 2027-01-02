@@ -6,7 +6,7 @@ export interface UserNotification {
   text: string;
 }
 
-export type NotificationAudience = 'existing' | 'all';
+export type NotificationAudience = 'existing' | 'all' | 'visitors';
 export type NotificationStatus = 'draft' | 'published' | 'ended' | 'withdrawn';
 
 export interface AdminNotificationInput {
