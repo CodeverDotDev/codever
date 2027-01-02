@@ -8,14 +8,12 @@ saving it in the editor, so content deleted by mistake can be brought back.
 
 ## Requirements
 
-
 ### Requirement: Details page after saving an edit
 
 After the owner saves an edit of their note or bookmark in the editor, the UI
 SHALL open the entry's details page, which shows the saved content. The
 editor SHALL be replaced in the browser history, so going back returns to
-the page where the edit started. An administrator's edit of another user's
-bookmark SHALL keep opening the history list.
+the page where the edit started.
 
 #### Scenario: Edit a bookmark from search results
 - **WHEN** the owner edits a bookmark from the search results and saves
@@ -23,8 +21,8 @@ bookmark SHALL keep opening the history list.
 - **AND** going back shows the search results, not the editor
 
 #### Scenario: Admin edit
-- **WHEN** an administrator saves an edit of another user's bookmark
-- **THEN** the history list opens and no undo is offered
+- **WHEN** an administrator opens the edit address of another user's bookmark
+- **THEN** an error is shown instead of the editor, and no undo is offered
 
 ### Requirement: Undo the last save once
 
@@ -37,6 +35,7 @@ longer offer the undo. The content written back SHALL clear fields the save
 filled in. There SHALL be no redo. A failed undo SHALL show an error message,
 including the existing message when another user already has a public
 bookmark with the same URL, and SHALL leave the page and the offer unchanged.
+Undo SHALL NOT publish an entry again that was made private after the save.
 
 #### Scenario: Undo a note edit
 - **WHEN** the owner removes a paragraph from a note, saves, chooses "Undo
@@ -52,6 +51,12 @@ bookmark with the same URL, and SHALL leave the page and the offer unchanged.
 - **WHEN** the owner adds a reference to a note that had none, saves and
   undoes the save
 - **THEN** the note has no reference again
+
+#### Scenario: Made private after the save
+- **WHEN** the owner saves a public bookmark, a moderator makes it private,
+  and the owner chooses Undo last save on the open details page
+- **THEN** the bookmark stays private and unchanged
+- **AND** an error says that it was made private after the save
 
 ### Requirement: The undo ends when the owner leaves
 
