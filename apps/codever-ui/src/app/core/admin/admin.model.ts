@@ -17,6 +17,10 @@ export interface AdminEntryRef {
   id: string;
 }
 
+/** Router link to the entry's public page on Codever. */
+export const publicEntryLink = ({ type, id }: AdminEntryRef): string[] =>
+  type === 'bookmark' ? ['/bookmarks', id] : ['/notes', id, 'details'];
+
 export interface AdminPublicPrivateCount {
   public: number;
   private: number;

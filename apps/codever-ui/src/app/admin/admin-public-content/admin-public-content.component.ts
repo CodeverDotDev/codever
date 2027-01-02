@@ -21,6 +21,7 @@ import {
   AdminEntryRef,
   AdminEntryType,
   AdminPublicEntry,
+  publicEntryLink,
 } from '../../core/admin/admin.model';
 import {
   AdminConfirmDialogComponent,
@@ -176,11 +177,7 @@ export class AdminPublicContentComponent implements OnInit {
     return this.entries.filter((entry) => this.isSelected(entry));
   }
 
-  openLink(entry: AdminPublicEntry): string[] {
-    return entry.type === 'bookmark'
-      ? ['/bookmarks', entry.id]
-      : ['/notes', entry.id, 'details'];
-  }
+  protected readonly openLink = publicEntryLink;
 
   flag({ type, id }: AdminEntryRef): void {
     this.dialog.open(ReportDialogComponent, { data: { type, id } });

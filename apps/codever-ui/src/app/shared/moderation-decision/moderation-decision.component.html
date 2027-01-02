@@ -4,6 +4,29 @@
     @let entry = item.entry;
     <section aria-label="Current public content">
       <h3 class="h5">{{ entry.name || entry.title || item.title }}</h3>
+      <div class="mb-2">
+        <a
+          id="openOnCodever"
+          title="Open the {{ item.type }} on Codever in a new tab"
+          target="_blank"
+          [routerLink]="entryLink"
+        >
+          Open on Codever
+          <i class="fas fa-external-link-alt" aria-hidden="true"></i>
+          <span class="visually-hidden">(opens in a new tab)</span>
+        </a>
+        <button
+          type="button"
+          class="copy-link"
+          id="copyLink"
+          title="Copy link to {{ item.type }}"
+          [attr.aria-label]="'Copy link to ' + item.type"
+          (click)="copyLink()"
+        >
+          <i class="far fa-copy" aria-hidden="true"></i>
+        </button>
+        <span class="small" id="copyStatus" role="status">{{ copyStatus() }}</span>
+      </div>
       @if (item.changed) {
         <p class="badge text-bg-warning">Changed since first report</p>
       }

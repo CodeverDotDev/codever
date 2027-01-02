@@ -1,7 +1,9 @@
 import { TestBed } from '@angular/core/testing';
 import { MAT_DIALOG_DATA, MatDialogRef } from '@angular/material/dialog';
+import { provideRouter } from '@angular/router';
 import { Observable, of, Subject, throwError } from 'rxjs';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { environment } from '../../../environments/environment';
 import { AdminService } from '../../core/admin/admin.service';
 import {
   ModerationAction,
@@ -45,6 +47,7 @@ function setup(
   TestBed.configureTestingModule({
     imports: [ModerationDecisionComponent],
     providers: [
+      provideRouter([]),
       { provide: MAT_DIALOG_DATA, useValue: data },
       { provide: MatDialogRef, useValue: dialog },
       { provide: AdminService, useValue: { getModerationReview: get, submitModerationDecision: post } },
@@ -71,6 +74,47 @@ function setup(
 }
 
 describe('ModerationDecisionComponent', () => {
+  const originalClipboard = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+  const setClipboard = (value: unknown) =>
+    Object.defineProperty(navigator, 'clipboard', { value, configurable: true });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    Reflect.deleteProperty(navigator, 'clipboard');
+    if (originalClipboard) {
+      Object.defineProperty(navigator, 'clipboard', originalClipboard);
+    }
+  });
+
+  it.each([
+    [target, '/bookmarks/b1'],
+    [{ type: 'note', id: 'n1' } as const, '/notes/n1/details'],
+  ])('copies the full link to %o and shows it for a moment', async (data, path) => {
+    vi.useFakeTimers();
+    const writeText = vi.fn().mockResolvedValue(undefined);
+    setClipboard({ writeText });
+    const { fixture, element, click } = setup(data, of({ ...review, ...data }));
+    const status = () => element.querySelector('#copyStatus').textContent;
+    click('#copyLink');
+    expect(writeText).toHaveBeenCalledExactlyOnceWith(environment.HOST + path);
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(status()).toBe('Copied');
+    await vi.advanceTimersByTimeAsync(1300);
+    fixture.detectChanges();
+    expect(status()).toBe('');
+  });
+
+  it('says when the link could not be copied', async () => {
+    vi.useFakeTimers();
+    setClipboard(undefined);
+    const { fixture, element, click } = setup();
+    click('#copyLink');
+    await vi.advanceTimersByTimeAsync(0);
+    fixture.detectChanges();
+    expect(element.querySelector('#copyStatus').textContent).toBe('Link could not be copied');
+  });
+
   it('shows live content and anonymous reports as text without deciding on open or cancel', () => {
     const { get, post, element, click, dialog, actions } = setup();
     expect(get).toHaveBeenCalledWith(target);
@@ -83,7 +127,8 @@ describe('ModerationDecisionComponent', () => {
     expect(reports[0].textContent).toContain('Earlier version');
     expect(reports[0].textContent).toContain('<i>First report</i>');
     expect(reports[1].textContent).not.toContain('Earlier version');
-    expect(element.querySelector('i')).toBeNull();
+    expect(element.querySelector('article i')).toBeNull();
+    expect(element.querySelector('.plain i')).toBeNull();
     expect(actions()).toEqual([]);
     expect(element.querySelector('#delete').textContent).toContain('Delete');
     expect(element.querySelector('#unpublish').textContent).toContain('Make private');
@@ -91,6 +136,16 @@ describe('ModerationDecisionComponent', () => {
     click('mat-dialog-actions button:first-of-type');
     expect(dialog.close).toHaveBeenCalledWith();
     expect(post).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    [target, '/bookmarks/b1'],
+    [{ type: 'note', id: 'n1' } as const, '/notes/n1/details'],
+  ])('links to the public page of %o in a new tab', (data, path) => {
+    const { element } = setup(data, of({ ...review, ...data }));
+    const link = element.querySelector<HTMLAnchorElement>('#openOnCodever');
+    expect(link.getAttribute('href')).toBe(path);
+    expect(link.target).toBe('_blank');
   });
 
   it('loads the current public note and notebook from the queue, then keeps it public', () => {

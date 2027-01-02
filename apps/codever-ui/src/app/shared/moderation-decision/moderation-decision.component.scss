@@ -6,6 +6,20 @@ mat-dialog-content {
   white-space: pre-wrap;
 }
 
+// Same look as the copy button beside a note's title.
+.copy-link {
+  margin-left: 0.25rem;
+  padding: 0.25rem;
+  border: 0;
+  background: transparent;
+  color: #6c757d;
+  font-size: 0.95rem;
+
+  &:hover {
+    color: #343a40;
+  }
+}
+
 // A suggestion must not look like text that was entered.
 textarea::placeholder {
   font-style: italic;
