@@ -106,6 +106,24 @@ const isMcpCreateNotesEnabled = function (userId) {
   return isFeatureEnabled('mcpCreateNotes', userId);
 };
 
+/**
+ * Check if the anonymous public MCP server is switched on. Unlike the other
+ * toggles it is global, because anonymous visitors have no user ID.
+ *
+ * @returns {boolean} true only if `enabled` is exactly `true`
+ */
+const isPublicMcpServerEnabled = function () {
+  try {
+    const toggles = JSON.parse(fs.readFileSync(togglesPath, 'utf-8'));
+
+    return toggles?.publicMcpServer?.enabled === true;
+  } catch (err) {
+    console.error('Error reading feature-toggles.json:', err.message);
+  }
+
+  return false;
+};
+
 module.exports = {
   isFeatureEnabled,
   getFeatureToggles,
@@ -113,4 +131,5 @@ module.exports = {
   isAiAssistantEnabled,
   isMcpServerEnabled,
   isMcpCreateNotesEnabled,
+  isPublicMcpServerEnabled,
 };

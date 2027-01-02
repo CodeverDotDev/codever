@@ -1,0 +1,17 @@
+{
+  "aiNoteRefine": {
+    "enabledUserIds": []
+  },
+  "aiAssistant": {
+    "enabledUserIds": []
+  },
+  "mcpCreateNotes": {
+    "enabledUserIds": []
+  },
+  "mcpServer": {
+    "enabledUserIds": []
+  },
+  "publicMcpServer": {
+    "enabled": false
+  }
+}

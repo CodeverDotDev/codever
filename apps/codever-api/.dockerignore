@@ -6,3 +6,5 @@ npm-debug.log
 # env.json holds secrets and is mounted at runtime (see docker-compose.prod.yml);
 # never bake it into the image.
 env.json
+# also mounted at runtime; holds user ids
+feature-toggles.json

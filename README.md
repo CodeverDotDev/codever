@@ -84,6 +84,13 @@ password reset). Read them at [http://localhost:8025](http://localhost:8025); no
 > ```shell
 > cp apps/codever-api/env.json.example apps/codever-api/env.json
 > ```
+>
+> Optional features (AI, MCP) are switched on in `feature-toggles.json`, also git-ignored. Without it they are
+> all off. Create it the same way and add your Keycloak user ID to the features you want:
+>
+> ```shell
+> cp apps/codever-api/feature-toggles.json.example apps/codever-api/feature-toggles.json
+> ```
 
 You want to have the backend API running first with the following commands:
 

@@ -1,10 +1,18 @@
 ## 1. Switch
 
-- [ ] 1.1 Add `publicMcpServer: { enabled: false }` to
+- [x] 1.1 Add `publicMcpServer: { enabled: false }` to
   `feature-toggles.json` and `isPublicMcpServerEnabled()` to
   `feature-toggle.service.js`. Verify with unit tests in
   `feature-toggle.service.test.js` for on, off, missing, malformed and
   unreadable settings, and that `getFeatureToggles` keeps its shape.
+- [x] 1.2 Mount `feature-toggles.json` read-only into the API container in
+  `docker-compose.prod.yml`. Verify with `docker compose config` and, in a
+  container with this mount, that an edit on the host is seen without a
+  restart.
+- [x] 1.3 Stop tracking `feature-toggles.json`, ignore it in Git and Docker,
+  and add `feature-toggles.json.example` with everything off. Update the
+  tests that read the file and the setup instructions. Verify that
+  `npm test` passes with and without the file.
 
 ## 2. Tools
 

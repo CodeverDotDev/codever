@@ -7,6 +7,12 @@ jest.mock('fs', () => ({
 
 const fs = require('fs');
 
+const exampleToggles = JSON.parse(
+  jest
+    .requireActual('fs')
+    .readFileSync(path.resolve(__dirname, '../../feature-toggles.json.example'), 'utf-8')
+);
+
 describe('feature-toggle.service', () => {
   describe('isAiNoteRefineEnabled', () => {
     const togglesPath = path.resolve(__dirname, '../../feature-toggles.json');
@@ -188,12 +194,47 @@ describe('feature-toggle.service', () => {
       expect(service.isMcpCreateNotesEnabled('owner')).toBe(false);
     });
 
-    test('committed creation allowlist holds the enabled users', () => {
-      expect(require('../../feature-toggles.json').mcpCreateNotes.enabledUserIds).toEqual([
-        '03e59ab3-4001-4d8f-a88b-a1542aa70483',
-        '33d22b0e-9474-46b3-9da4-b1fb5d273abc',
-        'a7908cb5-3b37-4cc1-a751-42f674d870e1',
-      ]);
+    test('is off for everyone in the example file', () => {
+      expect(exampleToggles.mcpCreateNotes).toEqual({ enabledUserIds: [] });
+    });
+  });
+
+  describe('isPublicMcpServerEnabled', () => {
+    const service = require('./feature-toggle.service');
+
+    beforeEach(() => jest.clearAllMocks());
+
+    test('follows the setting without a restart', () => {
+      fs.readFileSync.mockReturnValue(JSON.stringify({ publicMcpServer: { enabled: true } }));
+      expect(service.isPublicMcpServerEnabled()).toBe(true);
+      fs.readFileSync.mockReturnValue(JSON.stringify({ publicMcpServer: { enabled: false } }));
+      expect(service.isPublicMcpServerEnabled()).toBe(false);
+    });
+
+    test.each([{}, null, { publicMcpServer: null }, { publicMcpServer: true },
+      { publicMcpServer: {} },
+      { publicMcpServer: { enabled: 'true' } },
+      { publicMcpServer: { enabled: 1 } },
+      { publicMcpServer: { enabledUserIds: ['owner'] } },
+    ])('is off for a missing or malformed setting: %j', (config) => {
+      fs.readFileSync.mockReturnValue(JSON.stringify(config));
+      expect(service.isPublicMcpServerEnabled()).toBe(false);
+    });
+
+    test('is off for invalid JSON or an unreadable file', () => {
+      fs.readFileSync.mockReturnValue('{invalid');
+      expect(service.isPublicMcpServerEnabled()).toBe(false);
+      fs.readFileSync.mockImplementation(() => { throw new Error('unreadable'); });
+      expect(service.isPublicMcpServerEnabled()).toBe(false);
+    });
+
+    test('is not part of the toggles sent to clients', () => {
+      fs.readFileSync.mockReturnValue(JSON.stringify({ publicMcpServer: { enabled: true } }));
+      expect(service.getFeatureToggles('owner')).not.toHaveProperty('publicMcpServer');
+    });
+
+    test('is off in the example file', () => {
+      expect(exampleToggles.publicMcpServer).toEqual({ enabled: false });
     });
   });
 
